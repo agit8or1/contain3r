@@ -6,7 +6,7 @@
 import { inFrontOf, openingFrame } from './clearances.js';
 import { LINING_MM, SampleBuilder, frontSize, furnitureFront } from './samples.js';
 import { CONTAINER_SPECS, type SpecId } from './specs.js';
-import type { ContainerEntity, FurnitureEntity } from './types.js';
+import type { ContainerEntity, Design, FurnitureEntity } from './types.js';
 
 interface Rect {
   minX: number;
@@ -49,7 +49,7 @@ const before = (e: FurnitureEntity): Rect => {
 };
 
 /** Bins for every kitchen of the home that has room for them. */
-export function kitchenBins(b: SampleBuilder): void {
+export function kitchenBins(b: Pick<SampleBuilder, 'd' | 'add' | 'next'>): void {
   const d = b.d;
   const all = Object.values(d.entities);
   const { acrossMm: wide, deepMm: deep } = frontSize('trashBins');
@@ -128,3 +128,11 @@ export function kitchenBins(b: SampleBuilder): void {
   }
 }
 const OPEN = /door|cutout/i;
+
+/** The same for a finished design that has none yet. */
+export function addKitchenBins(d: Design): void {
+  const has = Object.values(d.entities).filter((e) => e.kind === 'furniture' && e.type === 'trashBins').length;
+  if (has) return;
+  let n = 0;
+  kitchenBins({ d, next: (t) => `${t}-${++n}`, add: (e) => { d.entities[e.id] = e; return e.id; } });
+}

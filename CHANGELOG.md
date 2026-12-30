@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Most sample homes have a place for trash and recycling bins at the kitchen counter.
+- Making a room larger with another container: where a 20 ft one needs the room arranged anew, a 10 ft one that leaves everything in its place is offered too, if there is room for it.
 - Insulation design: a layer can get an exception to go into the container steel, with its place, reason, sealing, corrosion protection and review. It counts as failed until all of them are filled in.
 - Construction checklist: the stop before boards go on names what is still open in this design: supports, backing, board edges, and valves and traps behind a finish.
 - Contractor documents and plans: a schedule of the wall, roof and floor build-ups. Each has a mark, and each layer says how thick it is, how it is held, and what is not documented yet.

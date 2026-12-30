@@ -3,6 +3,7 @@
  * (owner request 2026-12-22: "6 containers, large open 2 container kitchen and large open home
  * theater room … add to designs").
  */
+import { addKitchenBins } from './wizard-bins.js';
 import { clearDoorways, clearPockets, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import { ROW_SAMPLE_DESIGNS } from './row-samples.js';
@@ -115,6 +116,7 @@ export function sampleDesign(id: string, now = new Date()): Design | null {
   if (!s) return null;
   const d = s.build();
   if (OUTDOOR_ROUTES.has(id)) d.outdoorRoutes = true;
+  addKitchenBins(d);
   clearDoorways(d);
   clearWindows(d);
   clearPockets(d);
