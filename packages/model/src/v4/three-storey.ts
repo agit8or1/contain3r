@@ -39,13 +39,13 @@ function threeStoreyTower(): Design {
   b.stair(g, true, { minX: -4000, maxX: 0, minY: 2640, maxY: 3540 }, 'W');
   b.furn('b', 'sofa', 90, GAP, GAP);
   b.furn('b', 'armchair', 0, 1452, GAP);
-  b.bedroom('b', 2400, 'E', 'bedQueen', 'N');
+  b.bedroom('b', 2330, 'E', 'bedQueen', 'N', 'pocketDoor');
   // upper: stair 2 in c rising west; powder room, two bedrooms
   b.stair(u, true, { minX: -3500, maxX: 500, minY: -1102, maxY: -202 }, 'W');
   b.bathroom('c', -4340, 'W', 'S');
-  b.bedroom('c', 2400, 'E', 'bedQueen', 'S');
-  b.bedroom('d', 2400, 'E', 'bedTwin');
-  b.furn('d', 'bookshelf', 0, 6552, GAP);
+  b.bedroom('c', 2330, 'E', 'bedQueen', 'S', 'pocketDoor');
+  b.bedroom('d', 2330, 'E', 'bedTwin');
+  b.furn('c', 'bookshelf', 0, 7400, GAP);
   // the hall is a study and sitting room
   b.furn('d', 'sofa', 90, GAP, GAP);
   b.furn('d', 'desk', 90, 6300, [GAP]);

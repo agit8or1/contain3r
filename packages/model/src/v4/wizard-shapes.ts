@@ -17,7 +17,7 @@ import { CONTAINER_SPECS, type SpecId } from './specs.js';
 import { BAND, Band, endBedroom, mainSuite } from './row-homes.js';
 import { FURNITURE_DEFS, type FurnitureType } from './catalog.js';
 import type { Rotation } from './types.js';
-import { CELL_MIN, cellMin, hallRoom, kitchenIsland, kitchenRow, readingCorner, readingEnd, isBathroom, isBedroom, roomName, type RoomSpec } from './wizard-rooms.js';
+import { CELL_MIN, cellMin, hallRoom, kitchenIsland, kitchenRow, pantries, readingEnd, isBathroom, isBedroom, roomName, type RoomSpec } from './wizard-rooms.js';
 
 export type ShapeId = 'line' | 'l' | 't' | 'z' | 'u' | 'h' | 'e' | 'square' | 'pinwheel';
 
@@ -146,8 +146,10 @@ function shapes(shape: ShapeId, L: number, court: Court): Variant[] {
   // the middle wing of a T, H and E meets the first hall west of its stair
   const front: Wing = { ...a, noDoor: true };
   const stem: Wing = { cx: STEM_X, cy: down, rot: 90, free: [] };
-  const right: Wing = { cx: side, cy: down, rot: 90, free: ['E'] };
-  const left: Wing = { cx: -side, cy: down, rot: 270, free: ['W'] };
+  // the outer wings of an E stand half a container further out, so that the gardens beside the middle one are wide enough to use
+  const outer = side + (shape === 'e' ? W / 2 : 0);
+  const right: Wing = { cx: outer, cy: down, rot: 90, free: ['E'] };
+  const left: Wing = { cx: -outer, cy: down, rot: 270, free: ['W'] };
   if (shape === 't') return [{ wings: [front, { ...stem, free: ['E'] }], links: [[0, 1]] }];
   if (shape === 'h') return [{ wings: [front, stem, { cx: 0, cy: L + W, rot: 180, free: ['W', 'E'], doorX: -4600, suite: 'W' }], links: [[0, 1], [1, 2]] }];
   if (shape === 'e') return [{ wings: [front, right, { ...stem, free: ['E'] }, left], links: [[0, 1], [0, 2], [0, 3]] }];
@@ -289,10 +291,14 @@ function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], 
     const rest = floors.map((f, k) => (k === 0 ? { ...f, units: f.units.filter((u) => u.wing !== living) } : f));
     // the study at the quiet end of it, with the gardens on both sides
     const study = i.ground.find((r) => r.type === 'study');
-    const p = study && lens[living]! < STUDY_ACROSS + SEATS_MM ? null : pack({ ...i, livingWing: false, ground: i.ground.filter((r) => r !== study) }, rest, lens, wings);
+    const across = study && lens[living]! >= STUDY_ACROSS + SEATS_MM;
+    // a short wing has no room for it: it goes to the bedrooms
+    const p = pack({ ...i, livingWing: false, ground: across ? i.ground.filter((r) => r !== study) : i.ground }, rest, lens, wings);
     // where the rooms need that wing, it is a wing of rooms
-    if (p) return new Map([...p, [key(0, living, 0), { rooms: study ? [{ ...study, across: true }] : [] }]]);
+    if (p) return new Map([...p, [key(0, living, 0), { rooms: across ? [{ ...study, across: true }] : [] }]]);
   }
+  // a short middle wing that the living room does not fit in
+  const alone = living !== undefined && lens[living]! < STUDY_ACROSS + SEATS_MM ? living : undefined;
   const placed = new Map<string, Placed>();
   const ends = new Map<Placed, 'W' | 'E' | undefined>();
   const long = new Map<Placed, number>();
@@ -367,6 +373,8 @@ function pack(i: ShapeInput, floors: readonly Floor[], lens: readonly number[], 
     const main = rest.findIndex((r) => r.main && wide(r));
     const last = own.length || end === undefined ? -1 : main >= 0 ? main : rest.findLastIndex(wide);
     if (last >= 0 && used(rest) - cellMin(rest[last]!) + END_BEDROOM <= len) own.push({ ...rest.splice(last, 1)[0]!, across: true });
+    // a study alone in its wing is the wing: no hall past it to a door at its far end
+    if (alone !== undefined && p === placed.get(key(0, alone, 0)) && !own.length && rest.length === 1 && rest[0]!.type === 'study') own.push({ ...rest.pop()!, across: true });
     p.rooms = end === 'W' ? [...own, ...rest.reverse()] : [...rest, ...own];
   }
   return placed;
@@ -616,8 +624,10 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
   const stemmed = i.shape === 't' || i.shape === 'h' || i.shape === 'e';
   const table = i.pair || (stemmed && l.floors.length > 1) ? null : stemmed ? 800 : l.floors.length > 1 ? -2950 : -480;
   const stairAbove = l.floors.length > 1;
+  // too short for seats and a study: the study is the whole of it
+  const isStudy = (w: number) => isLiving(w) && isShort(w) && l.placed.get(key(0, w, 0))!.rooms.length > 0;
   // the living room and the table are in a wing of their own
-  const apart = wings.some((_, w) => isLiving(w));
+  const apart = wings.some((_, w) => isLiving(w) && !isStudy(w));
   // a short one has room for the seats; the table stays by the kitchen
   const mealsApart = wings.some((_, w) => isLiving(w) && !isShort(w));
   const westFree = !i.pair && wings[0]!.free.includes('W') && !['u', 'e', 'square', 'pinwheel'].includes(i.shape);
@@ -680,7 +690,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
           // room for the bins between the counter and the table (wizard-bins.ts)
           const hall = hallId(0, 0, 0);
           if (corner === 'island') kitchenRow(b, hall);
-          if (corner === 'books') readingCorner(b, hall);
+          if (corner === 'books') pantries(b, hall);
           if (corner === 'plain') kitchenIsland(b, hall, 250);
           // where wings come in at the west: an island with room to walk past it
           if (table !== null && corner !== 'island' && !stairAbove) kitchenIsland(b, hall, 2650);
@@ -706,8 +716,12 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
         const box = roomId(f, w, p);
         const { rooms } = l.placed.get(key(f, w, p))!;
         const living = f === 0 && isLiving(w);
-        b.box(box, f, spec, px(p), -W, living ? 'Living room' : wingName(rooms));
+        b.box(box, f, spec, px(p), -W, living && !isStudy(w) ? 'Living room' : wingName(rooms));
         b.join(box, hallId(f, w, p));
+        if (living && isStudy(w)) {
+          studyWing(new Band({ b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: () => true, closed: [] }, f, 'E', -1, 2, true, L / 2), L);
+          continue;
+        }
         if (living) {
           livingWing(new Band({ b, box: (_: number, row: number) => (row < 0 ? box : hallId(f, w, 0)), outside: () => true, closed: [] }, f, 'E', -1, 2, true, L / 2), rooms.length > 0, !isShort(w));
           continue;
@@ -786,7 +800,7 @@ export function buildShape(b: SampleBuilder, input: ShapeInput, l: ShapeLayout, 
       if (!floor.halls.includes(v) || !floor.halls.includes(w)) continue;
       for (const p of parts) for (const q of parts) if (touching(b, hallId(f, v, p), hallId(f, w, q))) b.join(hallId(f, v, p), hallId(f, w, q));
       // the living room is open over its whole width
-      if (f === 0 && isLiving(w) && touching(b, hallId(f, v, 0), roomId(f, w, 0))) b.join(hallId(f, v, 0), roomId(f, w, 0));
+      if (f === 0 && isLiving(w) && !isStudy(w) && touching(b, hallId(f, v, 0), roomId(f, w, 0))) b.join(hallId(f, v, 0), roomId(f, w, 0));
     }
   });
 }
@@ -819,6 +833,19 @@ function livingWing(a: Band, study: boolean, meals: boolean) {
   }
   a.sideWindow(true, t - 200, 'slidingDoor');
 }
+/** A study two containers wide with gardens on both sides, `long` from the end wall to its door in the first hall. */
+function studyWing(a: Band, long: number) {
+  a.door(a.wall(long, 0, long, W), W / 2);
+  const desk = across('desk');
+  a.put('desk', 'in', 1500, W - desk / 2);
+  a.put('officeChair', 'out', 2300, W - 305);
+  for (const u of [700, 1640]) a.put('bookshelf', 'up', u, 2 * W - 125 - 305);
+  a.put('filingCab', 'up', 180, 2 * W - 125 - across('filingCab'));
+  a.put('loveseat', 'up', 3500, 2 * W - 125 - 914);
+  a.endWindow(W * 1.5, 'largeWindow');
+  a.sideWindow(false, 3400, 'slidingDoor');
+}
+const across = (t: FurnitureType) => Math.max(FURNITURE_DEFS[t].widthMm, FURNITURE_DEFS[t].depthMm);
 const STUDY_ACROSS = 3300;
 /** the seats and the way to them */
 const SEATS_MM = 4800;

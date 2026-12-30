@@ -157,10 +157,12 @@ export function endBedroom(a: Band, u0: number, beds: readonly FurnitureType[], 
   const far = 2 * ROW;
   a.door(a.wall(u0, 0, u0, far), doorAt);
   const stand = FURNITURE_DEFS.nightstand;
+  // the room is the whole wing: the wall behind the bed is the end of the container, with its steel
+  const behind = u0 > 2 * a.half - 60 ? END : IN;
   let v = far - SIDE;
   const against = (t: FurnitureType) => {
     v -= FURNITURE_DEFS[t].widthMm;
-    a.put(t, 'out', u0 - IN - FURNITURE_DEFS[t].depthMm, v);
+    a.put(t, 'out', u0 - behind - FURNITURE_DEFS[t].depthMm, v);
     v -= 10;
   };
   // two beds share the nightstand between them
@@ -199,7 +201,8 @@ function bedroom(a: Band, v: number, bed: FurnitureType, u0 = BAND) {
   const bottom = v + ROW - SIDE;
   const along = Math.max(FURNITURE_DEFS[bed].depthMm, 0);
   a.door(a.wall(u0, v, u0, v + ROW), 500);
-  a.put('nightstand', 'in', END, v + SIDE);
+  // beside a wide bed; a narrow one leaves only the place under the window for it, out of reach of the bed
+  if (bed !== 'bedTwin') a.put('nightstand', 'in', END, v + SIDE);
   a.put(bed, 'in', END, bottom - FURNITURE_DEFS[bed].widthMm);
   let u = END + along + 20;
   a.put('closet', 'up', u, bottom - FURNITURE_DEFS.closet.widthMm);

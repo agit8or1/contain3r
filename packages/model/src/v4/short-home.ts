@@ -55,7 +55,7 @@ function shortHome(): Design {
   living.put('coffeeTable', 'in', END + 1250, 650);
   // short enough to walk past
   living.put('loveseat', 'out', END + 2250, 250);
-  b.dining('E1', 200, 640);
+  b.diningAtWall('E1', 490, 'S');
   b.outdoor(b.lvl(0), 'deck', { minX: -600, maxX: 3000, minY: -ROW / 2 - 1829, maxY: -ROW / 2 });
   b.tag(['W0', 'E0', 'E1'], 'living', 'Kitchen, living and dining');
   b.tag(['W1', 'W2'], 'bedroom', 'Main suite');

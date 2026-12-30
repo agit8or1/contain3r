@@ -187,8 +187,12 @@ export function livingRow(b: SampleBuilder, east: string, west: string, row: num
 
 /** The second container of a large kitchen: an island with stools facing the counters, two pantries and a counter at the west end. */
 export const kitchenIsland = (b: SampleBuilder, box: string, at: number) => b.furn(box, 'island', 0, at, 300);
-export function kitchenRow(b: SampleBuilder, west: string) {
+/** two pantries at the west end of the container beside the kitchen */
+export function pantries(b: SampleBuilder, west: string) {
   for (const y of [GAP, 2 * GAP + 914]) b.furn(west, 'pantry', facing('pantry', 'E'), GAP, y, true);
+}
+export function kitchenRow(b: SampleBuilder, west: string) {
+  pantries(b, west);
   b.furn(west, 'island', 0, 1650, 300);
   const w = FURNITURE_DEFS.island;
   for (const k of [0.2, 0.5, 0.8]) b.furn(west, 'barStool', facing('barStool', 'N'), 1650 + Math.max(w.widthMm, w.depthMm) * k - 198, 300 + Math.min(w.widthMm, w.depthMm) + 60, true);

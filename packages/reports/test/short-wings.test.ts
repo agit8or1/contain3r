@@ -30,7 +30,7 @@ describe('shorter wings', () => {
     expect(is!.unusedMm2).toBeLessThanOrEqual(was!.unusedMm2 + 1e5);
     if (sum(short) < sum(long)) {
       expect(is!.unusedMm2 + is!.hallMm2).toBeLessThan(was!.unusedMm2 + was!.hallMm2);
-      expect(spaceReport(short).score.value).toBeGreaterThan(spaceReport(long).score.value);
+      expect(spaceReport(short).score.value!).toBeGreaterThan(spaceReport(long).score.value!);
     }
     expect(bad(finishHome(short, { electrical: true, hvac: true, space: false }).design)).toEqual([]);
   }, 120_000);
