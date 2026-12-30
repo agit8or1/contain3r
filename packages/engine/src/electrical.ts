@@ -174,7 +174,7 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       const kind = roomKind(room, fs);
       const name = names.get(room.key) ?? roomName(room, kind);
       if (!rs.length) continue;
-      const bath = kind === 'bathroom' ? own(`${name} outlets`) : '';
+      let bath = kind === 'bathroom' ? own(`${name} outlets`) : '';
 
       /* fixtures and appliances with outlets of their own */
       let counters = 0;
@@ -202,7 +202,8 @@ export function electricalLayout(d: Design): DeviceEntity[] {
           const half = (b.run.horiz ? r.maxX - r.minX : r.maxY - r.minY) / 2;
           for (const s of f.type === 'vanityDouble' ? [half - 80, 80 - half] : [half - 80]) {
             const t = Math.max(b.run.from + 60, Math.min(b.run.to - 60, b.t + s));
-            putOn('outletGfci', b.run, t, bath, undefined, f.id);
+            // a basin outside a bathroom has a circuit as well
+            putOn('outletGfci', b.run, t, (bath ||= own(`${name} basin outlets`)), undefined, f.id);
           }
         } else if (f.type === 'tvStand' || f.type === 'theaterScreen') {
           putOn('network', b.run, Math.min(b.run.to - 60, b.t + 200), undefined, undefined, f.id);

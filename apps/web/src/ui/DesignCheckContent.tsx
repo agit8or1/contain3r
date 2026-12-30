@@ -299,7 +299,10 @@ export function DesignCheckContent(a: DesignCheckActions) {
       if (ed.store.inTrial) return set({ said: { text: 'You are trying other changes. Apply or cancel them first.', bad: true } });
       stop = false;
       await fresh();
-      const plan = await a.correctAll({ ...o, ...wish() }, loadReviews(), (t) => set({ busy: `Correcting: ${t}` }), () => stop);
+      const work = (q: CorrectAllOptions) => a.correctAll({ ...q, ...wish() }, loadReviews(), (t) => set({ busy: `Correcting: ${t}` }), () => stop);
+      let plan = await work(o);
+      // only choices are left: they are shown on trial, each to be left out, instead of saying that nothing can be done
+      if (plan && !plan.steps.length && plan.offers.length && !o.allowAsks) plan = await work((o = { ...o, allowAsks: true }));
       if (!plan) return set({ said: { text: 'Stopped. Nothing was changed.' } });
       set({ all: o, reasons: { ...session.reasons, ...Object.fromEntries(plan.stays.filter((q) => HARD.has(q.finding.severity)).map((q) => [q.finding.id, q.reason])) } });
       if (!plan.steps.length) return set({ said: { text: plan.stays.some((q) => HARD.has(q.finding.severity)) ? 'Nothing here can be corrected without you. The reasons are in the list.' : 'Nothing to correct.' } });
@@ -358,8 +361,15 @@ export function DesignCheckContent(a: DesignCheckActions) {
     const yes = new Set(session.all.accept ?? []);
     if (on) yes.add(id);
     else yes.delete(id);
+    // with a yes to all of them, a no is for this one
+    if (!on && session.all.allowAsks) return without(id, false);
     leave();
     void all({ ...session.all, accept: yes });
+  };
+
+  const acceptAll = () => {
+    leave();
+    void all({ ...session.all, allowAsks: true });
   };
 
   const takeBack = (index: number) =>
@@ -483,7 +493,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
           {v.said.text}
         </p>
       )}
-      {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} accept={accept} />}
+      {trying && <Trial t={trying} units={units} changed={doc !== trying.doc} busy={busy} apply={apply} next={next} cancel={leave} without={without} accept={accept} acceptAll={acceptAll} />}
       {!trying && <AskedFor states={v.check?.needs ?? null} disabled={busy} />}
       {!trying && <GettingAbout disabled={busy} />}
       {!v.check && !busy && <p className="fine">Looks through the whole design, says what will not work, and offers corrections. Nothing changes until you apply one.</p>}
@@ -1078,7 +1088,7 @@ function Dependents({ base, next }: { base: Design; next: Design }) {
 /** a list that was asked for is further down than its button */
 const reveal = (id: string) => requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' })));
 
-function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void }) {
+function Trial({ t, units, changed, busy, apply, next, cancel, without, accept, acceptAll }: { t: Trying; units: Design['units']; changed: boolean; busy: boolean; apply(): void; next(): void; cancel(): void; without(id: string, on: boolean): void; accept(id: string, on: boolean): void; acceptAll(): void }) {
   const p = t.proposals[t.at];
   const m = p?.measured;
   const left = t.all?.stays.filter((q) => HARD.has(q.finding.severity) && !t.all!.offers.some((o) => o.finding.id === q.finding.id)) ?? [];
@@ -1121,7 +1131,7 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }
                 <label className="find-text">
                   <input type="checkbox" checked disabled={busy} onChange={() => (q.proposal.asks ? accept(q.finding.id, false) : without(q.finding.id, false))} />
                   <span>
-                    <b>{q.proposal.label}.</b> {q.finding.text} {q.proposal.asks && <span className="fine">Accepted by you.</span>}
+                    <b>{q.proposal.label}.</b> {q.finding.text} {q.proposal.asks && <span className="fine">Yours to decide: untick it to leave it out. {q.proposal.affects.join(' ')}</span>}
                   </span>
                 </label>
               </li>
@@ -1138,6 +1148,10 @@ function Trial({ t, units, changed, busy, apply, next, cancel, without, accept }
           {t.all.offers.length > 0 && (
             <>
               <h4>Needs your yes</h4>
+              <p className="fine">These change something that is yours to decide. Tick them one by one, or take them all: more problems may be solved once they are in, and nothing is applied before you press Apply.</p>
+              <button type="button" id="btn-accept-all" disabled={busy} onClick={acceptAll}>
+                Say yes to {t.all.offers.length === 1 ? 'it' : `all ${t.all.offers.length}`} and correct further
+              </button>
               <ul className="checks" id="correct-offers">
                 {t.all.offers.map((q) => (
                   <li key={q.finding.id} data-finding={q.finding.id}>

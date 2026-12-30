@@ -6,8 +6,9 @@
  */
 import { CommandError, type Mutation } from '@contain3r/editor-core';
 import { MAX_CORRECTIONS, type CorrectionRecord, type Design, type Entity } from '@contain3r/model/v4';
-import { corrections, newProblems, type CorrectionOptions, type Proposal } from './correct.js';
-import { stateOf } from './counts.js';
+import { changesBetween, corrections, crowding, newProblems, type CorrectionOptions, type Miss, type Proposal } from './correct.js';
+import { countChanges, homeCounts, lockedChanges, stateOf } from './counts.js';
+import { designFacts } from './facts.js';
 import { canCorrect, findings, type Finding, type FindingCategory } from './findings.js';
 
 export interface CorrectionStep {
@@ -39,17 +40,58 @@ export interface CorrectAllOptions extends CorrectionOptions {
   allowAsks?: boolean;
   /** the same for these findings only, by id: the owner said yes to them */
   accept?: ReadonlySet<string>;
+  /** false: one correction at a time, without looking for several that only work together */
+  together?: boolean;
 }
 
 /** what others depend on comes first: containers, then walls and openings, then items, then the systems laid out around them */
 const ORDER: readonly FindingCategory[] = ['layout', 'openings', 'access', 'fixtures', 'furniture', 'rooms', 'trades', 'plumbing', 'hvac', 'electrical', 'structure', 'foundation'];
 const MAX_STEPS = 200;
+/** of what works only together with further corrections: ways followed for one finding, and in the whole of a run */
+const WAYS = 4;
+const WAYS_ALL = 24;
+
+/** a wall that no longer closes its room goes back before anything is moved, added or opened because of it */
+const WALLS_FIRST = new Set(['rooms.toilet-without-a-room-of-its-own', 'rooms.reached-only-through-another-bedroom-or-a-bathroom', 'intent.bathrooms', 'intent.bedrooms']);
 
 /** A home with nothing electrical gets that first: its layout brings the bathroom fans, and is named for what it answers. */
-const rank = (x: Finding) => (x.rule === 'electrical.none' ? ORDER.indexOf('hvac') - 0.5 : ORDER.indexOf(x.category));
+const rank = (x: Finding) => (WALLS_FIRST.has(x.rule) ? -1 : x.rule === 'electrical.none' ? ORDER.indexOf('hvac') - 0.5 : ORDER.indexOf(x.category));
 
 /** one yes for one change: what another offer solves as well is not asked again */
 const distinct = (offers: readonly CorrectionStep[]) => offers.filter((q, i) => !offers.some((o, j) => j < i && o.proposal.resolves.includes(q.finding.id)));
+
+/**
+ * A correction that causes something else, followed by the corrections of that: taken together when in the end the
+ * finding is gone, nothing is wrong that was not before, and the home has the rooms and beds it had.
+ */
+function* followed(cur: Design, x: Finding, now: readonly Finding[], miss: Miss, o: CorrectAllOptions): Generator<string, Proposal | null> {
+  const f = designFacts(cur);
+  const { only: _o, category: _c, exclude: _e, accept: _a, misses: _m, ...rest } = o;
+  void [_o, _c, _e, _a, _m];
+  const at = findings(miss.next, { ...rest, facts: undefined });
+  const bad = newProblems(now, at);
+  const plan = yield* correcting(miss.next, { ...rest, only: new Set(bad.map((b) => b.id)), together: false, walls: false });
+  const { next, after, steps } = plan;
+  if (after.some((a) => a.id === x.id) || newProblems(now, after).length || crowding(f, next)) return null;
+  const [had, has] = [homeCounts(f), homeCounts(designFacts(next))];
+  const asks = miss.asks || steps.some((q) => q.proposal.asks);
+  const differ = countChanges(had, has);
+  if (lockedChanges(had, has).length || (differ.length && !asks)) return null;
+  const gone = now.filter((b) => b.id !== x.id && ['critical', 'warning', 'missing'].includes(b.severity) && !after.some((a) => a.id === b.id));
+  return {
+    id: `T-${[miss.label, ...steps.map((q) => q.proposal.id)].join('-').replace(/[^A-Za-z0-9-]+/g, '_').slice(0, 80)}`,
+    label: [miss.label, ...steps.map((q) => q.proposal.label.charAt(0).toLowerCase() + q.proposal.label.slice(1))].join(', and '),
+    next,
+    base: cur,
+    changes: changesBetween(cur, next, f),
+    resolves: [x.id, ...gone.map((g) => g.id)],
+    leaves: after.filter((a) => a.category === x.category && a.severity !== 'info').map((a) => a.id),
+    measured: null,
+    affects: [...new Set([...miss.affects, ...differ, ...steps.flatMap((q) => q.proposal.affects)])],
+    after,
+    asks,
+  };
+}
 
 /** The whole of it at once. */
 export function correctAll(d: Design, o: CorrectAllOptions = {}): CorrectionPlan {
@@ -67,6 +109,18 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
   const before = findings(d, opts);
   const wanted = (x: Finding) => (!o.only || o.only.has(x.id)) && (!o.category || x.category === o.category);
   const excluded = before.filter((x) => wanted(x) && o.exclude?.has(x.id));
+  // a room that changes on the way gives its findings new ids: what was left out stays so by what it says
+  const said = (x: Finding) => `${x.rule}|${x.text}`;
+  const leftOut = new Set(excluded.map(said));
+  const isOut = (x: Finding): boolean => {
+    if (!o.exclude?.size) return false;
+    if (!o.exclude.has(x.id)) return leftOut.has(said(x));
+    if (!excluded.some((e) => e.id === x.id)) {
+      excluded.push(x);
+      leftOut.add(said(x));
+    }
+    return true;
+  };
   const steps: CorrectionStep[] = [];
   const failed = new Map<string, string>();
   const offers = new Map<string, CorrectionStep>();
@@ -78,13 +132,53 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
   let now = before;
   /** how many steps there were when what failed was last tried again */
   let retried = 0;
+  /** what was looked at for corrections that only work together, in the design as it is now */
+  const joined = new Set<string>();
+  let ways = 0;
+  const yes = (q: Proposal, id: string) => (o.allowAsks || !!o.accept?.has(id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id));
+  /** what no single correction solves: one that causes something else, with the correction of that */
+  function* together(x: Finding): Generator<string, boolean> {
+    const offered = offers.get(x.id);
+    if (o.together === false || ways >= WAYS_ALL || joined.has(x.id) || (offered && !yes(offered.proposal, x.id))) return false;
+    joined.add(x.id);
+    yield x.text;
+    const misses: Miss[] = [];
+    let p = corrections(cur, x, { ...opts, misses, walls: !o.sameRooms, enough: (q) => yes(q, x.id) }, now).proposals.find((q) => !excluded.some((e) => q.resolves.includes(e.id))) ?? null;
+    for (const m of p ? [] : misses.sort((a, b) => Number(a.asks) - Number(b.asks) || a.bad.length - b.bad.length).slice(0, WAYS)) {
+      ways++;
+      const q = yield* followed(cur, x, now, m, opts);
+      if (!q || excluded.some((e) => q.resolves.includes(e.id))) continue;
+      if (!p || (p.asks && !q.asks)) p = q;
+      if (yes(p, x.id)) break;
+    }
+    if (!p) return false;
+    if (!yes(p, x.id)) {
+      offers.set(x.id, { finding: x, proposal: p });
+      failed.set(x.id, `Needs your choice: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}.`);
+      return false;
+    }
+    const state = stateOf(p.next);
+    if (states.has(state)) return false;
+    states.add(state);
+    steps.push({ finding: x, proposal: p });
+    cur = p.next;
+    now = findings(cur, opts);
+    joined.clear();
+    return true;
+  }
   for (let n = 0; n < MAX_STEPS; n++) {
+    const out = new Set(now.filter(isOut).map((x) => x.id));
     const next = now
-      .filter((x) => !failed.has(x.id) && !o.exclude?.has(x.id) && rules.has(x.rule) && canCorrect(x.rule) && !['professional', 'info'].includes(x.severity) && (wanted(x) || !before.some((b) => b.id === x.id)))
+      .filter((x) => !failed.has(x.id) && !out.has(x.id) && rules.has(x.rule) && canCorrect(x.rule) && !['professional', 'info'].includes(x.severity) && (wanted(x) || !before.some((b) => b.id === x.id)))
       .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0];
     if (!next) {
       // something may fit now that did not before: what failed gets one more try after the last change
       if (steps.length === retried || !failed.size) {
+        if (o.together !== false) {
+          let took = false;
+          for (const x of now.filter((q) => failed.has(q.id) && ['critical', 'warning'].includes(q.severity)).sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))) if ((took = yield* together(x))) break;
+          if (took) continue;
+        }
         ended = 'all';
         break;
       }
@@ -95,13 +189,14 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
     }
     yield next.text;
     // a correction may not take away a finding the owner wants left alone
-    const enough = (q: Proposal) => (o.allowAsks || !!o.accept?.has(next.id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id));
+    const enough = (q: Proposal) => yes(q, next.id);
     const r = corrections(cur, next, { ...opts, enough }, now);
     const p = r.proposals.find(enough);
     if (!p) {
       const asks = r.proposals.find((q) => q.asks && !excluded.some((e) => q.resolves.includes(e.id)));
       if (asks) offers.set(next.id, { finding: next, proposal: asks });
       failed.set(next.id, r.reason ?? (r.proposals.some((q) => q.asks) ? `Needs your choice: ${r.proposals.find((q) => q.asks)!.label.toLowerCase()}.` : 'Correcting it would also change something you left out.'));
+      if (WALLS_FIRST.has(next.rule)) yield* together(next);
       continue;
     }
     // two rules that undo each other would go on for ever
@@ -118,7 +213,7 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
   }
   // the whole against the start once more: steps are checked one by one, the result as one edit
   if (newProblems(before, now).length) return { base: d, next: d, before, after: before, steps: [], excluded, offers: [], ended, stays: before.map((finding) => ({ finding, reason: 'The corrections together would cause another problem. Correct them one at a time.' })) };
-  const stays = now.map((finding) => ({ finding, reason: failed.get(finding.id) ?? (o.exclude?.has(finding.id) ? 'Left out by you.' : (corrections(cur, finding, { ...opts, max: 0 }, now).reason ?? 'Not looked at in this run.')) }));
+  const stays = now.map((finding) => ({ finding, reason: failed.get(finding.id) ?? (isOut(finding) ? 'Left out by you.' : (corrections(cur, finding, { ...opts, max: 0 }, now).reason ?? 'Not looked at in this run.')) }));
   return { base: d, next: cur, before, after: now, steps, excluded, offers: distinct([...offers.values()].filter((q) => now.some((x) => x.id === q.finding.id))), ended, stays };
 }
 
