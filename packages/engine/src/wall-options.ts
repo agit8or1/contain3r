@@ -5,8 +5,8 @@
  * connections stay unresolved until a table or an engineer covers them, and a depth nobody has given is named,
  * with the figures then being the best case.
  */
-import { freeOfShell, splitAtSteel, type CavityFraming, type Design, type InsulationDesign, type InsulationLayer, type InsulationSystem, type SurfaceClass } from '@contain3r/model/v4';
-import { containerRect } from '@contain3r/geometry';
+import { freeOfShell, frontSize, furnitureFront, splitAtSteel, type CavityFraming, type Design, type InsulationDesign, type InsulationLayer, type InsulationSystem, type SurfaceClass } from '@contain3r/model/v4';
+import { containerRect, containsPt, expand, wallRect } from '@contain3r/geometry';
 import { insulationSurvey } from './insulation.js';
 import { shellSurvey, type ShellState } from './shell.js';
 
@@ -28,7 +28,7 @@ export const WALL_OPTIONS: Readonly<Record<Exclude<WallOptionId, 'now'>, { label
   'own-frame-steel': { label: 'Own frame, 3⅝ in steel studs', what: 'The same with steel studs. They must not touch the container.' },
   flat: { label: '2×4 laid flat on a second frame', what: 'Strips 1½ in deep. The frame that carries them takes room too.' },
   channel: { label: 'Shallow steel channel on a second frame', what: 'Channel ⅞ in deep. The frame that carries it takes room too.' },
-  hybrid: { label: 'Shallow walls, deep where water runs', what: 'Flat 2×4 on a second frame; studs on edge along the outer walls of containers with a bath, kitchen or laundry.' },
+  hybrid: { label: 'Shallow walls, deep where water runs', what: 'Flat 2×4 on a second frame; studs on edge where a sink, basin or washer drains through the wall. All walls of that kind in the same container get the depth.' },
 };
 
 export interface WallOption {
@@ -51,7 +51,10 @@ export interface WallOption {
   open: string[];
 }
 
-const WET: ReadonlySet<string> = new Set(['toilet', 'vanity', 'vanitySmall', 'vanityDouble', 'vanityWall', 'shower', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'bathtub', 'bathtubShower', 'tubFreestanding', 'sink', 'sinkBar', 'sinkLaundry', 'sinkUtility', 'washer', 'dishwasher', 'waterHeater']);
+/** drains that leave through a wall; those of toilets, showers and tubs leave through the floor */
+const WALL_DRAIN = /^(sink|vanity|washer)/;
+/** a thing whose back is this near to a wall stands at it, mm */
+const AT_MM = 260;
 const WALLS: readonly SurfaceClass[] = ['exterior-wall', 'courtyard-wall', 'shared-wall', 'unconditioned-wall'];
 const OUTER: readonly SurfaceClass[] = ['exterior-wall', 'courtyard-wall'];
 
@@ -131,7 +134,7 @@ export function wallOptions(doc: Design): WallOption[] {
   const conditioned = Object.values(doc.entities).filter((e) => e.kind === 'container' && !ins?.unconditioned?.includes(e.id)).map((e) => e.id);
   if (!ins || !conditioned.length) return [];
   const rects = insulationSurvey(doc);
-  const wet = new Set(Object.values(doc.entities).flatMap((e) => (e.kind === 'furniture' && WET.has(e.type) ? conditioned.filter((id) => within(doc, id, e)) : [])));
+  const wet = drainWalls(doc);
   const now = measure(doc, 'now', 'As it is now', 'The insulation design in use.', ins, null, []);
   const carrier = 'the depth of the frame that carries the strips';
   const ceiling = 'the depth of a ceiling frame that spans the room';
@@ -141,18 +144,38 @@ export function wallOptions(doc: Design): WallOption[] {
     ['own-frame-steel', () => STEEL, [gap, ceiling]],
     ['flat', () => FLAT, [carrier, ceiling]],
     ['channel', () => CHANNEL, [carrier, ceiling]],
-    ['hybrid', (s, c) => (c && wet.has(c) && OUTER.includes(s) ? EDGE : FLAT), [carrier, gap, ceiling]],
+    ['hybrid', (s, c) => (c && wet.get(c)?.has(s) ? EDGE : FLAT), [carrier, gap, ceiling]],
   ];
   const out = [now, ...build.map(([id, pick, open]) => measure(doc, id, WALL_OPTIONS[id].label, WALL_OPTIONS[id].what, withMember(ins, pick, conditioned), rects.finishedMm2, open))];
   cache.set(doc, out);
   return out;
 }
 
-function within(doc: Design, containerId: string, f: { levelId: string; cx: number; cy: number }): boolean {
-  const c = doc.entities[containerId];
-  if (c?.kind !== 'container' || c.levelId !== f.levelId) return false;
-  const r = containerRect(c);
-  return f.cx >= r.minX && f.cx <= r.maxX && f.cy >= r.minY && f.cy <= r.maxY;
+/** By container: the kinds of wall a sink, basin or washer drains through. One at a framed inner wall is left out: that wall has a depth of its own. */
+export function drainWalls(doc: Design): Map<string, Set<SurfaceClass>> {
+  const out = new Map<string, Set<SurfaceClass>>();
+  const es = Object.values(doc.entities);
+  const survey = insulationSurvey(doc).containers;
+  for (const f of es) {
+    if (f.kind !== 'furniture' || !WALL_DRAIN.test(f.type)) continue;
+    const g = furnitureFront(f.type, f.rot);
+    const back = frontSize(f.type).deepMm / 2;
+    const p = { x: f.cx - g.x * back, y: f.cy - g.y * back };
+    const behind = [40, 100, 180].map((k) => ({ x: p.x - g.x * k, y: p.y - g.y * k }));
+    if (es.some((w) => w.kind === 'wall' && w.levelId === f.levelId && behind.some((q) => containsPt(expand(wallRect(w), 40), q)))) continue;
+    for (const c of es) {
+      if (c.kind !== 'container' || c.levelId !== f.levelId) continue;
+      const r = containerRect(c);
+      if (!containsPt(r, { x: f.cx, y: f.cy })) continue;
+      const side = g.x > 0 ? 'minX' : g.x < 0 ? 'maxX' : g.y > 0 ? 'minY' : 'maxY';
+      if (Math.abs((side === 'minX' || side === 'maxX' ? p.x : p.y) - r[side]) > AT_MM) continue;
+      const v = survey.find((x) => x.id === c.id)?.surfaces.sides[side];
+      if (!v) continue;
+      const kinds = ([['exterior-wall', v.exterior], ['courtyard-wall', v.courtyard], ['shared-wall', v.shared], ['unconditioned-wall', v.unconditioned]] as const).filter(([, len]) => len > 0).map(([k]) => k);
+      for (const k of kinds) (out.get(c.id) ?? out.set(c.id, new Set()).get(c.id)!).add(k);
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ battens glued into the corrugation */
