@@ -295,7 +295,10 @@ function groupHeads<T extends { cx: number; cy: number }>(heads: readonly T[], u
   return Array.from({ length: units }, (_, i) => sorted.slice(i * per, (i + 1) * per));
 }
 
-/** places for an outdoor unit: on the ground, clear of doors, windows, decks, stairs and planting */
+/**
+ * Places for an outdoor unit: on the ground by an outside wall, clear of doors, windows, decks, stairs and planting; at
+ * the outer edge of a deck, porch or patio where these leave no such place all around the home.
+ */
 function outdoorSpots(d: Design): { p: Pt; rot: Rotation }[] {
   const g = d.levels[0]?.id;
   if (!g) return [];
@@ -307,8 +310,8 @@ function outdoorSpots(d: Design): { p: Pt; rot: Rotation }[] {
     const p = openingPlacement(e, openingHost(d, e));
     return p ? [{ c: p.center, half: e.widthMm / 2 + (OPENING_DEFS[e.type].kind === 'door' ? 700 : 100) }] : [];
   });
-  const out: { p: Pt; rot: Rotation }[] = [];
-  for (const run of outsideRuns(d, g)) {
+  const along = (runs: readonly Pick<OutsideRun, 'horiz' | 'at' | 'from' | 'to' | 'rot'>[]) => runs.flatMap((run) => {
+    const out: { p: Pt; rot: Rotation }[] = [];
     const f = facing(run.rot);
     const off = HVAC_PLAN.outdoorBehind + deep;
     for (let t = run.from + w / 2 + 200; t <= run.to - w / 2 - 200; t += 200) {
@@ -321,8 +324,21 @@ function outdoorSpots(d: Design): { p: Pt; rot: Rotation }[] {
       // a device's position is its back
       out.push({ p: { x: at.x + f.x * (off - deep), y: at.y + f.y * (off - deep) }, rot: run.rot });
     }
-  }
-  return out;
+    return out;
+  });
+  const walls = along(outsideRuns(d, g));
+  if (walls.length) return walls;
+  // clear of the strip kept around the deck itself
+  const gap = 60;
+  return along(all.flatMap((e) => {
+    const r = e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' ? entityRect(d, e) : null;
+    return r ? [
+      { horiz: true, at: r.minY - gap, from: r.minX, to: r.maxX, rot: 0 as const },
+      { horiz: false, at: r.maxX + gap, from: r.minY, to: r.maxY, rot: 90 as const },
+      { horiz: true, at: r.maxY + gap, from: r.minX, to: r.maxX, rot: 180 as const },
+      { horiz: false, at: r.minX - gap, from: r.minY, to: r.maxY, rot: 270 as const },
+    ] : [];
+  }));
 }
 
 /** The design with its HVAC layout made (again); devices placed or edited by hand stay. */

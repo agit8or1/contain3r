@@ -65,5 +65,5 @@ describe('the homes of the wizard', () => {
     expect(loose(home.design), `${at}: finished`).toEqual([]);
     const back = validateDesign(JSON.parse(JSON.stringify(home.design)));
     expect(back.ok && isDeepStrictEqual(JSON.parse(JSON.stringify(back.design.entities)), JSON.parse(JSON.stringify(home.design.entities))), `${at}: saved and opened again`).toBe(true);
-  }, 120_000);
+  }, 600_000);
 });

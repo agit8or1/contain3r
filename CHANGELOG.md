@@ -296,6 +296,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Heating plans: a home with decks or patios on every side gets its outdoor unit, on the ground at the edge of a deck. It had none.
 - Heating plans: a refrigerant line goes around a courtyard, in or along the home, where it was drawn straight across. Its length is that of the way drawn.
 - A walk-in closet with a dresser in it is named Closet, no longer Room.
 - Rooms: a landing with shelves or a chair in it is named Landing, a small room behind an outside door upstairs Entry, and the gym of the three-bedroom home Gym.
