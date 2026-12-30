@@ -46,7 +46,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 37 | Tests | [~] | `efficiency.test.ts`; `layout-matrix.ts` looks at 81 combinations in a minute (no test yet). `docs/TEST-COVERAGE.md` says what is tested on which homes. New: `wizard-matrix.test.ts` (all 1,571 of the wizard list looked at once, on 584a685; the 37 homes with a fault pass after their correction), `named-homes.test.ts`, `everywhere.test.ts`. Open: all 1,571 again on the final code; the island of `three-storey-terrace`. |
 | 38 | Looked at | [ ] | Every plan, each floor, 2D and 3D. |
 | 39 | Speed and gates | [~] | `audit:designs`. |
-| 40 | Final report | [ ] | |
+| 40 | Final report | [~] | [Report](ARCHITECTURAL-DESIGN-REPORT.md): every sample before and after, and why 29 are below 85. Missing: wizard homes, pictures, last full run. |
 
 Also asked for by the owner on the same day: a change wizard for an existing design, with Undo; storage containers and a secure room (branch `feature/storage-units`, done).
 
