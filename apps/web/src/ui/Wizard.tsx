@@ -35,6 +35,8 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type SideDeck,
   type YardItem,
   WIZARD_STYLES,
+  CLIMATE_LABELS,
+  type Climate,
   FIRST_CONDITIONS,
   conditionDef,
   conditionProblems,
@@ -90,6 +92,7 @@ export function WizardContent() {
   const [electrical, setElectrical] = useState(true);
   const [hvac, setHvac] = useState(true);
   const [insulation, setInsulation] = useState<'A' | 'B' | ''>('A');
+  const [climate, setClimate] = useState<Climate | ''>('');
   const [covering, setCovering] = useState(true);
   const [sealing, setSealing] = useState(true);
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
@@ -134,7 +137,7 @@ export function WizardContent() {
     hvac,
     weatherproofing: sealing,
     roofing: covering,
-    ...(insulation ? { insulation } : {}),
+    ...(insulation ? { insulation, ...(climate ? { climate } : {}) } : {}),
     ...(foundation ? { foundation } : {}),
     ...(steel ? { steel } : {}),
     ...(wishes.storage ? { storage: true } : {}),
@@ -654,6 +657,37 @@ export function WizardContent() {
             <option value="">Decide later</option>
           </select>
         </label>
+        {insulation && (
+          <>
+            <label className="line">
+              Climate{' '}
+              <select id="wizard-climate" value={climate} onChange={(e) => setClimate(e.target.value as Climate | '')}>
+                <option value="">Not known yet</option>
+                {(Object.keys(CLIMATE_LABELS) as Climate[]).map((k) => (
+                  <option key={k} value={k}>
+                    {CLIMATE_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="fine">
+              The checks for damp in walls and roof use it.{' '}
+              <button
+                type="button"
+                className="btn small"
+                id="wizard-jacksonville"
+                onClick={() => {
+                  setClimate('hot-humid');
+                  // a place that was entered stays
+                  setSite((x) => (x.location?.trim() ? x : { ...x, location: 'Jacksonville, Duval County, Florida (example)' }));
+                }}
+              >
+                Use Jacksonville, Florida, as an example
+              </button>{' '}
+              It fills in the climate and the location only. Wind, flood zone, soil and distance to salt water stay open.
+            </p>
+          </>
+        )}
         <label className="line">
           Foundation{' '}
           <select id="wizard-foundation" value={foundation} onChange={(e) => setFoundation(e.target.value as FoundationSystem | '')}>

@@ -5,7 +5,7 @@
  * drew are never put through this: theirs are corrected only when they ask (correct-all.ts).
  */
 import { offTheWalls } from './off-walls.js';
-import { type EnergyChoices, presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
+import { type Climate, type EnergyChoices, presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
@@ -22,6 +22,8 @@ export interface HomeSystems {
   hvac: boolean;
   /** a starting preset of the insulation design; its layers decide the finished sizes of the rooms */
   insulation?: 'A' | 'B';
+  /** the climate the walls are checked for; asked of the owner, never guessed from the address */
+  climate?: Climate;
   /** sealing of joints, windows and doors */
   weatherproofing?: boolean;
   /** a covering for the roof that was built */
@@ -51,7 +53,7 @@ export function withConstruction(d: Design, s: HomeSystems): Design {
   const roofing = (): RoofingDesign => ({ ...starterRoofing(), ...(has('roofPitched') ? { system: 'over-roof', config: 'gable', overRoofCovering: 'standing-seam' } : { system: has('roofFlat') ? 'tpo' : 'container-upgrade' }) });
   return {
     ...d,
-    ...(s.insulation ? { insulation: presetDesign(s.insulation) } : {}),
+    ...(s.insulation ? { insulation: { ...presetDesign(s.insulation), ...(s.climate ? { climate: s.climate } : {}) } } : {}),
     ...(s.weatherproofing ? { weatherproofing: starterWeatherproofing() } : {}),
     ...(s.roofing ? { roofing: roofing() } : {}),
     ...(s.energy && Object.keys(s.energy).length ? { energy: { ...d.energy, ...s.energy } } : {}),

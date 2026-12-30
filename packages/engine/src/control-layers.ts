@@ -78,7 +78,7 @@ function buildUpRow(d: Design, b: BuildUp): ControlRow {
     ? cell('gap', `${named(tight)} inside the steel, which stops vapor as well: what gets between them cannot dry`)
     : first && insulates(first) && isAirPermeable(first)
       ? cell('gap', `room air reaches the steel through ${layerName(first)} and can condense there`)
-      : cell('open', `${inside.length ? 'the steel stops vapor, so layers inside it dry only into the room' : 'the steel stops vapor'}${outside.length ? '; layers outside it only outward' : ''}. To be worked out for the climate`);
+      : cell('open', `${inside.length ? 'the steel stops vapor, so layers inside it dry only into the room' : 'the steel stops vapor'}${outside.length ? '; layers outside it only outward' : ''}. ${d.insulation?.climate === 'hot-humid' ? 'In a hot and humid climate damp comes mostly from outdoors and settles on what the cooling keeps cold: to be worked out for that' : 'To be worked out for the climate'}`);
   return {
     place: SURFACE_LABELS[b.surface],
     mark: b.mark,
@@ -152,6 +152,7 @@ function look(d: Design): ControlLayers | null {
   const missing = [
     ...(!d.insulation ? ['which build-ups the walls, roof and floor have'] : []),
     ...(d.insulation && !d.insulation.climate ? ['the climate'] : []),
+    ...(wp && !wp.exposure ? ['how near salt water is, which decides the coating of the steel'] : []),
     'the indoor humidity to be kept, and what takes the damp out when it is not hot enough for the cooling to run',
     ...(d.roofing && roofingSurvey(d)?.plans.some((p) => p.pitchIn12 === undefined) ? ['the slope of the roof'] : []),
     ...(!d.roofing ? ['the covering and slope of the roof'] : []),
