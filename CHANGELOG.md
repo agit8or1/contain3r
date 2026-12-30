@@ -325,6 +325,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Wizard: asks for the climate, with Jacksonville, Florida, as an example. It fills in the climate and the place; wind, flood zone and soil stay open.
+- Weatherproofing and construction document: the holes that pipes, cables and ducts of the home need, beside those entered. None is added by itself.
+- The answer “Nothing through the steel shell” also looks at the roof covering, hung things, holes and bracing.
 - Construction document: a table of where water, air, vapor and warmth are stopped, for each build-up outdoors and each kind of joint: entered, gap or open, and what is still needed. Nothing in it says that a wall stays dry.
 - Wizard: “Keep more of the steel” also decides the plan. Where the newer plan of a home side by side needs wider openings, the earlier one is drawn.
 - A new home that comes out without a way in is no longer given a door through the steel unasked: it is reported. Auto-Correct offers the door as your choice, as before.

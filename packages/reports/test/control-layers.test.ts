@@ -50,6 +50,8 @@ describe('water, air, vapor and warmth, place by place', () => {
     const humid = structuredClone(d);
     humid.insulation!.climate = 'hot-humid';
     expect(controlLayers(d)!.missing).toContain('the climate');
+    expect(row(humid, /^Exterior perimeter/i).vapor.text).toMatch(/hot and humid/);
+    expect(row(d, /^Exterior perimeter/i).vapor.text).not.toMatch(/hot and humid/);
     expect(controlLayers(humid)!.missing).not.toContain('the climate');
   });
   it('remarks where the insulation changes sides, as information', () => {
@@ -61,6 +63,11 @@ describe('water, air, vapor and warmth, place by place', () => {
     expect(says(d)).toMatchObject([{ severity: 'info' }]);
     expect(says(A)).toEqual([]);
     expect(controlLayers(B)!.breaks).toEqual([]);
+  });
+  it('a home is built with the climate that was chosen, and with none when none was', () => {
+    const made = (climate?: 'hot-humid') => finishHome(plain, { electrical: false, hvac: false, space: false, insulation: 'A', ...(climate ? { climate } : {}) }).design;
+    expect(made('hot-humid').insulation!.climate).toBe('hot-humid');
+    expect(made().insulation!.climate).toBeUndefined();
   });
   it('says nothing for an empty plan', () => expect(controlLayers({ ...A, entities: {} })).toBeNull());
 });
