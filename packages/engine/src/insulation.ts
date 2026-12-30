@@ -20,6 +20,7 @@ import {
   CONTAINER_SPECS,
   EXPOSED_SURFACES,
   FOAM_KINDS,
+  HOLD_LABELS,
   INSULATING_KINDS,
   LAYER_LABELS,
   SURFACE_CLASSES,
@@ -140,6 +141,12 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
     params[name] = value === undefined || value <= 0 ? { value: null, unit, label: `${label} (${s.name})`, source: 'missing specification — enter it in the insulation design' } : { value, unit, label: `${label} (${s.name})`, source: SOURCE };
     return name;
   };
+  /** the layer is held without touching the steel: what holds it is a quantity still to be designed, never nothing */
+  const spares = (l: InsulationLayer) => l.held === 'framing' || l.held === 'self-supporting' || l.held === 'clamped';
+  const unsupported = (l: InsulationLayer, what: string, words: string, A: string, surface: SurfaceClass) =>
+    add(`support.${what}`, `Support of ${words}, free of the container steel`, 'ea', '', A, surface, 'framing', '05 40 00', {
+      gap: `Unresolved: members, base, top and connections of the support of ${words} come from a design for this home (${HOLD_LABELS[l.held!].toLowerCase()}). The screws into the steel are left out for that reason only, not because nothing is needed.`,
+    });
   const boardArea: string[] = [];
   const boardWhen = new Set<string>();
   let finished = false;
@@ -159,6 +166,10 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
       switch (l.kind) {
         case 'siding':
           add('siding.exterior', 'Exterior siding', 'sf', A, A, surface, 'exterior', '07 46 00', { waste: 'waste_siding' });
+          if (spares(l)) {
+            unsupported(l, 'cladding', 'the siding', A, surface);
+            break;
+          }
           add('fastener.cladding-attachment', 'Cladding attachment through the exterior layers', 'ea', '', A, surface, 'exterior', '06 05 23', {
             gap: 'Missing specification: cladding attachment through exterior insulation (fastener type, size, spacing and embedment) depends on the cladding weight, insulation thickness and wind load; it comes from the manufacturers’ instructions or an engineer.',
           });
@@ -180,7 +191,8 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
             assumption: 'Sheets and bundles come from the chosen board’s coverage at purchase; each layer of board is counted.',
           });
           add('tape.insulation-board-seam', 'Insulation board seam tape', 'lf', `${A}*seamTapePerSf`, A, surface, 'insulation', '07 21 13', { confidence: 'derived' });
-          add('fastener.insulation-board', 'Insulation board fasteners or adhesive', 'ea', '', A, surface, 'insulation', '07 21 13', { gap: FASTENER_GAP });
+          if (spares(l)) unsupported(l, 'insulation-board', 'the insulation board', A, surface);
+          else add('fastener.insulation-board', 'Insulation board fasteners or adhesive', 'ea', '', A, surface, 'insulation', '07 21 13', { gap: FASTENER_GAP });
           break;
         }
         case 'spray-foam-closed':
@@ -209,8 +221,11 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
           add(member[0]!, member[1]!, 'lf', run, A, surface, 'framing', fr.startsWith('wood') ? '06 10 00' : '09 22 16', { waste: 'waste_furring', confidence: 'derived' });
           if (fr === 'steel-stud' || fr === 'wood-stud') {
             if (wall) add(fr === 'steel-stud' ? 'framing.steel-track-cavity' : 'framing.plate-cavity', fr === 'steel-stud' ? 'Steel track, top and bottom (service cavity)' : 'Plates, top and bottom (service cavity)', 'lf', `2*${A}/H`, A, surface, 'framing', fr === 'steel-stud' ? '09 22 16' : '06 10 00', { waste: 'waste_furring', confidence: 'derived' });
-          } else add('fastener.furring-screw', 'Self-drilling screws, furring to container', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived' });
-          if (fr === 'wood-furring') add('adhesive.construction', 'Construction adhesive bead (furring strips)', 'lf', run, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'One bead under each strip. Tubes come from the adhesive’s bead yield at purchase.' });
+          } else if (l.held === undefined || l.held === 'shell-fastened') add('fastener.furring-screw', 'Self-drilling screws, furring to container', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived' });
+          else if (l.held === 'framing') add('fastener.furring-frame-screw', 'Screws, furring to the independent frame', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'Their tips end inside the frame: length from the drawings.' });
+          if (spares(l)) unsupported(l, wall ? 'lining' : surface.startsWith('floor') ? 'floor' : 'ceiling', wall ? 'the inner lining' : surface.startsWith('floor') ? 'the floor build-up' : 'the ceiling', A, surface);
+          if (l.held === 'shell-bonded') add('adhesive.structural-bond', 'Adhesive that holds the framing to the container', 'ea', '', A, surface, 'framing', '06 05 23', { gap: 'Missing specification: product, coverage, preparation and cure come from an approval for this coating, load, heat and moisture. A bead of construction adhesive is not that.' });
+          if (fr === 'wood-furring' && (l.held === undefined || l.held === 'shell-fastened')) add('adhesive.construction', 'Construction adhesive bead (furring strips)', 'lf', run, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'One bead under each strip. Tubes come from the adhesive’s bead yield at purchase.' });
           if (l.thermalBreak && steelFr) add('insulation.thermal-break-strip', 'Thermal-break strip under steel framing', 'lf', run, A, surface, 'insulation', '07 21 00', { confidence: 'derived' });
           break;
         }

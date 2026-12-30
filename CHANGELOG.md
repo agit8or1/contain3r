@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: each layer can say how it is held: into the container steel, glued, on an independent frame, standing by itself, or clamped. A check names what goes into the steel, glue without an approval, screws whose tips reach the ribs, and supports that are not designed yet. Without screws into the steel, the missing support is listed as unresolved in the quantities. Designs from before keep their quantities.
 - “Change…” in the top bar: change one or a few things of a home that is drawn, such as bigger showers, floor nobody uses, added storage or finishes. You try the result in the editor first, and one Undo takes all of it back.
 - Wizard: upstairs, where no hall begins at the end behind the stairs, a bedroom takes the whole end of the floor: a main bedroom of about 230 sq ft where it had 85 to 120. Rooms reach into halls that have no stair on that floor.
 - Checks: a landing as large as a room is named, for information, with its size. It is no longer a warning that the room is large and nearly empty. No chair is put there to make it look used.

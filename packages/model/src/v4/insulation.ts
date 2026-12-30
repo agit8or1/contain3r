@@ -85,6 +85,44 @@ export type BarrierMaterial = (typeof BARRIER_MATERIALS)[number];
 export const VAPOR_CLASSES = ['I', 'II', 'III'] as const;
 export type VaporClass = (typeof VAPOR_CLASSES)[number];
 
+/**
+ * How a layer is held (owner's brief 2026-12-30, section 1). Absent = as designs before that date: the furring
+ * inside is counted with screws into the container steel, and what holds the layers outside is not stated.
+ */
+export const LAYER_HOLDS = ['shell-fastened', 'shell-bonded', 'framing', 'self-supporting', 'clamped'] as const;
+export type LayerHold = (typeof LAYER_HOLDS)[number];
+export const HOLD_LABELS: Readonly<Record<LayerHold, string>> = {
+  'shell-fastened': 'Fastened into the container steel',
+  'shell-bonded': 'Glued to the container',
+  framing: 'Fastened to an independent frame',
+  'self-supporting': 'Stands by itself, free of the steel',
+  clamped: 'Clamped to the container, without holes',
+};
+/** what a support that spares the steel has to show; the text says where it is documented */
+export const SUPPORT_ITEMS = ['base', 'head', 'corners', 'lateral', 'span', 'movement', 'bond'] as const;
+export type SupportItem = (typeof SUPPORT_ITEMS)[number];
+export const SUPPORT_LABELS: Readonly<Record<SupportItem, string>> = {
+  base: 'what it stands on, and that this carries it',
+  head: 'what holds its top',
+  corners: 'corners and returns',
+  lateral: 'what keeps it from leaning or being pulled off',
+  span: 'the table or calculation for its height or span, with board on one side',
+  movement: 'room for movement, and transport where it is moved',
+  bond: 'the approval of the adhesive for this coating, load, heat and moisture',
+};
+/** One place where the steel may be pierced after all: only with every field, and reviewed. */
+export interface ShellException {
+  /** the system and layer it is for */
+  systemId: string;
+  layerId: string;
+  location: string;
+  reason: string;
+  sealing?: string;
+  corrosion?: string;
+  /** who reviewed it, and when; absent = proposed only */
+  reviewedBy?: string;
+}
+
 export interface InsulationLayer {
   /** stable within its system */
   id: string;
@@ -121,6 +159,12 @@ export interface InsulationLayer {
   airBarrier?: boolean;
   /** custom layer: its takeoff item (measured in sf) */
   item?: string;
+  /** how it is held; absent = not decided (see LAYER_HOLDS) */
+  held?: LayerHold;
+  /** where each part of its support is documented */
+  support?: Partial<Record<SupportItem, string>>;
+  /** length of the screws through this layer, mm: their tips must end before the steel */
+  screwMm?: number;
 }
 
 export interface InsulationSystem {
@@ -170,6 +214,8 @@ export interface InsulationDesign {
   corrugationFillIn?: number;
   /** climate for the moisture warnings (the code pack decides any requirement) */
   climate?: Climate;
+  /** places where the steel may be pierced after all, by id */
+  shellExceptions?: Record<string, ShellException>;
 }
 
 /* ------------------------------------------------------------------ presets */
@@ -285,7 +331,11 @@ export const insulationLayerSchema = z.object({
   vaporClass: z.optional(z.enum(VAPOR_CLASSES)),
   airBarrier: z.optional(z.boolean()),
   item: z.optional(z.string().check(z.regex(/^[a-z0-9][a-z0-9.-]{0,80}$/, 'item key: lower-case letters, digits, . and -'))),
+  held: z.optional(z.enum(LAYER_HOLDS)),
+  support: z.optional(z.partialRecord(z.enum(SUPPORT_ITEMS), txt(300))),
+  screwMm: z.optional(pos(300)),
 });
+const shellExceptionSchema = z.object({ systemId: id, layerId: id, location: txt(200), reason: txt(500), sealing: z.optional(txt(300)), corrosion: z.optional(txt(300)), reviewedBy: z.optional(txt(200)) });
 export const insulationSystemSchema = z.object({
   id,
   name: txt(120),
@@ -300,6 +350,7 @@ export const insulationDesignSchema = z.object({
   unconditioned: z.optional(z.array(z.string().check(z.maxLength(80))).check(z.maxLength(INSULATION_LIMITS.containers))),
   corrugationFillIn: z.optional(z.number().check(z.gte(0), z.lte(6))),
   climate: z.optional(z.enum(CLIMATES)),
+  shellExceptions: z.optional(z.record(id, shellExceptionSchema)),
 });
 
 /** A rule the schema cannot state; null when the design is consistent. */
