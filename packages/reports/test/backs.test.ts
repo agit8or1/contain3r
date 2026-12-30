@@ -5,7 +5,7 @@ import { computeTakeoffV2 } from '@contain3r/engine';
 import { corrections } from '../src/checks/correct.js';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
-import { withoutBack } from '../src/checks/livability.js';
+import { inGlare, standingFree, withoutBack } from '../src/checks/livability.js';
 import { finishHome } from '../src/index.js';
 
 const loose = (d: Design) => withoutBack(designFacts(d)).map((q) => q.e.id);
@@ -65,3 +65,23 @@ it('a small vanity in place of a larger one looks the same way, and a bathroom w
     if (was.type !== v.type) expect(furnitureFront(v.type, v.rot)).toEqual(furnitureFront(was.type, was.rot));
   }
 }, 120_000);
+
+it('a tall bookcase is named where no wall can hold it, and not against one', () => {
+  const free = (d: Design) => standingFree(designFacts(d)).map((q) => q.e.type);
+  expect(free(room(3000, (b) => b.furn('a', 'bookshelf', 270, 2690, 350, true)))).toEqual(['bookshelf']);
+  expect(free(room(50, (b) => b.furn('a', 'bookshelf', 180, 5000, 50, true)))).toEqual([]);
+});
+
+it('a television across from a window is named, one with the window at its side is not', () => {
+  const tv = (x: number) => {
+    const b = new SampleBuilder('Glare', ['Ground'], new Date(0));
+    b.box('a', 0, '40hc', 0, 0, 'A');
+    b.box('b', 0, '40hc', 0, 2438, 'B');
+    b.join('a', 'b');
+    b.opening('b', 'S', 0, 'largeWindow');
+    b.furn('a', 'tvStand', 180, x, 50, true);
+    return inGlare(designFacts(b.d)).map((q) => q.e.type);
+  };
+  expect(tv(5200)).toEqual(['tvStand']);
+  expect(tv(300)).toEqual([]);
+});

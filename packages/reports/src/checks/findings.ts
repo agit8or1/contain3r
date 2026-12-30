@@ -258,6 +258,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.toilet-far': { category: 'living', correction: 'auto', why: 'It is walked in the dark. This is advice of this program, not a rule of a building code.' },
   'livable.dining-far': { category: 'living', correction: 'note', why: 'Things are carried there several times a day. This is advice of this program, not a rule of a building code.' },
   'livable.backs': { category: 'living', correction: 'auto', why: 'A headboard, a chest of drawers and the pipes of a basin need something behind them. This is advice of this program, not a rule of a building code.' },
+  'livable.tall-free': { category: 'living', correction: 'note', why: 'A tall cabinet can fall on somebody when it is pulled or climbed on. This is advice of this program, not a rule of a building code.' },
+  'livable.glare': { category: 'living', correction: 'note', why: 'A bright window in the screen hides the picture. This is advice of this program, not a rule of a building code.' },
   'livable.cabinet-doors': { category: 'living', correction: 'note', why: 'What is at the back of a cabinet that opens halfway is not used. This is advice of this program, not a rule of a building code.' },
   'livable.window-reach': { category: 'living', correction: 'note', why: 'A window nobody gets to stays shut, also when smoke has to go out. This is advice of this program, not a rule of a building code.' },
   'livable.storage': { category: 'living', correction: 'note', why: 'What has no place stands in the way. This is advice of this program, not a rule of a building code.' },
