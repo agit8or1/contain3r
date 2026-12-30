@@ -1793,6 +1793,15 @@ export function freeInsulationOfShell(): Mutation {
   });
 }
 
+/** Another way to hold the inner lining, chosen from the comparison: the whole insulation design as one undo step. */
+export function chooseInsulationDesign(label: string, next: InsulationDesign): Mutation {
+  return insulationEdit(`Insulation: ${label}`, (ins) => {
+    const copy = JSON.parse(JSON.stringify(next)) as InsulationDesign;
+    for (const k of Object.keys(ins) as (keyof InsulationDesign)[]) delete ins[k];
+    Object.assign(ins, copy);
+  });
+}
+
 /** Remove the insulation design: containers go back to the interior assembly of the takeoff settings. */
 export function clearInsulation(): Mutation {
   return {
