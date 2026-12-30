@@ -57,7 +57,8 @@ test('samples: sorted and grouped by containers, filtered and searched', async (
   await expect(page.locator('#samples-modal')).toHaveCount(0);
   const es = Object.values((await doc(page)).entities) as any[];
   expect(es.filter((e) => e.kind === 'container')).toHaveLength(6);
-  expect(es.filter((e) => e.type === 'theaterSeats').length).toBeGreaterThan(1);
+  // a row of three and an armchair at each side: a seat for everyone who sleeps here
+  expect(es.filter((e) => e.type === 'theaterSeats').length).toBeGreaterThan(0);
   expect((await devices(page)).length).toBeGreaterThan(30);
 });
 

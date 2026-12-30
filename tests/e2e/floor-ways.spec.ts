@@ -1,12 +1,17 @@
 /** An upper floor in parts: the ways to join it compared, one tried, applied and taken back (space-planning directive, section 11). */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
+
+const OLD_TEN = JSON.parse(readFileSync(resolve(__dirname, '../../packages/reports/test/fixtures/courtyard-ten-original.json'), 'utf8'));
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 test('ways to join an upper floor side by side; trying one is one step to undo', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/apps/web/dist/index.html');
   await page.waitForFunction(() => (window as any).__contain3r?.plan);
-  await page.evaluate(() => (window as any).__contain3r.editor.openSample('courtyard-ten'));
+  // the ten-container home as it was: a container below lies free between its two upper parts
+  await page.evaluate((d) => (window as any).__contain3r.editor.openNewDesign(d, 'Opened'), OLD_TEN);
   const doc = () => page.evaluate(() => JSON.stringify(Object.entries((window as any).__contain3r.editor.store.doc.entities).sort(([a], [b]) => (a < b ? -1 : 1))));
   const boxes = () => page.evaluate(() => Object.values((window as any).__contain3r.editor.store.doc.entities).filter((e: any) => e.kind === 'container').length);
   const before = await doc();

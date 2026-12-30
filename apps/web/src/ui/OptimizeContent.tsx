@@ -278,7 +278,7 @@ export function OptimizeContent() {
           )}
           {!!result.goalsKept?.length && (
             <p className="note" id="optimize-goals-kept">
-              No plan that was made is better than your design for: {result.goalsKept.map((g) => GOALS[g].label.toLowerCase()).join(', ')}.
+              No plan that was made is better than your design for: {result.goalsKept.map((g) => GOALS[g].label.toLowerCase()).join('; ')}.
             </p>
           )}
           {full && <p className="note">At most {ESTIMATE_LIMITS.maxAlternatives} alternatives are kept: remove one in the Quantities tab to keep another.</p>}

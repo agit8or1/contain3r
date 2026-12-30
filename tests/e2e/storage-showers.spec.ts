@@ -49,9 +49,9 @@ test('a secure room for the open home: places, one tried, kept, taken back', asy
 test('bigger showers are listed from a selected one', async ({ page }) => {
   test.setTimeout(240_000);
   await start(page);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
     const ed = (window as any).__contain3r.editor;
-    ed.openSample('kitchen-theater-six');
+    await ed.openSample('guest-house');
     const s = Object.values(ed.store.doc.entities).find((e: any) => e.type === 'shower') as any;
     ed.store.setSelection([s.id]);
   });
@@ -65,7 +65,8 @@ test('bigger showers are listed from a selected one', async ({ page }) => {
   const go = own.locator('[data-do="try-shower"]').first();
   await go.click();
   await expect(page.locator('#showers-modal')).toHaveCount(0);
-  expect((await types(page)).filter((t) => t === 'shower')).toHaveLength(0);
+  // of its two showers the other one is left as it was
+  expect((await types(page)).filter((t) => t === 'shower')).toHaveLength(1);
 });
 
 test('the wizard builds a main suite, larger showers and a secure room', async ({ page }) => {

@@ -521,7 +521,7 @@ export function shapeLayouts(i: ShapeInput, max: number): Map<number, ShapeLayou
 }
 
 /** Wings of a floor that are a hall and nothing else: containers people only walk through. */
-export const bareHalls = (floors: readonly Floor[]) => floors.reduce((n, f, k) => n + f.halls.filter((w) => !(k === 0 && w === 0) && !f.units.some((u) => u.wing === w)).length, 0);
+const bareHalls = (floors: readonly Floor[]) => floors.reduce((n, f, k) => n + f.halls.filter((w) => !(k === 0 && w === 0) && !f.units.some((u) => u.wing === w)).length, 0);
 
 /** a short label for a container of rooms: the plan writes it along the container */
 const wingName = (rooms: readonly RoomSpec[]) =>

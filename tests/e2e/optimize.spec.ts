@@ -84,7 +84,7 @@ test('one plan for each goal: really different plans, each with what it is best 
   // every goal is at one plan, or said to be served best by the design
   const goals = await page.locator('#optimize-table [data-goal]').evaluateAll((es) => es.map((e) => e.getAttribute('data-goal')));
   expect(new Set(goals).size).toBe(goals.length);
-  const kept = (await page.locator('#optimize-goals-kept').count()) ? (await page.locator('#optimize-goals-kept').innerText()).split(':')[1]!.split(',').length : 0;
+  const kept = (await page.locator('#optimize-goals-kept').count()) ? (await page.locator('#optimize-goals-kept').innerText()).split(':')[1]!.split(';').length : 0;
   expect(goals.length + kept).toBe(10);
   await expect(page.locator('#btn-optimize-more')).toBeEnabled();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/goals.png` });
