@@ -418,8 +418,13 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   if (out.every((p) => p.asks) && o.walls && TIGHT.test(x.rule) && tight) {
     const affects = ['An interior wall is built at another place: its studs, linings and doors, and the size of the room beyond.'];
     // something that stands through a container or another item is not helped by an interior wall
-    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall'))
+    if (x.rule !== 'items.through' || x.ids.some((id) => d.entities[id]?.kind === 'wall')) {
+      // smaller items alone can fill the list: the wall keeps a place in it
+      const beside = full() ? out.pop() : undefined;
+      const n = out.length;
       work(wallMoves(d, f, tight).map((m) => ({ next: m.next, label: m.label, score: m.mm, asks: true, affects, once: m.wall })), WALL_TRIES);
+      if (beside && out.length === n) out.push(beside);
+    }
   }
   if (out.length) return { proposals: out, reason: null };
   if (locked.length) return none(`${locked.length === 1 ? 'An item' : `${locked.length} items`} it would have to move ${locked.length === 1 ? 'is' : 'are'} locked. Unlock ${locked.length === 1 ? 'it' : 'them'}, or change the layout yourself.`);

@@ -318,6 +318,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- A new home that comes out without a way in is no longer given a door through the steel unasked: it is reported. Auto-Correct offers the door as your choice, as before.
 - Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.
 - Estimated cost: the roof covering chosen for the containers (membrane, metal or coating) and the gutters are in the total, at published averages with their sources. Before, they were only named as missing. A pitched roof of standing-seam metal is priced as metal. A sum of your own for the outside takes their place.
 - Furniture with nothing behind it: the design checks name a bed, dresser or basin that stands with its back to the open room, and Auto-Correct offers to move it to a wall. It never offers a smaller bed for that. In three samples the bed gets a bookcase as its headboard (in two of them in place of the nightstand), and in the home of 20-foot containers the dresser stands at its wall.

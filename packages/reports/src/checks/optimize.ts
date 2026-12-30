@@ -452,7 +452,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
   const prefer = share[first] > 1 / MEASURE_IDS.length ? PREFER[first]! : 'balanced';
   if (!rooms) {
     yield 'your plan, corrected';
-    const mended = correctAll(d, { allowAsks: true, sameRooms: true, keepBeds: true, prefer });
+    const mended = correctAll(d, { allowAsks: true, sameRooms: true, keepBeds: true, keepShell: true, prefer });
     if (mended.steps.length) look({ name: 'Your plan, corrected', kind: 'own', next: mended.next, changes: mended.steps.map((s) => s.proposal.label) });
     const steel = keepingSteel(mended.next);
     for (;;) {

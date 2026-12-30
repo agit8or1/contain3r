@@ -37,7 +37,11 @@ describe('Auto-Correct reaches what is wrong', () => {
     expect(findings(d).some((x) => x.rule === 'access.no-exit')).toBe(true);
     const done = correctAll(d, { allowAsks: true });
     expect(done.after.some((x) => x.rule === 'access.no-exit')).toBe(false);
-  }, 120_000);
+    // where nobody is asked, no outside wall is cut open
+    const alone = correctAll(d, { allowAsks: true, keepShell: true });
+    expect(all(alone.next, 'opening').filter((o) => !d.entities[o.id] && alone.next.entities[o.hostId ?? '']?.kind === 'container')).toEqual([]);
+    expect(alone.after.some((x) => x.rule === 'access.no-exit')).toBe(true);
+  }, 180_000);
 
   it('adds the appliance a kitchen lost', () => {
     const fridge = all(base, 'furniture').find((e) => e.type === 'fridge')!;

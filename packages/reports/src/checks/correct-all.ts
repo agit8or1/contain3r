@@ -42,6 +42,8 @@ export interface CorrectAllOptions extends CorrectionOptions {
   accept?: ReadonlySet<string>;
   /** nobody is asked in this run: no bed is changed for a smaller one or taken away, whatever else is allowed */
   keepBeds?: boolean;
+  /** no new door or window is cut into a container: where nobody is asked, a home without a way in has to fail, not to be cut open */
+  keepShell?: boolean;
   /** false: one correction at a time, without looking for several that only work together */
   together?: boolean;
 }
@@ -104,6 +106,10 @@ export const smallerBeds = (a: Design, b: Design): boolean =>
     return n?.kind !== 'furniture' || BED_SIZE.indexOf(n.type) < BED_SIZE.indexOf(e.type);
   });
 
+/** whether the second design has an opening in a container's own wall that the first has not */
+export const newCuts = (a: Design, b: Design): boolean =>
+  Object.values(b.entities).some((e) => e.kind === 'opening' && !a.entities[e.id] && b.entities[e.hostId ?? '']?.kind === 'container');
+
 /** The whole of it at once. */
 export function correctAll(d: Design, o: CorrectAllOptions = {}): CorrectionPlan {
   const run = correcting(d, o);
@@ -146,7 +152,7 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
   /** what was looked at for corrections that only work together, in the design as it is now */
   const joined = new Set<string>();
   let ways = 0;
-  const yes = (q: Proposal, id: string) => !(o.keepBeds && smallerBeds(cur, q.next)) && (o.allowAsks || !!o.accept?.has(id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id));
+  const yes = (q: Proposal, id: string) => !(o.keepBeds && smallerBeds(cur, q.next)) && !(o.keepShell && newCuts(cur, q.next)) && (o.allowAsks || !!o.accept?.has(id) || !q.asks) && !excluded.some((e) => q.resolves.includes(e.id));
   /** what no single correction solves: one that causes something else, with the correction of that */
   function* together(x: Finding): Generator<string, boolean> {
     const offered = offers.get(x.id);
