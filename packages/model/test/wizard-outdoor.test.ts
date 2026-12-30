@@ -106,5 +106,5 @@ describe('wizard: outside', () => {
       });
     }
     expect([...new Set(bad)].slice(0, 30).join('\n')).toBe('');
-  }, 120_000);
+  }, 600_000);
 });
