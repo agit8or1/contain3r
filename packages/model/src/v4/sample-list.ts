@@ -4,6 +4,7 @@
  * theater room … add to designs").
  */
 import { addKitchenBins } from './wizard-bins.js';
+import { addSampleStorage } from './sample-storage.js';
 import { clearDoorways, clearPockets, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import { ROW_SAMPLE_DESIGNS } from './row-samples.js';
@@ -120,6 +121,7 @@ export function sampleDesign(id: string, now = new Date()): Design | null {
   clearDoorways(d);
   clearWindows(d);
   clearPockets(d);
+  addSampleStorage(id, d);
   d.createdAt = d.updatedAt = now.toISOString();
   return d;
 }

@@ -27,7 +27,7 @@ describe('wizard: outside', () => {
   it.each(['side', 'line', 'l', 't', 'z', 'u', 'h', 'e', 'square', 'pinwheel'] as const)('%s: the smallest back deck is at a back door', (layout) => {
     const d = wizardDesign({ layout, porch: false, rearDeck: true, rearWidth: 8, rearDepth: 4 });
     const deck = rect(Object.values(d.entities).find((e): e is OutdoorEntity => e.kind === 'outdoor' && e.type === 'deck')!);
-    const doors = Object.values(d.entities).flatMap((e) => (e.kind === 'opening' && e.type === 'slidingDoor' ? [openingFrame(d, e as never)!] : []));
+    const doors = Object.values(d.entities).flatMap((e) => (e.kind === 'opening' && (e.type === 'slidingDoor' || e.type === 'door') ? [openingFrame(d, e as never)!] : []));
     expect(doors.some((f) => f.cx + f.nx * 300 > deck.minX && f.cx + f.nx * 300 < deck.maxX && f.cy + f.ny * 300 > deck.minY && f.cy + f.ny * 300 < deck.maxY)).toBe(true);
   });
 

@@ -19,9 +19,9 @@ Five 40′ high cubes side by side, three bedrooms, two baths, laundry and theat
 
 | Measure | Before | After |
 |---|---:|---:|
-| Score of the use of space | 78.1 | 88.3 |
+| Score of the use of space | 78.1 | 87.9 |
 | Floor counted as hall | 1.5 % | 6.0 % |
-| Floor of no use | 10.6 % | 0.4 % |
+| Floor of no use | 10.6 % | 0.3 % |
 | Steel taken out between containers | 22.9 m | 25.1 m |
 | Inner walls | 19.5 m | 36.3 m |
 | Estimate of cost, all averages | $261,215 | $266,702 |
@@ -46,11 +46,11 @@ The same plan is drawn for these, always with five containers, bedrooms of 114 s
 
 | Rooms | Before | After |
 |---|---:|---:|
-| 3 bedrooms, 2 baths, theater | 74.9 | 87.3 |
-| 3 bedrooms, 3 baths, theater | 77.8 | 87.7 |
-| 4 bedrooms, 2 baths, laundry | 78.0 | 89.4 |
-| 4 bedrooms, 3 baths | 77.8 | 89.0 |
-| 4 bedrooms, 3 baths, laundry | 81.0 | 88.6 |
+| 3 bedrooms, 2 baths, theater | 74.9 | 86.8 |
+| 3 bedrooms, 3 baths, theater | 77.8 | 87.3 |
+| 4 bedrooms, 2 baths, laundry | 78.0 | 89.1 |
+| 4 bedrooms, 3 baths | 77.8 | 88.6 |
+| 4 bedrooms, 3 baths, laundry | 81.0 | 88.3 |
 
 ## Six containers
 
@@ -70,15 +70,30 @@ Three bedrooms and two baths. Behind the living room there are two rows: the mai
 
 | Rooms | Score before | after | No use before | after | Steel taken out before | after | Estimate before | after |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 3 bedrooms, 2 baths | 80.9 | 88.2 | 8.4 % | 1.8 % | 14.4 m | 19.3 m | $221,992 | $218,987 |
-| 3 bedrooms, 2 baths, laundry | 83.5 | 89.1 | 4.1 % | 0.4 % | 14.4 m | 19.3 m | $224,917 | $221,037 |
+| 3 bedrooms, 2 baths | 80.9 | 87.8 | 8.4 % | 1.8 % | 14.4 m | 19.3 m | $221,992 | $218,987 |
+| 3 bedrooms, 2 baths, laundry | 83.5 | 88.7 | 4.1 % | 0.4 % | 14.4 m | 19.3 m | $224,917 | $221,037 |
 
 The main bedroom has 182 sq ft in place of 84, the others 114. The shared bathroom and the laundry have 42 sq ft each, less than the 55 and 50 aimed at. The laundry is within 5 ft of a bed in the next room: its machines are heard there. The main bathroom has a walk-in shower and one basin, the shared one the tub.
+
+## Three containers
+
+Two bedrooms and one bath. The main bedroom takes the last two containers at the east side and is entered from the living room; a short hall leads to the bathroom, the second bedroom and the back door; the laundry, or a storage room, is beside the kitchen. Same containers and rooms as before. Bedrooms of 176 and 111 sq ft in place of 84, both with a closet; the bathroom has 58 and the laundry 84 sq ft.
+
+| Rooms | Score before | after | No use before | after | Steel taken out before | after | Estimate before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2 bedrooms, 1 bath | 85.4 | 89.6 | 1.6 % | 2.9 % | 9.6 m | 14.5 m | $171,210 | $170,176 |
+| 2 bedrooms, 1 bath, laundry | 84.8 | 89.1 | 3.8 % | 2.9 % | 9.6 m | 14.5 m | $174,135 | $169,851 |
+
+What is not met: the queen bed of the second bedroom has one long side at the wall, which was not decided for this plan. The door of the second bedroom opens near the table. The sample "Home with a separate workshop" uses this plan.
+
+## The seats in the living room
+
+With three, four and five containers the sofa stood along the wall and only the armchairs faced the screen. Now the sofa faces it, about 9 ft away, with the armchairs along the wall between. With six it was so already. The scores fall by about half a point; they stand in the tables as they are now.
 
 ## Decided for four and six containers
 
 Decided by the owner on 2026-12-30 for these plans too: the main bedroom is entered through its dressing room, and the queen bed has one long side at the wall. For the samples and all other plans two free long sides and a way of its own into the main bedroom stay the aim, and where they are not reached it is said.
 
-With "Keep more of the steel" chosen in the wizard, homes of four to six containers get the earlier plan: the new one takes out more steel.
+With "Keep more of the steel" chosen in the wizard, homes of three to six containers get the earlier plan: the new one takes out more steel.
 
 The second and third bedroom may each have a queen or a twin bed. With other beds, special bathrooms, a study, a larger kitchen or living room, more storeys, or other numbers of containers the wizard still draws its earlier plan.
