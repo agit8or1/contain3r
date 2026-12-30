@@ -566,6 +566,44 @@ function floorsValue(mode: LevelMode, active: string, levels: readonly { id: str
   return `${mode}:${active}`;
 }
 
+/**
+ * On a design of several floors: a switch for each floor above the lowest, to look into the ones below from above.
+ * Switching a floor off takes the floors over it along (they would stand in the air and hide what is under them), and
+ * switching one on brings the floors under it back. The design is not changed.
+ */
+function FloorSwitches({ onAbove }: { onAbove: () => void }) {
+  const ed = useEditor();
+  const { ui } = useUi();
+  const s = useStore();
+  const levels = s.doc.levels;
+  if (levels.length < 2) return null;
+  const mode = ui.settings.levels3d;
+  const active = levels.findIndex((l) => l.id === s.activeLevelId);
+  const shown = (i: number) => mode === 'all' || (mode === 'upToActive' ? i <= active : i === active);
+  /** show the floors up to this one */
+  const upTo = (i: number) => {
+    if (i < levels.length - 1 && levels[i]!.id !== ed.store.activeLevelId) ed.store.setActiveLevel(levels[i]!.id);
+    ed.setSettings({ levels3d: i < levels.length - 1 ? 'upToActive' : 'all' });
+  };
+  return (
+    <div className="floor-buttons in-3d" id="floor-switches" role="group" aria-label="Floors shown in 3D">
+      {levels
+        .map((l, i) => {
+          const on = shown(i);
+          return i === 0 ? null : (
+            <button key={l.id} className={`btn small${on ? ' on' : ''}`} aria-pressed={on} data-level={i + 1} title={on ? `Hide ${l.name}${i < levels.length - 1 ? ' and the floors over it' : ''}, to look into the floor below` : `Show ${l.name} again`} onClick={() => upTo(on ? i - 1 : i)}>
+              {l.name}: {on ? 'shown' : 'hidden'}
+            </button>
+          );
+        })
+        .reverse()}
+      <button className="btn small" id="btn-from-above" title="Look straight down at the floors that are shown" onClick={onAbove}>
+        From above
+      </button>
+    </div>
+  );
+}
+
 /** Interactive 3D view: select, move, rotate and place items; section box; levels; walk; structure. */
 export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasElement | null> }) {
   const ed = useEditor();
@@ -1184,6 +1222,7 @@ export function View3D({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasEle
       {auto && nav === 'walk' && <AutoWalkBar info={auto} speed={tourSpeed} onSpeed={setTourSpeed} vp={vpOf} />}
       {locked && <div className="walk-crosshair" id="walk-crosshair" aria-hidden="true" />}
       {joystick && !error && <Joystick onMove={(f, st) => v3.current?.vp.setStick(f, st)} />}
+      {nav === 'orbit' && !error && <FloorSwitches onAbove={() => v3.current?.vp.viewPreset('top')} />}
       <div className="canvas-hint view3d-hint">{hint}</div>
       {!error && (
         <div className="canvas-tools">

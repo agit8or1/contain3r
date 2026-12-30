@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- 3D view of a home with several floors: a button for each upper floor hides it and shows it again, so that you can look into the floor below, and “From above” looks straight down. Before, this was only in the menu “More 3D tools”.
 - Wall details: two more, a window at its top and sill, and the steel rails at roof and floor. They name what is still open there for water, air and warmth.
 - Insulation panel: what else touches the container is listed too: a roof covering fastened into it, gutters, things hung on its walls, holes for pipes and cables, and bracing. A hole counts as failed until its place, reason, seal, rust protection and reviewer are entered.
 - Homes of three containers with two bedrooms and one bath: larger bedrooms with closets, the main one across two containers. The sample home with a workshop has this plan.

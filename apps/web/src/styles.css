@@ -2249,6 +2249,15 @@ tr.ts-missing td {
   overflow-y: auto;
   z-index: 3;
 }
+/* in 3D: under the tools, as the hint stands at the bottom */
+.floor-buttons.in-3d {
+  top: calc(var(--tb-bottom, 44px) + 12px);
+  bottom: auto;
+  max-height: calc(100% - var(--tb-bottom, 44px) - 90px);
+}
+.floor-buttons.in-3d .btn {
+  max-width: 200px;
+}
 .floor-buttons .btn {
   background: var(--panel);
   box-shadow: var(--shadow);

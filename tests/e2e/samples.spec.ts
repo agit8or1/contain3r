@@ -349,3 +349,53 @@ test('3D Floors menu: "Ground and below" hides the upper floor and lifts the gro
   await selectTool(page, '#levels3d', 'all');
   expect(await page.evaluate((id) => (window as any).__contain3r3d.design.isLevelVisible(id), lv[1])).toBe(true);
 });
+
+test('in 3D a button hides each upper floor and shows it again, to look into the first floor from above', async ({ page }) => {
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  const open = async (sample: string) => {
+    await page.click('#btn-file-menu');
+    await page.click('#menu-samples');
+    await page.click(`#sample-${sample}`);
+    await expect(page.locator('#samples-modal')).toHaveCount(0);
+  };
+  await open('three-storey-terrace');
+  await page.click('#view-3d');
+  await page.waitForFunction(() => (window as any).__contain3r3d?.stats().objects > 0);
+  const before = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities));
+  const seen = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.levels.map((l: any) => (window as any).__contain3r3d.design.isLevelVisible(l.id)));
+  const button = (n: number) => page.locator(`#floor-switches [data-level="${n}"]`);
+  await expect(page.locator('#floor-switches [data-level]')).toHaveText(['Third: shown', 'Upper: shown']);
+  // the floor of what is met first, straight down at the toilet of the first floor
+  const top = () =>
+    page.evaluate(() => {
+      const vp = (window as any).__contain3r3d;
+      const { levels, entities } = (window as any).__contain3r.editor.store.doc;
+      const p = (window as any).__contain3r3di.screenOf((Object.values(entities) as any[]).find((e) => e.type === 'toilet' && e.levelId === levels[0].id).id);
+      const r = vp.canvas.getBoundingClientRect();
+      const hit = entities[vp.pickAt(vp.ray(p.x - r.left, p.y - r.top))?.id];
+      return hit ? `${hit.type ?? hit.kind} ${levels.findIndex((l: any) => l.id === hit.levelId) + 1}` : null;
+    });
+  await page.click('#btn-from-above');
+  await expect.poll(top).toBe('container 3');
+  await button(3).click();
+  expect(await seen()).toEqual([true, true, false]);
+  await expect(button(3)).toHaveAttribute('aria-pressed', 'false');
+  await button(2).click();
+  expect(await seen()).toEqual([true, false, false]);
+  await expect.poll(top).toBe('toilet 1');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/floors-3d.png` });
+  await button(2).click();
+  expect(await seen()).toEqual([true, true, false]);
+  await button(3).click();
+  expect(await seen()).toEqual([true, true, true]);
+  // from the top, the second floor takes the third along
+  await button(2).click();
+  expect(await seen()).toEqual([true, false, false]);
+  await button(3).click();
+  expect(await seen()).toEqual([true, true, true]);
+  expect(await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc.entities))).toBe(before);
+  // one floor: nothing to switch
+  await open('garden-studio');
+  await expect(page.locator('#floor-switches')).toHaveCount(0);
+});
