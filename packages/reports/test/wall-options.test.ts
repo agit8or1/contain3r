@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { insulationProblem, insulationDesignSchema, presetDesign, splitAtSteel, systemForSide, FACE_SIDES, type Design } from '@contain3r/model/v4';
 import { sideNames } from '@contain3r/geometry';
 import { battenFit, computeTakeoffV2, drainWalls, insulationSurvey, wallOptions, type WallOptionId } from '@contain3r/engine';
+import { serviceFits } from '../src/checks/service-space.js';
 import { fiveSideHome } from './five-side-home.js';
 
 const home = (): Design => ({ ...fiveSideHome(), insulation: presetDesign('A') });
@@ -34,6 +35,12 @@ describe('ways to hold the inner lining, on the home of the brief', () => {
     expect([...walls].some(([id, sides]) => { const e = d.entities[id]!; return e.kind === 'container' && Object.entries(sideNames(e)).some(([at, n]) => sides.has(n) && s.containers.find((c) => c.id === id)!.surfaces.sides[at as 'minX'].shared > 0); })).toBe(true);
     expect(of('hybrid').lostMm2).toBeGreaterThan(of('flat').lostMm2);
     expect(of('hybrid').lostMm2).toBeLessThan(of('own-frame').lostMm2);
+  });
+  it('the drain check measures the one deep wall: no wall drain is too thick for its wall any more, and none is passed', () => {
+    const fits = (id: WallOptionId) => serviceFits({ ...home(), insulation: of(id).design }).filter((f) => f.what === 'drain' && f.status !== 'not-applicable');
+    expect(fits('now').some((f) => f.status === 'failed')).toBe(true);
+    expect(fits('hybrid').length).toBe(fits('now').length);
+    expect(fits('hybrid').every((f) => f.status === 'unverified')).toBe(true);
   });
   it('without a fixture at a wall nothing is made deep', () => {
     const d = home();
