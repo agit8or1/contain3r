@@ -23,6 +23,7 @@ export * from './estimate.js';
 export * from './checklist.js';
 export * from './clearances.js';
 export * from './insulation.js';
+export * from './acoustics.js';
 export * from './structure.js';
 export * from './weatherproofing.js';
 export * from './roofing.js';

@@ -348,6 +348,8 @@ export interface Design {
   checklist?: Record<string, import('./checklist.js').ChecklistMark>;
   /** Insulation design: layered systems per surface class (insulation.ts). */
   insulation?: import('./insulation.js').InsulationDesign;
+  /** What was chosen against noise, with its test reports (acoustics.ts). */
+  acoustics?: import('./acoustics.js').AcousticsDesign;
   /** Structural reinforcement, connections and engineering documents (structure.ts). */
   structure?: import('./structure.js').StructureDesign;
   /** Waterproofing, sealing and corrosion protection (weatherproofing.ts). */

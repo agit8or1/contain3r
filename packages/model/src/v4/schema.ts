@@ -22,6 +22,7 @@ import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
 import { insulationDesignSchema, insulationProblem, type InsulationDesign } from './insulation.js';
 import { structureDesignSchema, structureProblem, type StructureDesign } from './structure.js';
+import { acousticsDesignSchema, type AcousticsDesign } from './acoustics.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
 import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
@@ -622,6 +623,13 @@ export function validateDesign(input: unknown): ValidateResult {
     else insulation = p.data as InsulationDesign;
   }
 
+  let acoustics: AcousticsDesign | undefined;
+  if (root.acoustics !== undefined) {
+    const p = acousticsDesignSchema.safeParse(root.acoustics);
+    if (!p.success) warn('acoustics', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else acoustics = p.data as AcousticsDesign;
+  }
+
   // structure: dropped as a whole when invalid (members without their sections would mislead)
   let structure: StructureDesign | undefined;
   if (root.structure !== undefined) {
@@ -713,6 +721,7 @@ export function validateDesign(input: unknown): ValidateResult {
   if (alternatives && Object.keys(alternatives).length) design.alternatives = alternatives;
   if (checklist && Object.keys(checklist).length) design.checklist = checklist;
   if (insulation) design.insulation = insulation;
+  if (acoustics) design.acoustics = acoustics;
   if (structure) design.structure = structure;
   if (weatherproofing) design.weatherproofing = weatherproofing;
   if (roofing) design.roofing = roofing;
