@@ -732,6 +732,10 @@ export function mirrorEntities(ids: string[], topToBottom = false): Mutation {
         if (N) f.S = N;
         if (S) f.N = S;
       }
+      for (const id of going) {
+        const r = d.insulation?.raceways?.[id];
+        if (r) d.insulation!.raceways![id] = r.map((x) => (x === 'N' ? 'S' : x === 'S' ? 'N' : x));
+      }
       const across: Partial<Record<RoofLowSide, RoofLowSide>> = topToBottom ? { minY: 'maxY', maxY: 'minY' } : { minX: 'maxX', maxX: 'minX' };
       turnLowSides(d, movable, (s) => across[s] ?? s);
     },
@@ -1791,7 +1795,7 @@ export function startInsulation(main: 'A' | 'B'): Mutation {
   return {
     label: `Insulation: start from preset ${main}`,
     recipe: (d) => {
-      const keep = d.insulation ? { climate: d.insulation.climate, unconditioned: d.insulation.unconditioned, corrugationFillIn: d.insulation.corrugationFillIn, boxDepthMm: d.insulation.boxDepthMm } : {};
+      const keep = d.insulation ? { climate: d.insulation.climate, unconditioned: d.insulation.unconditioned, corrugationFillIn: d.insulation.corrugationFillIn, boxDepthMm: d.insulation.boxDepthMm, boxCuIn: d.insulation.boxCuIn, cableBendMm: d.insulation.cableBendMm, raceways: d.insulation.raceways } : {};
       const next = presetDesign(main);
       for (const [k, v] of Object.entries(keep)) if (v !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(v));
       d.insulation = checkedInsulation(next) as D['insulation'];
@@ -1954,7 +1958,7 @@ export function setContainerConditioned(containerId: string, conditioned: boolea
 }
 
 /** Climate (for the moisture checks) and the corrugation fill depth; null removes a value. */
-export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] | null; corrugationFillIn?: number | null; boxDepthMm?: number | null }): Mutation {
+export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] | null; corrugationFillIn?: number | null; boxDepthMm?: number | null; boxCuIn?: number | null; cableBendMm?: number | null }): Mutation {
   return insulationEdit('Insulation: options', (ins) => {
     if (o.climate !== undefined) {
       if (o.climate === null) delete ins.climate;
@@ -1964,10 +1968,24 @@ export function setInsulationOptions(o: { climate?: InsulationDesign['climate'] 
       if (o.corrugationFillIn === null) delete ins.corrugationFillIn;
       else ins.corrugationFillIn = o.corrugationFillIn;
     }
-    if (o.boxDepthMm !== undefined) {
-      if (o.boxDepthMm === null) delete ins.boxDepthMm;
-      else ins.boxDepthMm = o.boxDepthMm;
+    for (const k of ['boxDepthMm', 'boxCuIn', 'cableBendMm'] as const) {
+      const v = o[k];
+      if (v === null) delete ins[k];
+      else if (v !== undefined) ins[k] = v;
     }
+  });
+}
+
+/** Outlets and switches of these sides sit on the lining, fed by a raceway; none takes them all back into the walls. */
+export function setRaceways(sides: readonly { containerId: string; side: FaceSide }[]): Mutation {
+  return insulationEdit(sides.length ? 'Raceway on the walls' : 'No raceway', (ins, d) => {
+    const next: Record<string, FaceSide[]> = {};
+    for (const s of sides) {
+      if (d.entities[s.containerId]?.kind !== 'container') throw new CommandError('no such container');
+      next[s.containerId] = [...new Set([...(next[s.containerId] ?? []), s.side])];
+    }
+    if (sides.length) ins.raceways = next;
+    else delete ins.raceways;
   });
 }
 

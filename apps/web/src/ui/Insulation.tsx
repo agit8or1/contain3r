@@ -53,6 +53,7 @@ import {
 import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { BackingPart } from './Backing';
+import { ServicesPart } from './Services';
 import { SoundPart } from './Sound';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -193,6 +194,14 @@ function InsulationPart() {
             onBlur={(e) => run(setInsulationOptions({ boxDepthMm: num(e.target.value) ? num(e.target.value)! * 25.4 : null }))}
           />
         </label>{' '}
+        <label title="Stamped in the box, or in its data sheet">
+          Room inside a box, cu in{' '}
+          <input id="insulation-box-volume" type="number" min={1} max={500} step={0.5} style={{ width: 70 }} defaultValue={ins.boxCuIn ?? ''} key={`vol${ins.boxCuIn}`} onBlur={(e) => run(setInsulationOptions({ boxCuIn: num(e.target.value) || null }))} />
+        </label>{' '}
+        <label title="From the data sheet of the cable, as a radius">
+          Tightest bend of the cable, in{' '}
+          <input id="insulation-bend" type="number" min={0.1} max={39} step={0.125} style={{ width: 70 }} defaultValue={ins.cableBendMm ? Math.round((ins.cableBendMm / 25.4) * 1000) / 1000 : ''} key={`bend${ins.cableBendMm}`} onBlur={(e) => run(setInsulationOptions({ cableBendMm: num(e.target.value) ? num(e.target.value)! * 25.4 : null }))} />
+        </label>{' '}
         <button className="btn small" id="btn-insulation-remove" onClick={() => run(clearInsulation())} title="Containers go back to the interior assembly of the takeoff settings">
           Remove insulation design
         </button>
@@ -263,6 +272,7 @@ function InsulationPart() {
       <FinishedInterior doc={doc} survey={survey} onConditioned={(id, c) => run(setContainerConditioned(id, c))} />
       <ShellPart doc={doc} run={run} />
       <WaysPart doc={doc} run={run} />
+      <ServicesPart doc={doc} run={run} />
       <BackingPart doc={doc} run={run} />
       <SoundPart doc={doc} run={run} />
       <Comparison doc={doc} />

@@ -352,6 +352,7 @@ function around(d: Design, plan: Design): Design {
     next.insulation = { ...d.insulation };
     delete next.insulation.containers;
     delete next.insulation.faces;
+    delete next.insulation.raceways;
     delete next.insulation.unconditioned;
   }
   // chosen for walls the new plan does not have; the mat and its price stay
