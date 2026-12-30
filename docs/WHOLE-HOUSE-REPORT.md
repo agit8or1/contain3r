@@ -1,6 +1,6 @@
 # Report on the whole-house and auto-correct work
 
-State of 2026-12-29, after build 102, v1.0.0. Work goes on: this report is brought up to date with each build,
+State of 2026-12-30, after build 103, v1.0.0. Work goes on: this report is brought up to date with each build,
 and it is final only when it says so here. The rows behind it, each with its test or its gap, are in
 [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md), [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) and
 [SPACE-PLANNING-CHECKLIST.md](SPACE-PLANNING-CHECKLIST.md).
@@ -62,11 +62,11 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 | Run | On | Result |
 |---|---|---|
-| Unit tests | build 102, `650b580` | 12,000 passed, 1 failed, 1 skipped: a script that draws pictures for the documents stood where only the page itself may open designs |
-| Template gate | build 102, `650b580` | 71 of 71 |
-| Browser tests, 3D included | build 102, `650b580` | 278 passed, 1 failed, 21 skipped: the wizard took longer than 5 s to make a home on the busy machine |
-| Audit | build 102, `650b580` | 27 passed, 0 failed, 6 for information |
-| Run again after that | the same code, the script moved to the test tools | both pass; the wizard makes that home in time, three times of three |
+| Unit tests | build 103, `4ee4705` | 13,027 passed, 2 failed, 1 skipped: two tests that go through every combination of outdoor parts and every sample ran out of their time on the busy machine |
+| Template gate | build 103, `4ee4705` | 81 of 81 |
+| Browser tests, 3D included | build 103, `4ee4705` | 288 passed, 0 failed, 21 skipped |
+| Audit | build 103, `4ee4705` | 27 passed, 0 failed, 6 for information |
+| Run again after that | the same code | the two that failed passed alone; their time limit is 10 minutes now, what they check is the same |
 | 3D unit tests | `b62cb11` | 8,516 passed |
 | Browser: panels, checks, plans, pictures, 3D | `aad3c2c` | passed; three 3D tests only alone, on a machine that was busy |
 

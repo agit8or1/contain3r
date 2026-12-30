@@ -88,7 +88,7 @@ it('dimensions keep clear of the marks outside the walls, in metric and in feet,
     wrong.push(...[...sheets(d)].flatMap(([k, s]) => drawingFaults(k, s)).map((f) => `${id} ${units} ${f}`));
   }
   expect(wrong).toEqual([]);
-}, 240_000);
+}, 600_000);
 
 it('the name of a deck gives way to the dimensions over it: nothing touches it, and the strings keep their distance', () => {
   for (const storeys of [1, 2]) {

@@ -45,6 +45,10 @@ getting around from 79 to 73. In build 93 it was 30 % more floor, at the price o
 (getting around fell to 54): no step may narrow a hall like that any more. Two bedrooms stay at 86 sq ft: one is shut in by a bathroom, the other by the stairs. A window goes
 along its own wall where a moved wall would end on it: same size, same room; outer doors stay.
 
+State of 2026-12-30, with the score's new shares (halls and getting around are two parts now): 76.5 as drawn, 82.0 improved; the six
+bedrooms have 702 sq ft together instead of 542. The larger bedrooms upstairs stand where a hall or deck between the two parts of
+the upper floor would begin, so those two ways are open to the home as drawn only. Figures: [TEN-CONTAINER-HOME.md](TEN-CONTAINER-HOME.md).
+
 Looking at the plans showed what scores and checks had let through: walls at the head of the stairs, against a window and in
 the middle of a door, and a sofa in the air beside the upper floor. These four are rules of the design check now, for every
 design. The engine also leaves alone what has pipes behind it, and does not give a bedroom the outside door of a shared room.
