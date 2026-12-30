@@ -744,22 +744,29 @@ const useOf = (b: SampleBuilder, f: number): SpaceUse =>
 
 /** The plan with its water in the middle (wizard-core.ts) for these options; null where something is chosen that it does not have. */
 function coreOf(o: WizardOptions, l: Layout): CorePlan | null {
-  if (l.rows !== CORE_ROWS || o.length !== 40 || o.storeys !== 1 || o.bathrooms < 2 || o.suite || o.study || o.openRoom || o.living !== 1 || o.kitchen !== 'standard' || o.access !== 'none') return null;
+  if (!(CORE_ROWS as readonly number[]).includes(l.rows) || o.length !== 40 || o.storeys !== 1 || o.bathrooms < 2 || o.suite || o.study || o.openRoom || o.living !== 1 || o.kitchen !== 'standard' || o.access !== 'none') return null;
   const t = wizardRoomTypes(o);
   if (t.bedrooms[0] !== 'king' || !['auto', 'full', 'walkIn'].includes(o.bathroomTypes[0] ?? 'auto') || t.sizes.some((x) => x !== 'standard')) return null;
   const beds = t.bedrooms.slice(1);
   // the main bathroom has a walk-in shower: a tub that was asked for is in the next one
   const baths = t.bathrooms.slice(1).map((x, i) => (i === 0 && x === 'shower' && t.bathrooms[0] === 'full' ? 'full' : x));
   if (!beds.every((x) => x === 'queen' || x === 'twin') || !baths.every((x) => x === 'full' || x === 'shower')) return null;
-  return corePlan({ beds: [...beds].reverse(), baths, theater: o.theater === 2, laundry: o.laundry });
+  return corePlan({ beds: [...beds].reverse(), baths, theater: o.theater === 2, laundry: o.laundry }, l.rows);
 }
 /** The same home with one hall and its rooms sized by what they are for. */
 function coreSideHome(o: WizardOptions, plan: CorePlan, name: string, now: Date): SampleBuilder {
   const b = new SampleBuilder(name, LEVEL_NAMES.slice(0, 1), now);
-  const labels = ['Kitchen and dining', plan.theater ? 'Living room and theater' : 'Living room', `Main bathroom, ${plan.theater ? 'theater' : 'bedroom'}`, 'Main bedroom, bedroom', 'Main bedroom, dressing room, bedroom'];
+  const labels = [
+    'Kitchen and dining',
+    plan.theater ? 'Living room and theater' : 'Living room',
+    ...(plan.nook ? ['Living room, theater'] : []),
+    `Main bathroom, ${plan.theater && !plan.nook ? 'theater' : 'bedroom'}`,
+    'Main bedroom, bedroom',
+    'Main bedroom, dressing room, bedroom',
+  ];
   const boxes = labels.map((label, r) => { b.box(`f1-r${r + 1}`, 0, specOf(o), 0, r * ROW_W, label); return `f1-r${r + 1}`; });
   coreHome(b, boxes, specOf(o), FRONT_DOOR_X, plan);
-  decks(b, o, -ROW_W / 2, (CORE_ROWS - 1) * ROW_W + ROW_W / 2, FRONT_DOOR_X);
+  decks(b, o, -ROW_W / 2, (boxes.length - 1) * ROW_W + ROW_W / 2, FRONT_DOOR_X);
   roofOver(b, o);
   b.tag(boxes, 'living', 'Home');
   return b;

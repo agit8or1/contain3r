@@ -3,6 +3,7 @@ import { wizardDesign, type WizardOptions } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { designFacts } from '../src/checks/facts.js';
 import { findings } from '../src/checks/findings.js';
+import { tooNarrow, windowWays } from '../src/checks/window-way.js';
 import { floorShares } from '../src/space/efficiency.js';
 import { FIVE_SIDE, fiveSideHome, TARGETS_SQFT as T } from './five-side-home.js';
 
@@ -65,6 +66,26 @@ describe('the home of the directive', () => {
     expect(share.unusedShare).toBeLessThan(0.05);
     // a bed for each bedroom, with a window to the outside
     for (const r of g.rooms.filter((q) => q.kind === 'bedroom')) expect(r.openings.some((o) => o.outside), r.name).toBe(true);
+    const bad = findings(x, { takeoff: computeTakeoffV2(x) }).filter((q) => (q.severity === 'critical' || q.severity === 'warning') && /^(access|items|fixture|livable|openings)\./.test(q.rule));
+    expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
+  });
+
+  it.each<[string, Partial<WizardOptions>, number, string[]]>([
+    ['four bedrooms, two baths, laundry', {}, 2, ['Theater', 'Laundry']],
+    ['four bedrooms, three baths', { bathrooms: 3, laundry: false }, 3, ['Theater']],
+    ['four bedrooms, three baths, laundry', { bathrooms: 3 }, 3, ['Theater', 'Laundry']],
+  ])('in six containers: %s', (_, more, baths, named) => {
+    const x = wizardDesign({ ...FIVE_SIDE, containers: 6, bedrooms: 4, ...more }, new Date(0));
+    const g = designFacts(x);
+    expect(boxes(x)).toBe(6);
+    expect(['bedroom', 'bathroom'].map((k) => g.rooms.filter((r) => r.kind === k).length)).toEqual([4, baths]);
+    expect(g.rooms.map((r) => r.name)).toEqual(expect.arrayContaining(named));
+    const share = floorShares(x).at(-1)!;
+    expect(share.hallShare).toBeLessThan(0.12);
+    expect(share.unusedShare).toBeLessThan(0.05);
+    const ways = windowWays(g);
+    expect(ways).toHaveLength(4);
+    expect(ways.filter((w) => tooNarrow(w.widthMm))).toEqual([]);
     const bad = findings(x, { takeoff: computeTakeoffV2(x) }).filter((q) => (q.severity === 'critical' || q.severity === 'warning') && /^(access|items|fixture|livable|openings)\./.test(q.rule));
     expect(bad.map((q) => `${q.rule}: ${q.text}`)).toEqual([]);
   });

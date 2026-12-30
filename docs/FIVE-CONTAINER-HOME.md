@@ -52,4 +52,16 @@ The same plan is drawn for these, always with five containers, bedrooms of 114 s
 | 4 bedrooms, 3 baths | 77.8 | 89.0 |
 | 4 bedrooms, 3 baths, laundry | 81.0 | 88.6 |
 
-The second and third bedroom may each have a queen or a twin bed. With other beds, special bathrooms, a study, a larger kitchen or living room, more storeys, or another number of containers the wizard still draws its earlier plan.
+## Six containers
+
+One container more behind the living room makes it two containers deep: the sofa faces the television, a table for six has chairs on both sides, and books and two seats stand by the front window. Beside the hall there is one small room more. Same containers and rooms as before; bedrooms of 182 and 114 sq ft in place of 84; hall 9.6 %.
+
+| Rooms, all with a theater | Score before | after | No use before | after | Steel taken out before | after | Estimate before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 bedrooms, 2 baths, laundry | 74.0 | 87.4 | 18.6 % | 0.8 % | 27.7 m | 31.1 m | $297,842 | $303,870 |
+| 4 bedrooms, 3 baths | 73.8 | 87.1 | 18.3 % | 0.8 % | 27.7 m | 31.1 m | $307,198 | $316,545 |
+| 4 bedrooms, 3 baths, laundry | 76.5 | 87.8 | 14.5 % | 0.4 % | 27.7 m | 31.1 m | $310,122 | $314,345 |
+
+Not covered: three bedrooms and three baths with theater and laundry, for which six containers have more room than its rooms need. It keeps the earlier plan.
+
+The second and third bedroom may each have a queen or a twin bed. With other beds, special bathrooms, a study, a larger kitchen or living room, more storeys, or other numbers of containers the wizard still draws its earlier plan.
