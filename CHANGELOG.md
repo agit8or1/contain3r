@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: each layer can say how it is held: into the container steel, glued, on an independent frame, standing by itself, or clamped. A check names what goes into the steel, glue without an approval, screws whose tips reach the ribs, and supports that are not designed yet. Without screws into the steel, the missing support is listed as unresolved in the quantities. Designs from before keep their quantities.
 - Auto-Correct reaches far more. It moves an inner wall back to where it closes its room, closes gaps between walls, puts in a missing outside door or a door to a room without one, brings back or adds a missing range, fridge or sink, and turns a TV or seat so that they face each other. Two corrections that only work together are found together.
 - Auto-Correct: “Say yes to all” takes every choice at once and corrects further with them. Each can be unticked again, and nothing changes before you press Apply. When only choices are left they are shown; before, the page said that nothing could be corrected.
 - Checks: furniture and appliances that stand outside the home, on no deck or patio, are named and can be brought back in.
@@ -300,6 +301,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.
 - Furniture with nothing behind it: the design checks name a bed, dresser or basin that stands with its back to the open room, and Auto-Correct offers to move it to a wall. It never offers a smaller bed for that. In three samples the bed gets a bookcase as its headboard (in two of them in place of the nightstand), and in the home of 20-foot containers the dresser stands at its wall.
 - Auto-Correct: a smaller basin in place of a larger one looks the same way, where it could be turned sideways; and a bathroom that has a shower no longer gives up its tub for a second one.
 - Electrical plan: the smoke alarm of a narrow room always hangs on the ceiling of that room. In some shapes of room it was put past the wall, and other sizes for a courtyard were then refused for that reason.
