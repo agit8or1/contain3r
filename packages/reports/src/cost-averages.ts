@@ -9,7 +9,7 @@
 import type { AllowanceUnit, MarketAverage, MarketSource } from '@contain3r/model/v4';
 
 export const PLAN_RESEARCHED = '2026-12-23';
-export type PlanGroup = 'outside' | 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'fees';
+export type PlanGroup = 'outside' | 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'roof' | 'fees';
 export const PLAN_GROUPS: Readonly<Record<PlanGroup, string>> = {
   outside: 'Doors and windows',
   inside: 'Interior doors',
@@ -19,6 +19,7 @@ export const PLAN_GROUPS: Readonly<Record<PlanGroup, string>> = {
   kitchen: 'Kitchen and appliances',
   steel: 'Cutting and framing container steel',
   base: 'Foundation, delivery and crane',
+  roof: 'Roof covering and gutters',
   fees: 'Engineering, permits and utility connections',
 };
 export interface PlanAverage extends MarketAverage {
@@ -106,6 +107,13 @@ export const PLAN_AVERAGES = {
   'plan.slab': a('base', 'Slab foundation', 'sf', 4, 22, 11.8, 'Poured slab, per square foot.', '9; 13; 9.60; 15.60', [fixr('concrete-foundation', '2026-02-13'), lc('shipping-container-home-foundation-cost-2', '2026-10-15'), BV_CONT, HAMMERIO]),
   'plan.delivery': a('base', 'Delivery of a container', 'ea', 150, 3000, 1120, 'Local or regional truck. Distance decides the price.', '1,087; 475; 1,750; 1,167', [s('Conexwest', 'www.conexwest.com/blog/how-much-does-shipping-container-delivery-cost', 'no date stated'), HAMMERIO, lc('how-much-does-it-cost-build-shipping-container-home', '2026-10-05'), COMPASS], DISAGREE),
   'plan.crane': a('base', 'Crane, one visit', 'ea', 500, 2500, 1325, 'Small crane setting empty containers.', '1,250; 1,250; 1,500', [s('Rigging Force', 'riggingforce.com/resources/shipping-container-crane-cost/', '2026-12-20'), lc('shipping-container-home-foundation-cost-2', '2026-10-15'), CONEX_HOME]),
+
+  // looked up 2026-12-30. Coverings laid over the containers; the frame of a separate roof is in none of them
+  'plan.roofMembrane': a('roof', 'Roof covering, TPO or EPDM membrane', 'sf', 4.5, 13, 8, 'Low-slope membrane roof, installed. Without added insulation. The same figure as a flat roof drawn on the plan.', '7.13; 9.50; 11', [fixr('flat-roof-installation', '2026-01-27'), toh('roofing/flat-roof-replacement-cost', '2026-11-12')]),
+  'plan.roofPvc': a('roof', 'Roof covering, PVC membrane', 'sf', 5, 16, 10.5, 'PVC membrane roof with its labour. Removing an old roof and insulation are not included.', '10.50', [fixr('flat-roof-installation', '2026-01-27')], 'One source only.'),
+  'plan.roofMetal': a('roof', 'Roof covering, standing-seam metal', 'sf', 10, 16, 13, 'Standing-seam steel, installed. Decking, underlayment and the frame under it may cost extra.', '13', [tp('standing-seam-metal-roof-cost', '2026-08-08')], 'One source only. Another guide gives $8 to $39 for all metals, copper and zinc with them.'),
+  'plan.roofCoating': a('roof', 'Coating of the container roofs', 'sf', 1.5, 4.5, 2.75, 'Coating on a metal roof, installed. Repairs of the steel are not included.', '2.50; 3', [lc('metal-roof-coating-cost', '2025-12-19'), s('Roofr', 'roofr.com/blog/roof-coating-101-coating-types-costs-and-when-to-use-it', 'no date stated')]),
+  'plan.gutter': a('roof', 'Gutters', 'lf', 6, 20, 11.25, 'Aluminum gutter, installed, per foot of eave. Downspouts may cost extra.', '13; 9.50', [ic('gutter-installation-cost-guide', '2023-09-18'), fixr('aluminum-gutters-installation', '2022-08-19')], 'Both sources are older than three years.'),
 
   'plan.engineer': a('fees', 'Structural engineering', 'ea', 1500, 8000, 4050, 'Stamped plans for a small or container home.', '5,000; 4,000; 3,750; 4,250; 3,250', [HAMMERIO, COMPASS, lc('structural-engineer-cost-homes', '2025-12-17'), tp('how-much-does-a-structural-engineer-cost-for-a-renovation', '2026-10-25'), CONEX_HOME]),
   'plan.permits': a('fees', 'Building permits', 'ea', 500, 10000, 3500, 'Building permit fees. Impact fees are not included.', '3,250; 1,250; 6,000', [HAMMERIO, BV_CONT, CONEX_HOME], DISAGREE),
