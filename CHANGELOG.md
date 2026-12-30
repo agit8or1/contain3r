@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Build plans: a sheet of wall, floor edge and ceiling details can be added, drawn from the layers of your insulation design. What nobody has decided or documented is written on it in orange.
+- Insulation panel: a list of what hangs on walls and ceilings and needs something solid behind it, with a place to note where the backing is designed.
 - Sound: the insulation panel lists each wall and floor between a bedroom and a louder room, what can be done there, and what leads sound past it, such as a door, outlets face to face, shared ducts or a lining screwed to the steel. A rating is shown only from a test report you name and have compared. A mat for ringing steel can be priced for comparison; it never joins the quantities.
 - Insulation design: one wall of a container can have framing of its own, such as a deeper one where a drain runs. Room sizes, quantities and the shell check follow it, and it turns and is mirrored with its container.
 - The wizard draws the five-container home with three bedrooms, two baths, laundry and theater anew: a main suite with its own bath and dressing room, larger bedrooms with closets, a storage room, and one short hall in place of the empty floor in the middle. Same containers and rooms; saved designs are not changed.

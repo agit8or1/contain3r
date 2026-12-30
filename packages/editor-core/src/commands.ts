@@ -1831,6 +1831,21 @@ export function chooseInsulationDesign(label: string, next: InsulationDesign): M
   });
 }
 
+/** Where the backing of one thing on a wall or ceiling is designed; empty takes it back. */
+export function setBacking(id: string, text: string): Mutation {
+  return {
+    label: 'Backing documented',
+    recipe: (d) => {
+      if (!d.entities[id]) throw new CommandError('no such item');
+      const next = { ...(d.backing ?? {}) };
+      if (text.trim()) next[id] = text.trim().slice(0, 200);
+      else delete next[id];
+      if (Object.keys(next).length) d.backing = next;
+      else delete d.backing;
+    },
+  };
+}
+
 /** Change what is chosen against noise; a design with nothing in it is left out of the file. */
 export function editAcoustics(label: string, fn: (a: AcousticsDesign) => void): Mutation {
   return {

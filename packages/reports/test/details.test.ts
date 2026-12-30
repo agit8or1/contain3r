@@ -1,0 +1,73 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesignV4, type Design } from '@contain3r/model/v4';
+import { backingPlaces, computeTakeoffV2, wallOptions } from '@contain3r/engine';
+import { EditorStore, setBacking } from '@contain3r/editor-core';
+import { buildPlans, finishHome } from '../src/index.js';
+import { wallDetails } from '../src/details.js';
+import { fiveSideHome } from './five-side-home.js';
+
+const len = (mm: number) => `${Math.round(mm)}mm`;
+let now: Design;
+let hybrid: Design;
+beforeAll(() => {
+  now = { ...finishHome(fiveSideHome(), { electrical: true, hvac: true, space: false }).design, insulation: presetDesign('A') };
+  hybrid = { ...now, insulation: wallOptions(now)!.find((o) => o.id === 'hybrid')!.design };
+}, 120_000);
+const words = (d: Design, id: string) => wallDetails(d, len).find((x) => x.id === id)!.part.draw(1 / 4, 1).flatMap((p) => (p.t === 'text' ? [p.text] : []));
+
+describe('details drawn from the layers', () => {
+  it('has every detail the brief names', () => expect(wallDetails(now, len).map((x) => x.id)).toEqual(['plan', 'base', 'head', 'ceiling', 'corner', 'opening', 'joint', 'backing', 'wet']));
+  it('writes the thickness and hold of each layer as entered, and names what is not', () => {
+    const w = words(now, 'plan').join('\n');
+    expect(w).toMatch(/drywall, 13mm/i);
+    expect(w).toMatch(/service cavity.*38mm; screwed into the container steel, as its quantities count it/i);
+    expect(w).toContain('thickness not entered');
+    expect(wallDetails(now, len).every((x) => x.open.length > 0)).toBe(true);
+  });
+  it('the wet wall takes the deep side; without one it says that the drain does not fit', () => {
+    expect(Object.values(hybrid.insulation!.faces!).some((f) => FACE_SIDES.some((s) => f[s]))).toBe(true);
+    expect(words(hybrid, 'wet')).toContain('Drain 48mm in 89mm');
+    expect(words(now, 'wet')).toContain('Drain 48mm: does not fit in 38mm');
+  });
+  it('a layer whose support nobody documented is marked, and a second frame is named as not drawn', () => {
+    const plan = wallDetails(hybrid, len)[0]!.part.draw(1 / 4, 1);
+    const c = plan.find((p) => p.t === 'text' && /service cavity/i.test(p.text));
+    expect(c).toMatchObject({ color: '#b45309' });
+    expect(c && 'text' in c && c.text).toContain('not designed and not drawn');
+  });
+  it('is a sheet of its own when asked for, and not in the full package yet', () => {
+    const make = (parts?: ['details']) => buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: hybrid, takeoff: computeTakeoffV2(hybrid), rooms: [], ...(parts ? { parts } : {}) });
+    const r = make(['details']);
+    expect([...r.sheets.keys()]).toEqual(['details-0']);
+    const heads = r.doc.sections.map((s) => s.heading);
+    expect(heads).toContain('Wall, floor edge and ceiling details');
+    expect(heads).toContain('What needs something solid behind it');
+    expect(JSON.stringify(r.doc.sections)).not.toMatch(/undefined|NaN/);
+    expect([...make().sheets.keys()].some((k) => k.startsWith('details'))).toBe(false);
+  }, 60_000);
+  it('no insulation: nothing is drawn', () => {
+    const d = { ...now };
+    delete d.insulation;
+    expect(wallDetails(d, len)).toEqual([]);
+    expect(wallDetails(emptyDesign('x'), len)).toEqual([]);
+  });
+});
+
+describe('something solid behind what hangs', () => {
+  it('is open for each until a person names where it is designed; saved, undone, and gone with the item', () => {
+    const s = new EditorStore(now);
+    const list = backingPlaces(now);
+    const screen = list.find((p) => p.label === 'Theater Screen')!;
+    expect(screen).toMatchObject({ why: 'hangs', under: 'wall', document: null });
+    expect(list.filter((p) => p.label.startsWith('Ceiling fan')).every((p) => p.under === 'ceiling' && /not the board/.test(p.text))).toBe(true);
+    // in preset A the framing of a lining is itself screwed to the steel
+    expect(list.find((p) => p.steel && p.under === 'wall')!.text).toContain('fastened into the steel now');
+    expect(s.execute(setBacking(screen.id, 'Drawing S-12')).ok).toBe(true);
+    expect(backingPlaces(s.doc).find((p) => p.id === screen.id)).toMatchObject({ document: 'Drawing S-12', text: 'Backing: Drawing S-12.' });
+    const p = parseDesignFile(serializeDesignV4(s.doc));
+    expect(p.ok && p.design.backing).toEqual({ [screen.id]: 'Drawing S-12' });
+    s.undo();
+    expect(s.doc.backing).toBeUndefined();
+    expect(s.execute(setBacking('nothing', 'x'))).toMatchObject({ ok: false });
+  });
+});

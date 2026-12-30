@@ -722,6 +722,12 @@ export function validateDesign(input: unknown): ValidateResult {
   if (checklist && Object.keys(checklist).length) design.checklist = checklist;
   if (insulation) design.insulation = insulation;
   if (acoustics) design.acoustics = acoustics;
+  if (root.backing !== undefined) {
+    const all = root.backing && typeof root.backing === 'object' && !Array.isArray(root.backing) ? Object.entries(root.backing) : [];
+    const kept = all.flatMap(([k, v]) => (typeof v === 'string' && v.trim() && Object.hasOwn(entities, k) ? [[k, v.trim().slice(0, 200)] as const] : []));
+    if (!all.length || kept.length !== all.length) warn('backing', 'entries without a text or for things that are not in the design were removed');
+    if (kept.length) design.backing = Object.fromEntries(kept);
+  }
   if (structure) design.structure = structure;
   if (weatherproofing) design.weatherproofing = weatherproofing;
   if (roofing) design.roofing = roofing;

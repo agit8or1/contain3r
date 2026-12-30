@@ -350,6 +350,8 @@ export interface Design {
   insulation?: import('./insulation.js').InsulationDesign;
   /** What was chosen against noise, with its test reports (acoustics.ts). */
   acoustics?: import('./acoustics.js').AcousticsDesign;
+  /** Where the backing of something heavy on a wall or ceiling is designed, by its id, as a person entered it. */
+  backing?: Record<string, string>;
   /** Structural reinforcement, connections and engineering documents (structure.ts). */
   structure?: import('./structure.js').StructureDesign;
   /** Waterproofing, sealing and corrosion protection (weatherproofing.ts). */

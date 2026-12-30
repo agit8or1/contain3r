@@ -67,6 +67,7 @@ import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
+import { DETAIL_NOTICE, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
 import { ROOF_NOTICE, roofPart, roofSection } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
@@ -97,6 +98,7 @@ export const BUILD_PLAN_PARTS = {
 export const EXTRA_PLAN_PARTS = {
   dimensions: 'Dimensioned plans: the clear sizes of the rooms',
   ceilings: 'Ceiling plans with lights and switches',
+  details: 'Wall, floor edge and ceiling details',
 } as const;
 export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS | keyof typeof EXTRA_PLAN_PARTS;
 /** Sets for one reader each. The summary, what is still open and the corrections made are in every one of them. */
@@ -901,6 +903,12 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('dimensions')) dimensions();
   if (parts.has('electrical')) electrical();
   if (parts.has('ceilings')) ceilings();
+  if (parts.has('details') && containers.length) {
+    const defs = wallDetails(d, len);
+    const [head, ...rest] = detailSections(d, defs, EXTRA_PLAN_PARTS.details, (id) => levelName.get(id) ?? '', (id) => cNo.get(id) ?? wNo.get(id) ?? '');
+    const names = new Map(defs.map((x) => [x.id, x.title]));
+    sections.push({ ...head!, ...(defs.length ? { figures: figuresOf('details', compose({ parts: defs.map((x) => x.part), scales: DETAIL_SCALES[d.units === 'metric' ? 'metric' : 'imperial'], readable: 8, notice: DETAIL_NOTICE, number: (n) => `A-${951 + n}`, title: (ids) => (ids.length === 1 ? names.get(ids[0]!)! : 'Wall, floor edge and ceiling details') })) } : {}) }, ...rest);
+  }
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();
   if (parts.has('hvac') && containers.length) {
