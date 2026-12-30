@@ -54,6 +54,34 @@ const BRUSH_MM = 102;
 /** a machine this near a pillow is heard */
 const NOISE_MM = 1524;
 
+/** what stands with its back to something: beds with their head, basins with their pipes */
+const BACKED = /^(bed(King|Queen|Full|Twin)|dresser|vanity)/;
+/** farther than this from its back there is nothing: a nightstand's depth is still no wall */
+const BACK_MM = 305;
+
+/** Beds, dressers and basins with neither a wall nor, but for a basin, a cabinet behind the middle of their back. */
+export function withoutBack(f: Facts): { r: RoomFacts; e: FurnitureEntity }[] {
+  return f.rooms.flatMap((r) => {
+    const floor = r.finished?.rects ?? r.room.rects;
+    return r.furniture.filter((e) => {
+      if (!BACKED.test(e.type) || !floor.length) return false;
+      const { acrossMm, deepMm } = frontSize(e.type);
+      const g = furnitureFront(e.type, e.rot);
+      const at = (deep: number, side: number): Pt => ({ x: e.cx - g.x * (deepMm / 2 + deep) + g.y * side, y: e.cy - g.y * (deepMm / 2 + deep) + g.x * side });
+      const inside = (p: Pt) => floor.some((q) => containsPt(q, p));
+      const others = /^vanity/.test(e.type) ? [] : r.furniture.filter((x) => x.id !== e.id && FURNITURE_DEFS[x.type].heightMm > (/^bed/.test(e.type) ? 900 : 450) && !/Chair$|^barStool/.test(x.type)).map((x) => entityRect(f.d, x)!);
+      const held = (side: number) => {
+        for (let n = 25; n <= BACK_MM; n += 40) { const p = at(n, side); if (!inside(p) || others.some((q) => containsPt(q, p))) return true; }
+        return false;
+      };
+      if ([-0.3, 0, 0.3].some((k) => held(k * acrossMm))) return false;
+      // a narrow bed along a wall is held by that wall
+      const beside = (s: number) => !inside({ x: e.cx + g.y * s * (acrossMm / 2 + 150), y: e.cy + g.x * s * (acrossMm / 2 + 150) });
+      return !(e.type === 'bedTwin' && (beside(1) || beside(-1)));
+    }).map((e) => ({ r, e }));
+  });
+}
+
 export const isAdvice = (rule: string) => rule.startsWith('livable.');
 
 const middle = (r: Rect): Pt => ({ x: (r.minX + r.maxX) / 2, y: (r.minY + r.maxY) / 2 });
@@ -274,6 +302,9 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     return s ? [{ ...q, ids: [q.e.id, s.o.o.id], by: 'the door of the room' }] : [];
   });
   if (stuck.length) say('cabinet-doors', `What is kept in cannot be opened all the way: ${stuck.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}, by ${q.by}`).join('; ')}.`, stuck.map((q) => q.r), stuck.flatMap((q) => q.ids));
+
+  const loose = withoutBack(f);
+  if (loose.length) say('backs', `Nothing is behind it: ${loose.map((q) => (/^bed/.test(q.e.type) ? `the head of the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()}` : `the back of the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()}`) + ` in ${q.r.name}`).join(', ')}. ${loose.some((q) => /^vanity/.test(q.e.type)) ? 'A basin also needs a wall for its pipes. ' : ''}It belongs against a wall, or a cabinet for a bed or a dresser.`, loose.map((q) => q.r), loose.map((q) => q.e.id));
 
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
   const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);

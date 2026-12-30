@@ -579,6 +579,8 @@ const shut = (stand: readonly Rect[], r: Rect) => stand.length > 0 && stand.ever
 const hit = (a: Pose, b: Pose) => overlap(a.rect, b.rect) || a.zones.some((z) => overlap(z, b.rect)) || b.zones.some((z) => overlap(z, a.rect)) || shut(a.stand, b.rect) || shut(b.stand, a.rect);
 /** stands with its back to a wall when that is at most this far away */
 const BACKED_MM = 200;
+/** what is put against a wall stands this far from it, clear of its lining */
+const WALL_GAP_MM = 50;
 /** comfortable room in front of a fixture, and inside a door: only used to rank places, never a limit */
 const EASY_MM = 900;
 const DOOR_EASY_MM = 1000;
@@ -676,6 +678,9 @@ interface Spot {
 /** `adrift`: where it stands now, as in a doorway, says nothing about where it belongs: anywhere on the floor, and wholly on it */
 function spotsOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity['type'], fixed: readonly Rect[], openings: readonly HostedOpening[], ways: readonly Rect[], adrift = false): Spot[] {
   const floor = r.finished?.rects ?? r.room.rects;
+  // another product may have its front on another side of its drawing: turned so that it looks where this one does
+  const looks = furnitureFront(e.type, e.rot);
+  const was = type === e.type ? e.rot : TURNS.find((q) => furnitureFront(type, q).x === looks.x && furnitureFront(type, q).y === looks.y)!;
   if (!floor.length) return [];
   const lim = fixtureLimits(c.o);
   const [sideMm, frontMm] = [lim.sideMm + c.w.marginMm, lim.frontMm + c.w.marginMm];
@@ -698,7 +703,9 @@ function spotsOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     }
     return Infinity;
   };
-  const gap = adrift ? Infinity : back(now, e.rot);
+  // what is said of it is that no wall is behind it: to one, and not where it stands
+  const toWall = c.x.rule === 'livable.backs' && c.x.ids.includes(e.id);
+  const gap = adrift ? Infinity : toWall ? WALL_GAP_MM : back(now, was);
   const out: Spot[] = [];
   // where one stands at it moves along with it: worked out once for each way it is turned, at the origin
   const placesAt = new Map<string, readonly Rect[]>();
@@ -735,18 +742,18 @@ function spotsOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
     if (zones.some((z) => lost(z) > 1 || fixed.some((q) => overlap(q, z)))) return null;
     const standing = places(rot, cx, cy);
     const stand = standing.filter((q) => lost(q) < 1000 && !fixed.some((x) => overlap(x, q)));
-    const here = cx === e.cx && cy === e.cy && rot === e.rot;
+    const here = cx === e.cx && cy === e.cy && rot === was;
     if (!stand.length && standing.length && !here) return null;
     if (doors.some((q) => q.near && overlap(q.near, rect) && inFrontOf(c.d, q.o, [p], 0, true).length)) return null;
     const roomy = e.type === 'toilet' ? zonesOf(p, sideMm, EASY_MM).slice(1) : places(rot, cx, cy, EASY_MM);
     return { cx, cy, rot, cost: 0, rect, zones, stand, easy: roomy, easyShut: roomy.map((q) => fixed.some((x) => overlap(x, q))), stands: standing.length > 0, here, inWays: ways.filter((q) => overlap(q, rect)).length };
   };
   const stay = type === e.type;
-  if (stay) at(e.cx, e.cy, e.rot, 0);
+  if (stay && !toWall) at(e.cx, e.cy, e.rot, 0);
   if (Number.isFinite(gap)) {
     // along walls: its back stays as far from the wall as it is now
     for (const rot of TURNS) {
-      if (rot !== e.rot && !c.w.otherWall) continue;
+      if (rot !== was && !c.w.otherWall) continue;
       const f = furnitureFront(type, rot);
       const { acrossMm, deepMm } = frontSize(type);
       const [w, dp] = f.x ? [deepMm, acrossMm] : [acrossMm, deepMm];
@@ -757,9 +764,12 @@ function spotsOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
         const line = (t: number) => {
           const [cx, cy] = f.x ? [ax, t] : [t, ay];
           const [px, py] = [cx + f.x * Math.max(0, gap), cy + f.y * Math.max(0, gap)];
-          const same = rot === e.rot && Math.abs(f.x ? px - e.cx : py - e.cy) < BACKED_MM;
+          const same = rot === was && Math.abs(f.x ? px - e.cx : py - e.cy) < BACKED_MM;
           if (!same && !c.w.otherWall) return;
-          at(round(same && f.x ? e.cx : px), round(same && f.y ? e.cy : py), rot, Math.hypot(px - e.cx, py - e.cy) + (rot === e.rot ? 0 : c.w.turn));
+          // where two parts of a room meet there is an edge in the drawing and no wall
+          const behind = { x: cx - f.x * (w / 2 + 25), y: cy - f.y * (dp / 2 + 25) };
+          if (!same && floor.some((q) => containsPt(q, behind))) return;
+          at(round(same && f.x ? e.cx : px), round(same && f.y ? e.cy : py), rot, Math.hypot(px - e.cx, py - e.cy) + (rot === was ? 0 : c.w.turn));
         };
         // the ends exactly, and steps from where it stands
         for (const t of [lo, hi]) line(t);
@@ -778,7 +788,7 @@ function spotsOf(c: Ctx, r: RoomFacts, e: FurnitureEntity, type: FurnitureEntity
       for (let j = -reach; j <= reach; j += net) {
         const cy = round(e.cy + j);
         if (inside && (cy < b.minY || cy > b.maxY)) continue;
-        for (const rot of c.w.otherWall ? TURNS : [e.rot]) at(cx, cy, rot, Math.hypot(i, j) + (rot === e.rot ? 0 : c.w.turn));
+        for (const rot of c.w.otherWall ? TURNS : [was]) at(cx, cy, rot, Math.hypot(i, j) + (rot === was ? 0 : c.w.turn));
       }
     }
   }
@@ -914,8 +924,10 @@ function moveItems(c: Ctx): Solved {
     for (const x of near.slice(0, 4)) attempt(r, same([e, x]));
     if (near.length > 1) attempt(r, same([e, ...near.slice(0, 2)]));
     if (near.length > 2) attempt(r, same([e, ...near.slice(0, 3)]));
-    // a smaller fixture of the same use
-    for (const x of [e, ...near.slice(0, 3)]) for (const t of SMALLER[x.type] ?? []) attempt(r, [...(x === e ? [] : [{ e, type: e.type }]), { e: x, type: t }, ...near.filter((n) => n !== x).slice(0, 1).map((n) => ({ e: n, type: n.type }))]);
+    // advice about where it stands is no reason for a smaller one
+    if (c.x.rule === 'livable.backs') continue;
+    // a smaller fixture of the same use; a second shower is no use to a room that has one
+    for (const x of [e, ...near.slice(0, 3)]) for (const t of SMALLER[x.type] ?? []) if (!(/^bathtub/.test(x.type) && /^shower/.test(t) && r.furniture.some((q) => /^shower/.test(q.type)))) attempt(r, [...(x === e ? [] : [{ e, type: e.type }]), { e: x, type: t }, ...near.filter((n) => n !== x).slice(0, 1).map((n) => ({ e: n, type: n.type }))]);
     // what belongs where people sit, and stands in a room of its own use: into that room
     if (SITTING.test(e.type) && !['living', 'kitchen', 'theater'].includes(r.kind))
       for (const q of c.f.rooms.filter((x) => x.room.levelId === r.room.levelId && ['living', 'kitchen', 'theater'].includes(x.kind))) {
@@ -1529,6 +1541,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['access.stair-door', offTheStairs],
   ['rooms.toilet-without-a-basin', addBasin],
   ['livable.toilet-far', nearerToilet],
+  ['livable.backs', moveItems],
   ['livable.split-floor', joinedFloor],
   ['livable.worktop', moreCounter],
   ['rooms.bed-standing-in-the-open', closeOff],

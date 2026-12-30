@@ -22,7 +22,7 @@ A row gets its `[x]` only with evidence: a test, a measurement or a plan somebod
 | 13 | Windows and furniture together | [ ] | |
 | 14 | Bedrooms | [~] | `arrangeBedroom` compares arrangements. |
 | 15 | Room to use furniture | [~] | `space/fit.ts`, 21 kinds; `space/operate.ts`: drawers, cabinet and appliance doors, chairs, seats, beds, service, door swing and reach to windows, each as an area of its own (`operate.test.ts`). The owner can enter 13 distances of their own (`Design.useDistances`, `use-distances.test.ts`); areas, fit, score and advice go by them; room for service stays with the manual of the product. Missing: the score knows comfortable, tight and too little, not how much is missing. |
-| 16 | Anchoring and direction | [ ] | |
+| 16 | Anchoring and direction | [~] | `withoutBack` in `checks/livability.ts`, advice `livable.backs` with a correction, `backs.test.ts`: beds, dressers and basins have a wall or a cabinet behind them in every sample. Of about 220 homes tried, 2 wizard homes with a king bed at an end window still get the advice. A swapped basin keeps its direction. Missing: distance and glare of televisions, glare at desks, bookcases before windows, a look at the direction of every piece in 3D. |
 | 17 | Living rooms | [~] | No loveseat in halls any more; one seating group round a television; a reading corner at a window. Missing: `furnishEmptyRooms`, the older samples. |
 | 18 | Kitchen and dining | [~] | |
 | 19 | Bathroom and laundry | [~] | Laundry in the bathroom on the hall, one floor. |
