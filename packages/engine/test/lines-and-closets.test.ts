@@ -1,6 +1,7 @@
 /** Refrigerant lines keep to the home; closets, landings, entries and the gym have their names. */
 import { describe, expect, it } from 'vitest';
-import { FURNITURE_DEFS, SAMPLE_DESIGNS, sampleDesign, type FurnitureEntity } from '@contain3r/model/v4';
+import { DEVICE_DEFS, FURNITURE_DEFS, OUTDOOR_DEFS, SAMPLE_DESIGNS, sampleDesign, wizardDesign, type DeviceEntity, type FurnitureEntity, type WizardOptions } from '@contain3r/model/v4';
+import { entityRect, facing } from '@contain3r/geometry';
 import { designSnapshot, hvacPlan, inferUse, withHvac } from '../src/index.js';
 
 describe('refrigerant lines', () => {
@@ -55,5 +56,26 @@ describe('names of rooms in the samples', () => {
   });
   it('no room of a sample is only a “Room”', () => {
     expect(SAMPLE_DESIGNS.flatMap((s) => names(s.id).filter((n) => /^Room\b/.test(n)).map((n) => `${s.id}: ${n}`))).toEqual([]);
+  });
+});
+
+describe('the outdoor unit of a home with decks all around', () => {
+  it('stands on the ground at the edge of a deck, clear of everything', () => {
+    const o = { bedroomTypes: ['auto', 'auto'], porchKind: 'porch', porchWidth: 0, porchDepth: 8, rearDeck: true, rearKind: 'patio', rearWidth: 0, rearDepth: 20, sideDeck: 'both', storeys: 2 } as const;
+    const d = withHvac(wizardDesign(o as unknown as Partial<WizardOptions>));
+    const units = Object.values(d.entities).filter((e) => e.kind === 'device' && e.type === 'heatPump') as DeviceEntity[];
+    expect(units.length).toBeGreaterThan(0);
+    for (const u of units) {
+      const [w, , deep] = DEVICE_DEFS.heatPump.size;
+      const f = facing(u.rot);
+      // its back is at its position
+      const [x, y] = [u.cx + (f.x * deep) / 2, u.cy + (f.y * deep) / 2];
+      const [hx, hy] = f.x ? [deep / 2, w / 2] : [w / 2, deep / 2];
+      for (const e of Object.values(d.entities)) {
+        const r = e.kind === 'container' || e.kind === 'outdoor' ? entityRect(d, e) : null;
+        if (!r || e.levelId !== u.levelId || (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'roof')) continue;
+        expect(x + hx <= r.minX || x - hx >= r.maxX || y + hy <= r.minY || y - hy >= r.maxY, `${u.id} and ${e.id}`).toBe(true);
+      }
+    }
   });
 });
