@@ -248,6 +248,8 @@ interface Solved {
   more?: () => { found: Candidate[]; why?: string };
   /** the same items at other places, for when none of the nearest places holds without a choice of the owner's */
   again?: () => Candidate[];
+  /** and when that fails too */
+  last?: () => Candidate[];
 }
 interface Ctx {
   /** whether what was asked about is still so; without it, whether the finding is still there */
@@ -385,7 +387,7 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
   const solve = solvers().find(([rule]) => x.rule === rule || x.rule.startsWith(`${rule}.`))?.[1];
   if (!solve) return none(NO_SOLVER[x.rule] ?? 'The program cannot correct this by itself: it needs a change to the layout that you decide.');
   const locked = x.ids.map((id) => d.entities[id]!).filter((e) => e.locked);
-  const { found, why: why0, more, again } = solve(ctx);
+  const { found, why: why0, more, again, last } = solve(ctx);
   let why = why0;
   const { work, full, out, worst } = judging(ctx, list0);
   const tried = work(found.sort((a, b) => a.score - b.score), TRIES);
@@ -396,6 +398,7 @@ function correctionsWith(d: Design, x: Finding, o: CorrectionOptions, marginMm: 
     work(rest.found.sort((a, b) => a.score - b.score), TRIES - tried);
   }
   if (again && !full() && out.every((p) => p.asks)) work(again().sort((a, b) => a.score - b.score), AGAIN_TRIES);
+  if (last && !full() && out.every((p) => p.asks)) work(last().sort((a, b) => a.score - b.score), TRIES);
   const tight = x.rooms.map((r) => f.rooms.find((q) => q.room.key === r.key)).find((r) => r);
   // a smaller item is for a person to decide, and so is another place for the wall: both are shown
   if (out.every((p) => p.asks) && o.walls && TIGHT.test(x.rule) && tight) {
@@ -1041,7 +1044,7 @@ function clearWay(c: Ctx): Solved {
     return shut.find((a) => a.ids.some((id) => !ids.has(id) && !without!.has(id)))?.text ?? null;
   };
   // with no better place, the way in alone is worth it
-  return { found: found.map((q) => ({ ...q, still })), again: () => [...into(INTO_TRIES, true).map((q) => ({ ...q, still })), ...found.map((q) => ({ ...q, score: q.score + 10 * OTHER_ROOM }))] };
+  return { found: found.map((q) => ({ ...q, still })), again: () => into(INTO_TRIES, true).map((q) => ({ ...q, still })), last: () => found };
 }
 
 /**

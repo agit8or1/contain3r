@@ -213,4 +213,14 @@ describe('a chair in a doorway', () => {
     expect(findings(p.next).filter((q) => /^Out of reach on foot/.test(q.text)).map((q) => q.text)).toEqual([]);
     expect(Object.values(p.next.entities).filter((e) => e.kind !== 'furniture' && e.kind !== 'device')).toEqual(Object.values(d.entities).filter((e) => e.kind !== 'furniture' && e.kind !== 'device'));
   });
+  it('where no place in the rooms holds, aside is still offered: the many places tried there do not use up its turn', () => {
+    const d = sampleDesign('family-four-bedroom', NOW)!;
+    const o = d.entities['door-32'] as OpeningEntity;
+    const at = openingPlacement(o, d.entities[o.hostId!] as WallEntity)!.center;
+    d.entities.stray = { id: 'stray', kind: 'furniture', type: 'armchair', levelId: (d.entities[o.hostId!] as WallEntity).levelId, cx: at.x, cy: at.y, rot: 0 } as FurnitureEntity;
+    const x = findings(d).find((q) => q.rule === 'access.room' && q.ids.includes('stray'))!;
+    const { proposals } = corrections(d, x);
+    expect(proposals.map((p) => p.label).join()).toMatch(/Move the armchair .* aside/);
+    for (const p of proposals) expect(findings(p.next).filter((q) => q.rule === 'access.room')).toEqual([]);
+  }, 120_000);
 });
