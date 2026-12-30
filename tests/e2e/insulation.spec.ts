@@ -92,3 +92,22 @@ test('report writers load on demand: bill of materials as DOCX and XLSX', async 
     expect(Object.keys(files)).toContain(part);
   }
 });
+
+test('nothing fastened to the steel: looked at first, applied as one step, undone; the supports are then missing', async ({ page }) => {
+  await openPair(page);
+  await page.click('#btn-insulation-a');
+  const box = page.locator('#shell-attachments');
+  await expect(box).toHaveAttribute('data-state', 'failed');
+  await page.click('#btn-shell-preview');
+  await expect(page.locator('#shell-preview')).toContainText('0 after');
+  // looking changes nothing
+  await page.click('#btn-shell-cancel');
+  await expect(box).toHaveAttribute('data-state', 'failed');
+  await page.click('#btn-shell-preview');
+  await page.click('#btn-shell-apply');
+  await expect(box).toHaveAttribute('data-state', 'unverified');
+  await expect(box).toContainText('Its support is not designed yet');
+  await expect(page.locator('#btn-shell-preview')).toHaveCount(0);
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  await expect(box).toHaveAttribute('data-state', 'failed');
+});

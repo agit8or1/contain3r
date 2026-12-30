@@ -13,13 +13,18 @@ import {
   CAVITY_LABELS,
   CLIMATES,
   CLIMATE_LABELS,
+  HELD_KINDS,
+  HOLD_LABELS,
   INSULATING_KINDS,
+  LAYER_HOLDS,
   LAYER_KINDS,
   LAYER_LABELS,
   OVERHEAD,
   OVERHEAD_IDS,
   PRESET_LABELS,
   SURFACE_CLASSES,
+  SUPPORT_ITEMS,
+  SUPPORT_LABELS,
   SURFACE_LABELS,
   VAPOR_CLASSES,
   formatArea,
@@ -34,6 +39,7 @@ import {
 import {
   addInsulationSystem,
   clearInsulation,
+  freeInsulationOfShell,
   removeInsulationSystem,
   setContainerConditioned,
   setInsulationOptions,
@@ -42,7 +48,7 @@ import {
   setOverhead,
   startInsulation,
 } from '@contain3r/editor-core';
-import { insulationSurvey, insulationWarnings, layerR, systemPerformance } from '@contain3r/engine';
+import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellPreview, shellSurvey, systemPerformance, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -237,6 +243,7 @@ function InsulationPart() {
       </ul>
 
       <FinishedInterior doc={doc} survey={survey} onConditioned={(id, c) => run(setContainerConditioned(id, c))} />
+      <ShellPart doc={doc} run={run} />
       <Comparison doc={doc} />
     </div>
   );
@@ -354,6 +361,47 @@ function SystemEditor({ sys, onSave, onRemove }: { sys: InsulationSystem; onSave
                     ))}
                   </select>
                 )}
+                {HELD_KINDS.has(l.kind) && !(l.kind === 'service-cavity' && l.framing === 'none') && (
+                  <select aria-label="Held by" value={l.held ?? ''} onChange={(e) => change(i, { held: (e.target.value || undefined) as never })}>
+                    <option value="">{l.kind === 'service-cavity' && (l.framing ?? 'wood-furring').endsWith('furring') ? '(as before: screwed to the steel)' : '(how it is held)'}</option>
+                    {LAYER_HOLDS.map((h) => (
+                      <option key={h} value={h}>
+                        {HOLD_LABELS[h]}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {(l.kind === 'drywall' || l.kind === 'thermal-barrier') && (
+                  <label title="Length of the screws through this board. Their tips must end before the ribs of the container.">
+                    Screws, mm{' '}
+                    <input type="number" aria-label="Screw length, mm" min={1} max={300} style={{ width: 56 }} defaultValue={l.screwMm ?? ''} key={`w${l.screwMm}`} onBlur={(e) => change(i, { screwMm: num(e.target.value) })} />
+                  </label>
+                )}
+                {l.held && l.held !== 'shell-fastened' && (
+                  <details>
+                    <summary>Where its support is documented</summary>
+                    {SUPPORT_ITEMS.filter((x) => (x === 'bond') === (l.held === 'shell-bonded') || x === 'movement').map((x) => (
+                      <label key={x} style={{ display: 'block' }}>
+                        {SUPPORT_LABELS[x]}{' '}
+                        <input
+                          type="text"
+                          maxLength={300}
+                          placeholder="Drawing, table or calculation"
+                          defaultValue={l.support?.[x] ?? ''}
+                          key={`${x}${l.support?.[x]}`}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          onBlur={(e) => {
+                            const v = e.target.value.trim();
+                            if (v === (l.support?.[x] ?? '')) return;
+                            const support = { ...l.support, [x]: v || undefined };
+                            if (!v) delete support[x];
+                            change(i, { support: Object.keys(support).length ? support : undefined });
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </details>
+                )}
                 {l.kind === 'container-steel' && (
                   <label>
                     <input type="checkbox" checked={!!l.prepared} onChange={(e) => change(i, { prepared: e.target.checked || undefined })} /> cleaned and primed
@@ -430,6 +478,64 @@ function FinishedInterior({ doc, survey, onConditioned }: { doc: Design; survey:
         </tbody>
       </table>
     </>
+  );
+}
+
+const SHELL_WORDS: Readonly<Record<ShellState, string>> = { failed: 'Failed', unverified: 'Not verified', verified: 'Documented', 'not-applicable': 'Not applicable' };
+
+/** What is fastened to the container steel, and the same home with nothing fastened to it: looked at first, then one undo step. */
+function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeInsulationOfShell>) => void }) {
+  const [open, setOpen] = useState(false);
+  const now = useMemo(() => shellSurvey(doc), [doc]);
+  const next = useMemo(() => shellPreview(doc), [doc]);
+  if (!now) return null;
+  const list = now.attachments.filter((a) => a.state === 'failed' || a.state === 'unverified');
+  return (
+    <div id="shell-attachments" data-state={now.state}>
+      <h3>Fastened to the container</h3>
+      <p>
+        {now.counts.failed} failed, {now.counts.unverified} not verified, {now.counts.verified} documented.
+      </p>
+      {list.length > 0 && (
+        <ul>
+          {list.map((a) => (
+            <li key={`${a.systemId}|${a.layerId}|${a.state}|${a.text}`} data-state={a.state}>
+              <b>{SHELL_WORDS[a.state]}:</b> {attachmentText(a)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {next && !open && (
+        <button className="btn small" id="btn-shell-preview" onClick={() => setOpen(true)}>
+          Preview without screws into the steel
+        </button>
+      )}
+      {next && open && (
+        <div className="note" id="shell-preview">
+          <p>
+            Failed: {next.before.counts.failed} now, {next.after.counts.failed} after. Not verified: {next.before.counts.unverified} now, {next.after.counts.unverified} after.
+          </p>
+          <p>
+            The screws and glue into the steel leave the quantities. The supports that replace them are listed there as unresolved until somebody designs them. Layers keep their thickness, so rooms stay
+            as they are for now; a designed support can need more depth.
+          </p>
+          <button
+            className="btn small"
+            id="btn-shell-apply"
+            onClick={() => {
+              run(freeInsulationOfShell());
+              setOpen(false);
+            }}
+          >
+            Change this design
+          </button>{' '}
+          <button className="btn small" id="btn-shell-cancel" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+      <p className="fine">“Documented” means that each part of a support names where it is documented. It is not an engineer’s approval.</p>
+    </div>
   );
 }
 

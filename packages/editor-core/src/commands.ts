@@ -67,6 +67,7 @@ import {
   INSULATION_LIMITS,
   insulationDesignSchema,
   insulationProblem,
+  freeOfShell,
   presetDesign,
   presetLayers,
   PRESET_LABELS,
@@ -1781,6 +1782,15 @@ export function startInsulation(main: 'A' | 'B'): Mutation {
       d.insulation = checkedInsulation(next) as D['insulation'];
     },
   };
+}
+
+/** Nothing fastened to the container steel any more: one undo step; thicknesses and rooms stay, missing supports are named. */
+export function freeInsulationOfShell(): Mutation {
+  return insulationEdit('Insulation: nothing fastened to the steel', (ins) => {
+    const next = freeOfShell(ins);
+    if (JSON.stringify(next) === JSON.stringify(ins)) throw new CommandError('nothing in this insulation design is fastened to the steel');
+    ins.systems = next.systems;
+  });
 }
 
 /** Remove the insulation design: containers go back to the interior assembly of the takeoff settings. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SUPPORT_ITEMS, emptyDesign, insulationDesignSchema, presetDesign, type Design, type InsulationDesign, type InsulationLayer, type LayerHold } from '@contain3r/model/v4';
-import { computeTakeoffV2, shellSurvey, supportItems, tipClearanceMm } from '../src/index.js';
+import { computeTakeoffV2, insulationSurvey, shellPreview, shellSurvey, supportItems, tipClearanceMm } from '../src/index.js';
 
 const home = (change?: (d: InsulationDesign) => void, main: 'A' | 'B' = 'A'): Design => {
   const d = emptyDesign();
@@ -83,5 +83,32 @@ describe('what is fastened to the container', () => {
     complete(d);
     d.shellExceptions = { x: { systemId: 'main', layerId: 'l1', location: 'Door head', reason: 'Awning' } };
     expect(insulationDesignSchema.parse(d)).toEqual(d);
+  });
+  it('without an insulation design it is not decided, and never read as nothing wrong', () => {
+    const d = home();
+    delete d.insulation;
+    expect(shellSurvey(d)).toMatchObject({ state: 'unverified', counts: { unverified: 1 } });
+    expect(items(d).has('fastener.furring-screw')).toBe(true);
+    expect(shellSurvey(emptyDesign())).toBeNull();
+  });
+  it('the change of an existing home: nothing fails, supports are missing, no room gets smaller, the design is not touched', () => {
+    const d = home();
+    const was = JSON.stringify(d);
+    const p = shellPreview(d)!;
+    expect(p.before.counts.failed).toBeGreaterThan(0);
+    expect(p.after.counts.failed).toBe(0);
+    expect(p.after.state).toBe('unverified');
+    expect(JSON.stringify(d)).toBe(was);
+    const next = { ...d, insulation: p.design };
+    expect(insulationSurvey(next).finishedMm2).toBe(insulationSurvey(d).finishedMm2);
+    expect([...items(next).keys()].filter((k) => /furring-screw|adhesive|cladding-attachment/.test(k))).toEqual([]);
+    expect(shellPreview(next)).toBeNull();
+  });
+  it('the change leaves what somebody decided, and what has an exception', () => {
+    const d = home((x) => { hold('clamped', 'siding')(x); const l = x.systems.main!.layers.find((y) => y.kind === 'service-cavity')!; x.shellExceptions = { a: { systemId: 'main', layerId: l.id, location: 'North wall', reason: 'Existing' } }; });
+    const main = shellPreview(d)!.design.systems.main!.layers;
+    expect(main.find((l) => l.kind === 'siding')!.held).toBe('clamped');
+    expect(main.find((l) => l.kind === 'service-cavity')!.held).toBeUndefined();
+    expect(main.find((l) => l.kind === 'rigid-board')!.held).toBe('self-supporting');
   });
 });

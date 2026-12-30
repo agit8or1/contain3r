@@ -20,6 +20,7 @@ import {
   SURFACE_CLASSES,
   SURFACE_LABELS,
   WALL_SURFACES,
+  freeOfShell,
   type Design,
   type InsulationDesign,
   type InsulationLayer,
@@ -114,12 +115,18 @@ function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, sur
 
 const RANK: Readonly<Record<ShellState, number>> = { failed: 3, unverified: 2, verified: 1, 'not-applicable': 0 };
 const cache = new WeakMap<Design, ShellSurvey>();
-/** Every layer of the systems in use and how it is held; null without an insulation design. */
+/** Every layer of the systems in use and how it is held; null without a container. Without an insulation design the finish the takeoff assumes is named, as unverified. */
 export function shellSurvey(doc: Design): ShellSurvey | null {
-  const d = doc.insulation;
-  if (!d) return null;
   const hit = cache.get(doc);
   if (hit) return hit;
+  if (!Object.values(doc.entities).some((e) => e.kind === 'container')) return null;
+  const d = doc.insulation;
+  if (!d) {
+    const assumed: ShellAttachment = { systemId: '', system: 'No insulation design', layerId: '', layer: 'Inner lining', surfaces: ['exterior-wall', 'shared-wall', 'roof'], held: null, how: 'not decided', state: 'unverified', text: 'No insulation design is entered. The quantities assume strips screwed and glued to the container steel until one is.', missing: [] };
+    const out: ShellSurvey = { attachments: [assumed], state: 'unverified', counts: { verified: 0, failed: 0, unverified: 1, 'not-applicable': 0 } };
+    cache.set(doc, out);
+    return out;
+  }
   const { present, containers } = insulationSurvey(doc);
   const rows = new Map<string, ShellAttachment>();
   for (const surface of SURFACE_CLASSES) {
@@ -146,6 +153,22 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
   const out = { attachments, state, counts };
   cache.set(doc, out);
   return out;
+}
+
+export interface ShellPreview {
+  before: ShellSurvey;
+  after: ShellSurvey;
+  /** the insulation design as it would be */
+  design: InsulationDesign;
+}
+/** What changes when nothing is fastened to the steel any more; null when there is nothing to change. Changes nothing itself. */
+export function shellPreview(doc: Design): ShellPreview | null {
+  if (!doc.insulation) return null;
+  const design = freeOfShell(doc.insulation);
+  if (JSON.stringify(design) === JSON.stringify(doc.insulation)) return null;
+  const before = shellSurvey(doc);
+  const after = shellSurvey({ ...doc, insulation: design });
+  return before && after ? { before, after, design } : null;
 }
 
 /** one line for a list: where, what, how, and what is wrong */

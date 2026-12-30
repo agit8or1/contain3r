@@ -302,6 +302,21 @@ export function splitAtSteel(layers: readonly InsulationLayer[]): { outside: Ins
 /** thickness of the enabled layers inside the steel (what the finished interior loses), mm */
 export const insideThicknessMm = (s: InsulationSystem | null) => (s ? splitAtSteel(s.layers).inside.reduce((t, l) => t + (l.thicknessMm ?? 0), 0) : 0);
 
+/** layers that have to be held by something */
+export const HELD_KINDS: ReadonlySet<LayerKind> = new Set(['siding', 'ventilated-cavity', 'rigid-board', 'service-cavity']);
+
+/**
+ * The same build-up with nothing fastened to the steel: what is screwed to it, or not decided, stands by itself.
+ * Thicknesses stay, so no room changes; the supports are then missing and said to be. What someone decided
+ * (a frame, clamps, an approved adhesive) and layers with an exception stay as they are.
+ */
+export function freeOfShell(d: InsulationDesign): InsulationDesign {
+  const excepted = new Set(Object.values(d.shellExceptions ?? {}).map((e) => `${e.systemId}|${e.layerId}`));
+  const free = (s: InsulationSystem, l: InsulationLayer): InsulationLayer =>
+    HELD_KINDS.has(l.kind) && !(l.kind === 'service-cavity' && l.framing === 'none') && (l.held === undefined || l.held === 'shell-fastened') && !excepted.has(`${s.id}|${l.id}`) ? { ...l, held: 'self-supporting' } : l;
+  return { ...d, systems: Object.fromEntries(Object.entries(d.systems).map(([k, s]) => [k, { ...s, layers: s.layers.map((l) => free(s, l)) }])) };
+}
+
 /* ------------------------------------------------------------------ schema */
 
 const ID = /^[A-Za-z0-9_-]{1,40}$/;

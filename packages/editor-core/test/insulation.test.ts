@@ -5,6 +5,7 @@ import {
   EditorStore,
   addInsulationSystem,
   clearInsulation,
+  freeInsulationOfShell,
   removeInsulationSystem,
   setContainerConditioned,
   setInsulationOptions,
@@ -30,6 +31,19 @@ describe('insulation design commands', () => {
     expect(s.doc.insulation).toBeUndefined();
     s.undo();
     expect(s.doc.insulation).toBeDefined();
+  });
+
+  it('nothing fastened to the steel: one step, undone as one, saved and opened again; a second time there is nothing to change', () => {
+    const s = new EditorStore(emptyDesign('i'));
+    s.execute(startInsulation('A'));
+    const before = JSON.stringify(s.doc.insulation);
+    s.execute(freeInsulationOfShell());
+    expect(Object.values(s.doc.insulation!.systems).flatMap((x) => x.layers).filter((l) => l.kind === 'service-cavity').every((l) => l.held === 'self-supporting')).toBe(true);
+    const parsed = parseDesignFile(serializeDesignV4(s.doc));
+    expect(parsed.ok && parsed.design.insulation).toEqual(s.doc.insulation);
+    expect(s.execute(freeInsulationOfShell())).toMatchObject({ ok: false, error: expect.stringMatching(/nothing in this insulation design/) });
+    s.undo();
+    expect(JSON.stringify(s.doc.insulation)).toBe(before);
   });
 
   it('a system without its container steel layer, or with two, is refused and nothing changes', () => {
