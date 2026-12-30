@@ -63,6 +63,8 @@ describe('what is fastened to the container', () => {
     expect(board(48).map((a) => a.state)).toEqual(['verified']);
     expect(board(49).map((a) => a.state)).toEqual(['failed']);
     expect(rows(home(), /drywall/i).every((a) => a.state === 'unverified')).toBe(true);
+    // the framing it is screwed to is itself on the steel: it is not called independent
+    expect(rows(home(), /drywall/i).every((a) => a.held === null && a.how === 'screwed to the framing behind it')).toBe(true);
   });
   it('an exception counts only when it is complete and reviewed', () => {
     const with_ = (more: object) => home((d) => { d.shellExceptions = Object.fromEntries(Object.values(d.systems).flatMap((s) => s.layers.filter((l) => l.kind === 'service-cavity').map((l) => [`x-${s.id}`, { systemId: s.id, layerId: l.id, location: 'North wall', reason: 'No room for a frame', ...more }]))); });

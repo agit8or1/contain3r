@@ -40,6 +40,8 @@ export interface ShellAttachment {
   surfaces: SurfaceClass[];
   /** null: nobody has said */
   held: LayerHold | null;
+  /** the same in words, also where another layer carries it */
+  how: string;
   state: ShellState;
   /** what is wrong or missing, in one sentence; empty when verified or not applicable */
   text: string;
@@ -78,24 +80,26 @@ export const exceptionGaps = (e: ShellException): string[] => [...(e.sealing ? [
  */
 export const tipClearanceMm = (screwMm: number, throughMm: number, behindMm: number): number => behindMm - (screwMm - throughMm) - TIP_TOLERANCE_MM;
 
-function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, surface: SurfaceClass, side: readonly InsulationLayer[], outside: boolean): Pick<ShellAttachment, 'held' | 'state' | 'text' | 'missing' | 'exceptionId'> {
+function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, surface: SurfaceClass, side: readonly InsulationLayer[], outside: boolean): Pick<ShellAttachment, 'held' | 'state' | 'text' | 'missing' | 'exceptionId'> & { how?: string } {
   const at = side.indexOf(l);
   const wall = WALL_SURFACES.has(surface);
   const none = { missing: [] as SupportItem[] };
-  if (RESTS.has(l.kind) && !l.held) return { held: null, state: 'not-applicable', text: '', ...none };
+  const carried = { held: l.held ?? null, how: 'screwed to the framing behind it', ...none };
+  const rests = { held: null, how: 'carried by the layers beside it', state: 'not-applicable' as const, text: '', ...none };
+  if (RESTS.has(l.kind) && !l.held) return rests;
   // a board inside is screwed to the framing behind it: what counts is where its screws end
   const framing = !outside ? side.slice(0, at).filter((x) => x.kind === 'service-cavity' && x.framing !== 'none').at(-1) : undefined;
   const board = l.kind === 'drywall' || l.kind === 'thermal-barrier' || l.kind === 'custom';
   if (board && !outside && framing && (!l.held || l.held === 'framing')) {
-    if (l.screwMm === undefined) return { held: 'framing', state: 'unverified', text: 'The length of its screws is not entered, so it is not known whether their tips stay clear of the steel.', ...none };
+    if (l.screwMm === undefined) return { ...carried, state: 'unverified', text: 'The length of its screws is not entered, so it is not known whether their tips stay clear of the steel.' };
     const over = side.slice(side.indexOf(framing) + 1, at).reduce((n, x) => n + (x.thicknessMm ?? 0), 0);
     const clear = tipClearanceMm(l.screwMm, (l.thicknessMm ?? 0) + over, framing.thicknessMm ?? 0);
     return clear < 0
-      ? { held: 'framing', state: 'failed', text: `Its screws are ${Math.round(-clear)} mm too long: with ${TIP_TOLERANCE_MM} mm for tolerances their tips reach the ribs of the container.`, ...none }
-      : { held: 'framing', state: 'verified', text: '', ...none };
+      ? { ...carried, state: 'failed', text: `Its screws are ${Math.round(-clear)} mm too long: with ${TIP_TOLERANCE_MM} mm for tolerances their tips reach the ribs of the container.` }
+      : { ...carried, state: 'verified', text: '' };
   }
   const held = l.held ?? (l.kind === 'service-cavity' && (l.framing ?? 'wood-furring').endsWith('furring') ? 'shell-fastened' : null);
-  if (l.kind === 'service-cavity' && l.framing === 'none') return { held: null, state: 'not-applicable', text: '', ...none };
+  if (l.kind === 'service-cavity' && l.framing === 'none') return rests;
   if (!held) return { held, state: 'unverified', text: 'Nobody has said what holds it: through the layers behind it, that would be the container steel.', ...none };
   if (held === 'shell-fastened') {
     const mine = Object.entries(d.shellExceptions ?? {}).find(([, e]) => e.systemId === s.id && e.layerId === l.id);
@@ -131,7 +135,7 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
           const key = `${s.id}|${l.id}|${j.state}|${j.text}`;
           const row = rows.get(key);
           if (row) row.surfaces.push(surface);
-          else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j });
+          else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j, how: j.how ?? (j.held ? HOLD_LABELS[j.held].toLowerCase() : 'not decided') });
         }
     }
   }
@@ -145,4 +149,4 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
 }
 
 /** one line for a list: where, what, how, and what is wrong */
-export const attachmentText = (a: ShellAttachment): string => `${a.layer}, ${a.surfaces.map((s) => SURFACE_LABELS[s].toLowerCase()).join(', ')}: ${a.held ? HOLD_LABELS[a.held].toLowerCase() : 'not decided'}.${a.text ? ` ${a.text}` : ''}`;
+export const attachmentText = (a: ShellAttachment): string => `${a.layer}, ${a.surfaces.map((s) => SURFACE_LABELS[s].toLowerCase()).join(', ')}: ${a.how}.${a.text ? ` ${a.text}` : ''}`;
