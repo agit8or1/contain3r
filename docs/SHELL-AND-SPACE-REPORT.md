@@ -55,10 +55,10 @@ Cost on published averages. What holds the layers without the steel has no quant
 | Automotive mat left out of the quantities | `reports/test/acoustics.test.ts` |
 | Acoustic bridge | `reports/test/acoustics.test.ts`, `states.test.ts` |
 | Shared walls kept and removed | `reports/test/wall-options.test.ts`, `shell-report.test.ts` |
-| Finish depth that breaks the clearance of a bed | to confirm, or to write |
+| Finish depth that breaks the clearance of a bed | `reports/test/shell-notes.test.ts` |
 | Locked rooms | `reports/test/locked-rooms.test.ts` |
-| Open plan kept on purpose | to confirm, or to write |
-| Nothing prohibited in model, quantities, details and notes | model and quantities: `shell.test.ts`, `shell-report.test.ts`; exported notes to confirm |
+| Open plan kept on purpose | `reports/test/open-on-purpose.test.ts` |
+| Nothing prohibited in model, quantities, details and notes | model and quantities: `shell.test.ts`, `shell-report.test.ts`; plans, details and exported notes: `reports/test/shell-notes.test.ts` |
 | Missing support blocks a pass | `engine/test/shell.test.ts` |
 | Older designs | `engine/test/shell.test.ts` |
 
