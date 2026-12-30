@@ -41,7 +41,7 @@ What is not met, and why:
 
 ## Other rooms in five containers
 
-The same plan is drawn for these, always with five containers, bedrooms of 114 sq ft or more, 6 % hall and at most 1 % floor of no use. Before, bedrooms had 84 sq ft and 7 to 17 % of the floor had no use.
+The same plan is drawn for these, always with five containers, bedrooms of 114 sq ft or more, 6 % hall and at most 1 % floor of no use. Before, bedrooms had 84 sq ft and 9 to 15 % of the floor had no use.
 
 | Rooms | Before | After |
 |---|---:|---:|
