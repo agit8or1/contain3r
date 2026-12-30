@@ -354,6 +354,9 @@ function around(d: Design, plan: Design): Design {
     delete next.insulation.faces;
     delete next.insulation.unconditioned;
   }
+  // chosen for walls the new plan does not have; the mat and its price stay
+  delete next.acoustics;
+  if (d.acoustics?.panel) next.acoustics = { panel: { ...d.acoustics.panel, spots: [] } };
   if (d.foundation) next.foundation = { ...d.foundation, containers: {} };
   return next;
 }

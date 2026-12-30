@@ -66,6 +66,8 @@ import {
   type ConditionId,
   INSULATION_LIMITS,
   insulationDesignSchema,
+  acousticsDesignSchema,
+  type AcousticsDesign,
   insulationProblem,
   freeOfShell,
   presetDesign,
@@ -1827,6 +1829,26 @@ export function chooseInsulationDesign(label: string, next: InsulationDesign): M
     for (const k of Object.keys(ins) as (keyof InsulationDesign)[]) delete ins[k];
     Object.assign(ins, copy);
   });
+}
+
+/** Change what is chosen against noise; a design with nothing in it is left out of the file. */
+export function editAcoustics(label: string, fn: (a: AcousticsDesign) => void): Mutation {
+  return {
+    label: `Sound: ${label}`,
+    recipe: (d) => {
+      const a = JSON.parse(JSON.stringify(d.acoustics ?? {})) as AcousticsDesign;
+      fn(a);
+      for (const [k, c] of Object.entries(a.choices ?? {})) if (!c.measures.length && !c.evidence) delete a.choices![k];
+      if (a.choices && !Object.keys(a.choices).length) delete a.choices;
+      if (!a.choices && !a.panel) {
+        delete d.acoustics;
+        return;
+      }
+      const r = acousticsDesignSchema.safeParse(a);
+      if (!r.success) throw new CommandError(`sound: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+      d.acoustics = r.data as D['acoustics'];
+    },
+  };
 }
 
 /** Remove the insulation design: containers go back to the interior assembly of the takeoff settings. */

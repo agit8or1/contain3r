@@ -51,6 +51,7 @@ import {
 } from '@contain3r/editor-core';
 import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
+import { SoundPart } from './Sound';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 const inch = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
@@ -260,6 +261,7 @@ function InsulationPart() {
       <FinishedInterior doc={doc} survey={survey} onConditioned={(id, c) => run(setContainerConditioned(id, c))} />
       <ShellPart doc={doc} run={run} />
       <WaysPart doc={doc} run={run} />
+      <SoundPart doc={doc} run={run} />
       <Comparison doc={doc} />
     </div>
   );
