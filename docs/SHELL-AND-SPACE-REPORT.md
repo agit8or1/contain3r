@@ -1,8 +1,8 @@
 # Shell, walls and usable space: report
 
-Answers section 7 of `docs/requirements/SHELL-AND-SPACE-DIRECTIVE-2026-12-30.md`. **Outline: every place marked "to measure" is filled in on the final version, after the full test run.** Nothing here is an engineering approval, a permit or a statement of code compliance.
+Answers section 7 of `docs/requirements/SHELL-AND-SPACE-DIRECTIVE-2026-12-30.md`. Figures and PDFs are from `db5572c`, after its full test run. Nothing here is an engineering approval, a permit or a statement of code compliance.
 
-Released before this work: build 103 (`6898407`). This work is not deployed and not pushed. Saved designs are not changed by it.
+Released before this work: build 103 (`6898407`). The owner agreed on 2026-12-30 that this version goes live as the next build once the run and the PDFs are clean. Saved designs are not changed by it.
 
 ## 1. What a person sees
 
@@ -22,26 +22,30 @@ Released before this work: build 103 (`6898407`). This work is not deployed and 
 
 ## 2. The home of the brief: before and after
 
-Five 40 ft high cubes side by side. "Baseline" is what the brief quotes from build 102. The last column is `shellReport()` on the final version.
+Five 40 ft high cubes side by side. "Baseline" is the plan the wizard drew before this work, measured with the same tools; it gives the 1,480.1 sq ft the brief quotes. The last column is the build-up "shallow walls, deep where water runs".
 
 | | Baseline (brief) | New plan, walls as before | New plan, nothing in the steel |
 |---|---|---|---|
-| Finished floor | 1,480.1 sq ft | to measure | to measure |
-| Great room | 783.5 | to measure | to measure |
-| Theater | 178.8 | to measure | to measure |
-| Laundry; each bath | 86.5 | to measure | to measure |
-| Bedrooms | 86.5 / 85.8 / 85.8 | to measure | to measure |
-| Storage | one closet | to measure | to measure |
-| Seats to sit together | to measure | to measure | to measure |
-| Floor taken back from empty middle | n/a | to measure | to measure |
-| Edges of steel cut | to measure | to measure | to measure |
-| Screws into the steel | 1,590 | to measure | to measure |
-| Adhesive bead | 2,120 ft | to measure | to measure |
-| Supports without a document | to measure | to measure | to measure |
-| Wall drains too thick for their wall | to measure | to measure | to measure |
-| Cost, averages | to measure | to measure | to measure |
+| Finished floor | 1,480.1 sq ft | 1,468.2 | 1,449.4 |
+| Great room | 783.5 | 594.1 | 585.2 |
+| Theater | 178.8 | 178.7 | 177.3 |
+| Laundry; main bath; shared bath | 86.5; 86.5; 86.5 | 52.7; 89.8; 53.3 | 51.1; 86.6; 53.3 |
+| Bedrooms: main, and two more | 85.8; 86.5; 85.8 | 184.4; 117.5; 116.6 | 183.9; 115.6; 115.6 |
+| Storage | 5 ft of shelf, 5 ft of rail | 55 ft of shelf, 20 ft of rail; dressing room 52.3 and storage room 28.8 sq ft | the same; 52.3 and 28.6 sq ft |
+| Seats to sit together | 6 | 9 | 9 |
+| Floor without a use | 165.7 sq ft | 0.7 | 0.7 |
+| Edges of steel cut | 584 ft | 590 ft | 590 ft |
+| Screws of the lining into the steel | 1,586 | 1,553 | 0 |
+| Adhesive bead | 2,115 ft | 2,070 ft | 0 |
+| Layers whose support has no document | 7 | 7 | 12 |
+| Drains too thick for the wall behind them | 4 of 4 | 2 of 4 | 0 of 4 |
+| Cost, averages | $261,215 | $266,702 | $266,702, without what holds the layers |
 
 Cost on published averages. What holds the layers without the steel has no quantity and no price, so the last column is lower than the real cost.
+
+More material than before: gypsum board 5,898 sq ft in place of 5,112, 2×4 studs 125 in place of 70, pocket doors 9 in place of 3. The new rooms need more inner walls.
+
+With the walls of the last column, seven things of the kitchen (cabinets, counters, sink and appliances) stand in the deeper north wall. The program says "will not work as drawn". Auto-Correct clears all seven in one step; without it the plan is not usable.
 
 ## 3. Cases the brief asks to be tested
 
@@ -76,7 +80,16 @@ Full run on `db5572c`, 2026-12-30:
 
 Two full runs before it, on `4d1ef25` and `8dfad57`, had failures. Those that were faults in the program were corrected, tests that expected earlier plans were renewed, and the whole run was made again.
 
-PDFs looked at sheet by sheet: to fill in.
+Types and lint clean.
+
+Three sets of build plans were exported from the built app and every page was looked at: the five-container home with walls as before (68 pages), the same with nothing in the steel (71), and the home with a workshop (60). The check of the finished PDF finds nothing wrong in any. In the set with nothing in the steel, no wording of a lining screwed or glued to the container is left.
+
+Small faults of wording seen there and left for the next build, because no size or quantity is wrong:
+
+- The table "Geometry check" gives millimetres first, also in plans in feet.
+- One note on supports begins with a small letter: "for 12 layers nobody has documented ...".
+- Bedroom 2 and Bedroom 3 can change names when the walls change, because the number follows the size.
+- The heating table gives room areas inside the steel, not between the finished faces, and does not say so.
 
 ## 5. What stays open
 

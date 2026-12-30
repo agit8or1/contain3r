@@ -1,6 +1,6 @@
 # Report on the whole-house and auto-correct work
 
-State of 2026-12-30, after build 103, v1.0.0. Work goes on: this report is brought up to date with each build,
+State of 2026-12-30, with build 104, v1.0.0. Work goes on: this report is brought up to date with each build,
 and it is final only when it says so here. The rows behind it, each with its test or its gap, are in
 [AUTOCORRECT-CHECKLIST.md](AUTOCORRECT-CHECKLIST.md), [WHOLE-HOUSE-CHECKLIST.md](WHOLE-HOUSE-CHECKLIST.md) and
 [SPACE-PLANNING-CHECKLIST.md](SPACE-PLANNING-CHECKLIST.md).
@@ -62,7 +62,7 @@ owner to change the layout. An updated PDF of the home from the final build is s
 
 | Run | On | Result |
 |---|---|---|
-| Unit tests | the version after build 103, `db5572c` | 13,217 passed, 0 failed |
+| Unit tests | build 104: `db5572c`, and documents only after it | 13,217 passed, 0 failed |
 | Template gate | the same code | 81 of 81 |
 | Browser tests, 3D included | the same code | 297 passed, 0 failed, 21 skipped |
 | Audit | the same code | 27 passed, 0 failed, 6 for information |
