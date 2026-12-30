@@ -13,13 +13,13 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Backyard ADU (`sample:backyard-adu`) | Passed | 5 | 0 | 0 | 8 | 8 | `electrical.no-circuit` | 11 |
 | Cabin with sleeping loft (`sample:cabin-loft`) | Passed | 5 | 1 | 0 | 9 | 8 | `electrical.no-circuit` | 16 |
 | Cantilevered two-storey (`sample:cantilever`) | Passed | 5 | 0 | 0 | 11 | 8 | `electrical.no-circuit`, `structure.support.none` | 12 |
-| Cantilevered studio (`sample:cantilever-studio`) | Passed | 4 | 0 | 0 | 11 | 8 | `electrical.no-circuit`, `structure.support.none` | 12 |
+| Cantilevered studio (`sample:cantilever-studio`) | Passed | 4 | 0 | 0 | 11 | 8 | `electrical.no-circuit`, `structure.support.none` | 11 |
 | Courtyard pavilions (`sample:courtyard`) | Passed | 5 | 1 | 0 | 10 | 8 | `electrical.no-circuit` | 11 |
 | Courtyard home with a main suite (`sample:courtyard-main-suite`) | Passed | 5 | 2 | 0 | 24 | 8 | `electrical.no-circuit` | 13 |
 | Courtyard home (6 containers) (`sample:courtyard-six`) | Passed | 5 | 1 | 0 | 23 | 9 | `electrical.no-circuit` | 13 |
 | Courtyard home, four bedrooms (6 containers) (`sample:courtyard-six-four`) | Passed | 4 | 2 | 0 | 21 | 9 | `electrical.no-circuit` | 14 |
 | Courtyard home, three bedrooms (6 containers) (`sample:courtyard-six-three`) | Passed | 4 | 2 | 0 | 21 | 9 | `electrical.no-circuit` | 14 |
-| Two-storey courtyard home (10 containers) (`sample:courtyard-ten`) | Passed | 4 | 1 | 0 | 35 | 9 | `electrical.no-circuit` | 19 |
+| Two-storey courtyard home (10 containers) (`sample:courtyard-ten`) | Passed | 4 | 0 | 0 | 35 | 9 | `electrical.no-circuit` | 19 |
 | Demonstration home (`sample:demonstration-home`) | Passed | 6 | 2 | 0 | 19 | 8 | `electrical.no-circuit` | 18 |
 | E-shaped three-bedroom home (`sample:e-shaped-three-bedroom`) | Passed | 5 | 2 | 0 | 27 | 8 | `electrical.no-circuit` | 13 |
 | Entertainer’s two-storey home (`sample:entertainer-two-storey`) | Passed | 4 | 1 | 0 | 31 | 8 | `electrical.no-circuit` | 18 |
@@ -30,8 +30,8 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Main house and guest house (`sample:guest-house`) | Passed | 5 | 0 | 0 | 11 | 8 | `electrical.no-circuit` | 11 |
 | Three-bedroom home with a gym (`sample:gym-studio-four`) | Passed | 5 | 1 | 0 | 20 | 8 | `electrical.no-circuit` | 13 |
 | H-shaped home with two wings (`sample:h-shaped-two-wings`) | Passed | 5 | 2 | 0 | 22 | 8 | `electrical.no-circuit` | 13 |
-| Home with a separate workshop (`sample:home-and-workshop`) | Passed | 4 | 0 | 0 | 15 | 8 | `electrical.no-circuit` | 12 |
-| Chef’s kitchen, large home theater and four bedrooms (7 containers) (`sample:kitchen-theater-seven`) | Passed | 4 | 1 | 0 | 25 | 8 | `electrical.no-circuit` | 14 |
+| Home with a separate workshop (`sample:home-and-workshop`) | Passed | 4 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 12 |
+| Chef’s kitchen, large home theater and four bedrooms (7 containers) (`sample:kitchen-theater-seven`) | Passed | 4 | 2 | 0 | 25 | 8 | `electrical.no-circuit` | 14 |
 | Chef’s kitchen and home theater (6 containers) (`sample:kitchen-theater-six`) | Passed | 4 | 1 | 0 | 21 | 8 | `electrical.no-circuit` | 13 |
 | L-shaped home (`sample:l-shaped`) | Passed | 5 | 0 | 0 | 17 | 8 | `electrical.no-circuit` | 12 |
 | L-shaped home with a long wing (`sample:l-shaped-long-wings`) | Passed | 5 | 3 | 0 | 22 | 8 | `electrical.no-circuit` | 13 |
@@ -71,7 +71,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, line, two floors (`wizard:line-2`) | Passed | 4 | 2 | 0 | 23 | 6 | `electrical.no-circuit` | 16 |
 | Wizard, pinwheel, one floor (`wizard:pinwheel-1`) | Passed | 4 | 3 | 0 | 26 | 6 | `electrical.no-circuit` | 13 |
 | Wizard, pinwheel, two floors (`wizard:pinwheel-2`) | Passed | 4 | 3 | 0 | 32 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 0 | 0 | 14 | 6 | `electrical.no-circuit` | 11 |
+| Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 1 | 0 | 15 | 6 | `electrical.no-circuit` | 12 |
 | Wizard, side, two floors (`wizard:side-2`) | Passed | 6 | 1 | 0 | 21 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, square, one floor (`wizard:square-1`) | Passed | 4 | 3 | 0 | 27 | 6 | `electrical.no-circuit` | 13 |
 | Wizard, square, two floors (`wizard:square-2`) | Passed | 4 | 3 | 0 | 33 | 6 | `electrical.no-circuit` | 17 |
@@ -79,12 +79,12 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Wizard, square, two floors, widest courtyard (`wizard:square-court-32`) | Passed | 4 | 3 | 0 | 33 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, t, one floor (`wizard:t-1`) | Passed | 4 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
 | Wizard, t, two floors (`wizard:t-2`) | Passed | 4 | 2 | 0 | 23 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 0 | 0 | 23 | 7 | `electrical.no-circuit` | 13 |
-| Wizard, Home and guest house (`wizard:type-guest`) | Passed | 5 | 0 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, Family home (`wizard:type-home`) | Passed | 4 | 0 | 0 | 14 | 6 | `electrical.no-circuit` | 11 |
-| Wizard, Home and separate office (`wizard:type-office`) | Passed | 5 | 0 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
+| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 2 | 0 | 24 | 7 | `electrical.no-circuit` | 13 |
+| Wizard, Home and guest house (`wizard:type-guest`) | Passed | 4 | 1 | 0 | 18 | 6 | `electrical.no-circuit` | 12 |
+| Wizard, Family home (`wizard:type-home`) | Passed | 4 | 1 | 0 | 15 | 6 | `electrical.no-circuit` | 12 |
+| Wizard, Home and separate office (`wizard:type-office`) | Passed | 4 | 1 | 0 | 18 | 6 | `electrical.no-circuit` | 12 |
 | Wizard, Tiny home or studio (`wizard:type-tiny`) | Passed | 5 | 0 | 0 | 7 | 6 | `electrical.no-circuit` | 11 |
-| Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 0 | 0 | 16 | 6 | `electrical.no-circuit` | 12 |
+| Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
 | Wizard, u, one floor (`wizard:u-1`) | Passed | 4 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 13 |
 | Wizard, u, two floors (`wizard:u-2`) | Passed | 4 | 2 | 0 | 29 | 6 | `electrical.no-circuit` | 17 |
 | Wizard, u, two floors, narrowest courtyard (`wizard:u-court-16`) | Passed | 4 | 2 | 0 | 28 | 6 | `electrical.no-circuit` | 17 |
