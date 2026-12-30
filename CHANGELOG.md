@@ -7,6 +7,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - Insulation panel: what else touches the container is listed too: a roof covering fastened into it, gutters, things hung on its walls, holes for pipes and cables, and bracing. A hole counts as failed until its place, reason, seal, rust protection and reviewer are entered.
 - Insulation panel: whether cables, boxes and drains fit in the walls. The wires in each box are counted against the room inside it that you enter; steel plates, bends and cleanouts are named. Where a wall is too shallow, its outlets and switches can go on a raceway.
+- Most sample homes have a place for trash and recycling bins at the kitchen counter.
+- Making a room larger with another container: where a 20 ft one needs the room arranged anew, a 10 ft one that leaves everything in its place is offered too, if there is room for it.
 - Insulation design: a layer can get an exception to go into the container steel, with its place, reason, sealing, corrosion protection and review. It counts as failed until all of them are filled in.
 - Construction checklist: the stop before boards go on names what is still open in this design: supports, backing, board edges, and valves and traps behind a finish.
 - Contractor documents and plans: a schedule of the wall, roof and floor build-ups. Each has a mark, and each layer says how thick it is, how it is held, and what is not documented yet.
@@ -322,6 +324,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Construction document: a table of where water, air, vapor and warmth are stopped, for each build-up outdoors and each kind of joint: entered, gap or open, and what is still needed. Nothing in it says that a wall stays dry.
+- Wizard: “Keep more of the steel” also decides the plan. Where the newer plan of a home side by side needs wider openings, the earlier one is drawn.
+- A new home that comes out without a way in is no longer given a door through the steel unasked: it is reported. Auto-Correct offers the door as your choice, as before.
 - Advice on living in the home: a tall cabinet that no wall can hold has to be fastened to the floor or the ceiling, and daylight that shows in a television or in the screen on a desk.
 - Estimated cost: the roof covering chosen for the containers (membrane, metal or coating) and the gutters are in the total, at published averages with their sources. Before, they were only named as missing. A pitched roof of standing-seam metal is priced as metal. A sum of your own for the outside takes their place.
 - Furniture with nothing behind it: the design checks name a bed, dresser or basin that stands with its back to the open room, and Auto-Correct offers to move it to a wall. It never offers a smaller bed for that. In three samples the bed gets a bookcase as its headboard (in two of them in place of the nightstand), and in the home of 20-foot containers the dresser stands at its wall.

@@ -13,7 +13,8 @@ import { nearness } from '../src/space/near.js';
 const advice = (d: Design) => livabilityRemarks(d, designFacts(d));
 const rules = (d: Design) => advice(d).map((x) => x.rule.replace('livable.', ''));
 const without = (d: Design, t: RegExp): Design => ({ ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => !(e.kind === 'furniture' && t.test(e.type)))) });
-const planned = sampleDesign('courtyard-six-three')!;
+/** with a place for everything but the bins */
+const planned = without(sampleDesign('courtyard-six-three')!, /^trashBins/);
 const item = (d: Design, t: string) => Object.values(d.entities).find((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === t)!;
 const move = (d: Design, id: string, by: Partial<FurnitureEntity>): Design => ({ ...d, entities: { ...d.entities, [id]: { ...d.entities[id]!, ...by } as FurnitureEntity } });
 

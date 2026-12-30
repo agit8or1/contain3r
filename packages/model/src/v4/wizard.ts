@@ -98,6 +98,8 @@ export interface WizardOptions extends OutdoorOptions {
    * bathroom of its own beside it; at least one more bathroom is for everyone
    */
   suite: boolean;
+  /** a plan that needs less of the containers' steel cut away, where there are two; the openings themselves are narrowed when the home is finished */
+  steel?: 'keep';
   /** a study room */
   study: boolean;
   /** a laundry and mechanical room (washer, dryer, water heater) */
@@ -744,6 +746,8 @@ const useOf = (b: SampleBuilder, f: number): SpaceUse =>
 
 /** The plan with its water in the middle (wizard-core.ts) for these options; null where something is chosen that it does not have. */
 function coreOf(o: WizardOptions, l: Layout): CorePlan | null {
+  // its rooms lie across the seams of the containers: more is cut there than in the plan with a room in each
+  if (o.steel === 'keep') return null;
   if (!(CORE_ROWS as readonly number[]).includes(l.rows) || o.length !== 40 || o.storeys !== 1 || o.bathrooms < 2 || o.suite || o.study || o.openRoom || o.living !== 1 || o.kitchen !== 'standard' || o.access !== 'none') return null;
   const t = wizardRoomTypes(o);
   if (t.bedrooms[0] !== 'king' || !['auto', 'full', 'walkIn'].includes(o.bathroomTypes[0] ?? 'auto') || t.sizes.some((x) => x !== 'standard')) return null;

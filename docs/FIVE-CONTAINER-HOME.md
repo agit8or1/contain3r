@@ -75,4 +75,10 @@ Three bedrooms and two baths. Behind the living room there are two rows: the mai
 
 The main bedroom has 182 sq ft in place of 84, the others 114. The shared bathroom and the laundry have 42 sq ft each, less than the 55 and 50 aimed at. The laundry is within 5 ft of a bed in the next room: its machines are heard there. The main bathroom has a walk-in shower and one basin, the shared one the tub.
 
+## Decided for four and six containers
+
+Decided by the owner on 2026-12-30 for these plans too: the main bedroom is entered through its dressing room, and the queen bed has one long side at the wall. For the samples and all other plans two free long sides and a way of its own into the main bedroom stay the aim, and where they are not reached it is said.
+
+With "Keep more of the steel" chosen in the wizard, homes of four to six containers get the earlier plan: the new one takes out more steel.
+
 The second and third bedroom may each have a queen or a twin bed. With other beds, special bathrooms, a study, a larger kitchen or living room, more storeys, or other numbers of containers the wizard still draws its earlier plan.

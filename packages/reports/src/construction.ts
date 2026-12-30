@@ -7,6 +7,10 @@
 import {
   CHECKLIST_NOTE,
   assemblySchedule,
+  CONTROLS,
+  CONTROL_LABELS,
+  CONTROL_WORDS,
+  controlLayers,
   CHECKLIST_PHASES,
   TASK_STATUS_LABELS,
   computeTakeoffV2,
@@ -293,6 +297,19 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         table: {
           columns: [col('m', 'Mark', 7), col('n', 'No.', 5), col('l', 'Layer', 28), col('t', 'Thickness', 11), col('h', 'How it is held', 26), col('s', 'Support', 13), col('o', 'Open', 40)],
           rows: builds.flatMap((b) => b.layers.map((x, n): Cell[] => [b.mark, String(n + 1), x.name, x.layer.thicknessMm ? len(x.layer.thicknessMm) : x.thin ? '' : 'not entered', x.how, SUPPORT_WORDS[x.state], x.text])),
+        },
+      });
+    const layers = controlLayers(doc);
+    if (layers?.rows.length)
+      sub('Water, air, vapor and warmth, place by place', {
+        paragraphs: [
+          'Each of the four has to go on without a break from one place to the next. “Entered” means that the design names something for it, not that it works; “gap”, that as entered nothing stops it there or two layers work against each other; “open”, that it is not decided or cannot be seen here.',
+          `Still needed from the owner or the designer of the envelope: ${layers.missing.join('; ')}.`,
+          ...(layers.breaks.length ? [`The walls are insulated outside the steel, but not here: ${layers.breaks.join(', ').toLowerCase()}. The rails between them need a detail.`] : []),
+        ],
+        table: {
+          columns: [col('p', 'Place', 26), ...CONTROLS.map((c) => col(c, CONTROL_LABELS[c], 26))],
+          rows: layers.rows.map((x): Cell[] => [`${x.mark ? `${x.mark} ` : ''}${x.place}`, ...CONTROLS.map((c) => (x[c].state === 'not-applicable' ? '—' : `${CONTROL_WORDS[x[c].state]}: ${x[c].text}`))]),
         },
       });
     const l = byCategory('insulation');

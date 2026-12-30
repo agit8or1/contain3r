@@ -76,7 +76,10 @@ const range = ([lo, hi]: readonly [number, number]) => Array.from({ length: hi -
 export function WizardContent() {
   const ed = useEditor();
   const metric = useStore().doc.units === 'metric';
-  const [o, setO] = useState<WizardOptions>({ ...WIZARD_DEFAULTS, shortWings: true, name: '' });
+  const [asked, setO] = useState<WizardOptions>({ ...WIZARD_DEFAULTS, shortWings: true, name: '' });
+  const [steel, setSteel] = useState<'keep' | ''>('');
+  // it decides between two plans as well as how wide the openings are
+  const o = useMemo<WizardOptions>(() => (steel ? { ...asked, steel } : asked), [asked, steel]);
   const set = (p: Partial<WizardOptions>) => setO((x) => ({ ...x, ...p }));
   const plan = wizardPlan(o);
   const auto = wizardPlan({ ...o, containers: null }).containers;
@@ -89,7 +92,6 @@ export function WizardContent() {
   const [insulation, setInsulation] = useState<'A' | 'B' | ''>('A');
   const [covering, setCovering] = useState(true);
   const [sealing, setSealing] = useState(true);
-  const [steel, setSteel] = useState<'keep' | ''>('');
   const [foundation, setFoundation] = useState<FoundationSystem | ''>('');
   const [wishes, setWishes] = useState<WizardWishes>({});
   /** what counts most answers questions further down that are still as they started */

@@ -10,6 +10,7 @@ export { parse as parseFormula, evaluate as evaluateFormula, variables as formul
 export * from './insulation.js';
 export * from './shell.js';
 export * from './shell-others.js';
+export * from './control-layers.js';
 export * from './acoustics.js';
 export * from './backing.js';
 export * from './closing.js';

@@ -24,6 +24,8 @@ const BESIDE_MM = 300;
 const BEFORE_MM = 900;
 /** step along the side when looking for a free place */
 const ALONG_MM = 300;
+/** and when looking for a place for the opening in it */
+const ASIDE_MM = 100;
 const SIDES = { north: 'the north side', south: 'the south side', west: 'the west side', east: 'the east side' } as const;
 
 /** Names and wishes for rooms stay with the rooms: a room that grows has another key. */
@@ -41,7 +43,7 @@ export function keepTags(d: Design, f: Facts, next: Design): Design {
   return { ...next, spaces };
 }
 
-/** Places for one more container beside a room on the lowest floor, at most one for each long side. */
+/** Places for one more container beside a room on the lowest floor, one for each long side, and a shorter one there that leaves everything in its place when the longer one does not. */
 export function containersBeside(d: Design, f: Facts, room: RoomFacts): AddedContainer[] {
   const levelId = room.room.levelId;
   if (d.levels[0]?.id !== levelId) return [];
@@ -63,14 +65,14 @@ export function containersBeside(d: Design, f: Facts, room: RoomFacts): AddedCon
     const [from, to] = [Math.max(lo, Math.min(...parts.map((p) => p[0]))), Math.min(hi, Math.max(...parts.map((p) => p[1])))];
     for (const low of [true, false]) {
       const edge = lying ? (low ? h.minY : h.maxY) : low ? h.minX : h.maxX;
-      const find = (): Omit<AddedContainer, 'label'> & { ft: number } | null => {
+      const find = (freeOnly: boolean): Omit<AddedContainer, 'label'> & { ft: number } | null => {
         const mid = (from + to) / 2;
         for (const spec of (high ? ['20hc', '10hc'] : ['20std', '10std']) as SpecId[]) {
           const { lengthMm: L, widthMm: W } = CONTAINER_SPECS[spec].external;
           const [first, last] = hi - lo >= L ? [lo, hi - L] : [lo, lo];
           // over the middle of the room first, then further along where windows or doors are in the way
           const starts = Array.from({ length: Math.floor((last - first) / ALONG_MM) + 1 }, (_, n) => first + n * ALONG_MM).concat(last).sort((p, q) => Math.abs(p + L / 2 - mid) - Math.abs(q + L / 2 - mid) || p - q);
-          for (const clear of [true, false]) for (const wide of OPEN_MM)
+          for (const clear of freeOnly ? [true] : [true, false]) for (const wide of OPEN_MM)
             for (const start of starts) {
               // the opening leads from the room, clear of the corner posts of both
               const [a0, a1] = [Math.max(from, start, lo) + BESIDE_MM, Math.min(to, start + L, hi) - BESIDE_MM];
@@ -92,7 +94,9 @@ export function containersBeside(d: Design, f: Facts, room: RoomFacts): AddedCon
                 return !stands.some((q) => intersectionArea(q, z) > 1000);
               };
               const best = Math.max(a0, Math.min(a1 - wide, mid - wide / 2));
-              const at = clear ? [best, a0, a1 - wide].find(free) : best;
+              // as near the middle as nothing stands before it
+              const spots = [best, a0, a1 - wide, ...Array.from({ length: Math.floor((a1 - wide - a0) / ASIDE_MM) }, (_, n) => a0 + (n + 1) * ASIDE_MM).sort((p, q) => Math.abs(p - best) - Math.abs(q - best) || p - q)];
+              const at = clear ? spots.find(free) : best;
               if (at === undefined) continue;
               const join: JoinEntity = { id: `${id}-way`, kind: 'join', levelId, a: host.id, b: id, status: 'preliminary-engineering', removal: { offsetMm: Math.round(at - face.from), widthMm: wide, sillMm: 0, headMm: HEAD_MM } };
               return { next: { ...d, entities: { ...d.entities, [id]: box, [join.id]: join } }, id, clear, ft: CONTAINER_SPECS[spec].nominalFt };
@@ -100,10 +104,12 @@ export function containersBeside(d: Design, f: Facts, room: RoomFacts): AddedCon
         }
         return null;
       };
-      const got = find();
-      if (!got) continue;
+      const first = find(false);
+      if (!first) continue;
+      // where the longer one needs the room arranged anew, a shorter one may leave everything where it is
+      const other = first.clear ? null : find(true);
       const side = lying ? (low ? 'north' : 'south') : low ? 'west' : 'east';
-      out.push({ id: got.id, clear: got.clear, next: keepTags(d, f, got.next), label: `Another container, ${got.ft} ft, on ${SIDES[side]} of ${room.name}` });
+      for (const got of [first, ...(other ? [other] : [])]) out.push({ id: got.id, clear: got.clear, next: keepTags(d, f, got.next), label: `Another container, ${got.ft} ft, on ${SIDES[side]} of ${room.name}` });
     }
   }
   return out;

@@ -11,12 +11,14 @@ describe('keeping more of the steel', () => {
   it.each(Object.keys(WIZARD_LAYOUTS))('%s: less is cut, with the same rooms and nothing new that does not work', (layout) => {
     const d = wizardDesign({ layout, bedrooms: 3, bathrooms: 2 } as Partial<WizardOptions>, NOW);
     const usual = finishHome(d);
-    const kept = finishHome(d, { electrical: true, hvac: true, steel: 'keep' });
+    // as the wizard asks for it: the choice counts for the plan and for the openings
+    const kept = finishHome(wizardDesign({ layout, bedrooms: 3, bathrooms: 2, steel: 'keep' } as Partial<WizardOptions>, NOW), { electrical: true, hvac: true, steel: 'keep' });
     expect(steelImpact(kept.design).share).toBeLessThan(steelImpact(usual.design).share - 0.05);
     expect(whole(kept.design)).toBeLessThanOrEqual(whole(usual.design));
     expect(kept.left.map((x) => x.rule).sort()).toEqual(usual.left.map((x) => x.rule).sort());
     expect(countChanges(homeCounts(designFacts(usual.design)), homeCounts(designFacts(kept.design)))).toEqual([]);
     expect(kept.corrected.some((t) => /in place of .* of removed wall/.test(t))).toBe(true);
     expect(validateDesign(JSON.parse(JSON.stringify(kept.design))).ok).toBe(true);
-  }, 90_000);
+    // a square and a pinwheel take about 60 s on a machine that does nothing else, in build 103 as well
+  }, 240_000);
 });

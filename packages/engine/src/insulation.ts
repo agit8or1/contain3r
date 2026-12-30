@@ -77,7 +77,7 @@ const SHORT: Readonly<Record<SurfaceClass, string>> = {
 
 const inch = (mm: number) => Math.round((mm / 25.4) * 1000) / 1000;
 const isFoamPlastic = (l: InsulationLayer) => FOAM_KINDS.has(l.kind) || (l.kind === 'rigid-board' && l.board !== 'mineral-wool');
-const airPermeable = (l: InsulationLayer) => l.kind === 'batt' || l.kind === 'spray-foam-open' || (l.kind === 'rigid-board' && l.board === 'mineral-wool');
+export const isAirPermeable = (l: InsulationLayer) => l.kind === 'batt' || l.kind === 'spray-foam-open' || (l.kind === 'rigid-board' && l.board === 'mineral-wool');
 /** an approved thermal barrier: ½ in (12.7 mm) gypsum board (IRC R316.4), or a layer listed as one */
 const isBarrier = (l: InsulationLayer) =>
   l.approvedBarrier === true || ((l.kind === 'drywall' || (l.kind === 'thermal-barrier' && l.barrier === 'gypsum')) && (l.thicknessMm ?? 0) >= 12.7);
@@ -422,7 +422,7 @@ export function insulationWarnings(d: InsulationDesign, present: ReadonlySet<Sur
     // moisture
     const first = inside[0];
     const nextToSteel = inside.filter((l, i) => i === 0 || (i === 1 && first?.kind === 'service-cavity'));
-    const perm = nextToSteel.find(airPermeable);
+    const perm = nextToSteel.find(isAirPermeable);
     if (exposed && perm) {
       w('condensation', 'warning', surface, sys, `${layerName(perm)} against the steel lets indoor air reach it: condensation potential on the steel (cold nights, night-sky cooling of the roof).`);
       w('corrosion', 'warning', surface, sys, `moisture held against the steel behind ${layerName(perm)}: potential corrosion that cannot be inspected.`);

@@ -1,6 +1,6 @@
 /** Trash and recycling bins in the homes of the wizard (directive R2 2026-12-27, section 21). */
 import { describe, expect, it } from 'vitest';
-import { SampleBuilder, WIZARD_LAYOUTS, furnitureFront, placementProblems, wizardDesign, type FurnitureEntity, type WizardLayout } from '../src/v4/index.js';
+import { SAMPLE_DESIGNS, SampleBuilder, WIZARD_LAYOUTS, sampleDesign, furnitureFront, placementProblems, wizardDesign, type FurnitureEntity, type WizardLayout } from '../src/v4/index.js';
 
 const rect = (e: FurnitureEntity) => { const s = SampleBuilder.furnSize(e.type, e.rot); return { a: e.cx - s.x / 2, b: e.cx + s.x / 2, c: e.cy - s.y / 2, d: e.cy + s.y / 2 }; };
 describe('bins in the kitchen', () => {
@@ -21,4 +21,14 @@ describe('bins in the kitchen', () => {
           expect(placementProblems(d).filter((p) => bins.some((x) => x.id === p.furnitureId))).toEqual([]);
         }
     });
+});
+
+it('samples have a place for their bins where the counter leaves one, and never two', () => {
+  const count = (id: string) => Object.values(sampleDesign(id, new Date(0))!.entities).filter((e) => e.kind === 'furniture' && e.type === 'trashBins').length;
+  for (const id of ['kitchen-theater-six', 'spa-retreat', 'four-bedroom-ranch', 'townhouse', 'three-bedroom']) expect(count(id), id).toBe(1);
+  for (const s of SAMPLE_DESIGNS) {
+    const d = sampleDesign(s.id, new Date(0))!;
+    const n = (t: string) => Object.values(d.entities).filter((e) => e.kind === 'furniture' && e.type === t).length;
+    expect(n('trashBins'), s.id).toBeLessThanOrEqual(Math.max(1, n('stove')));
+  }
 });
