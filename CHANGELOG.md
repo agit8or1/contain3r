@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Insulation design: one wall of a container can have framing of its own, such as a deeper one where a drain runs. Room sizes, quantities and the shell check follow it, and it turns and is mirrored with its container.
 - Checks: “What is known and what is not” gives eight separate answers, from the drawing to sound and permits. What the program cannot see for itself is never better than “Not verified”.
 - Checks: outlet and switch boxes, and the drains of sinks, vanities and washers, are compared with the clear depth of the wall behind them. The depth of the boxes is entered in the insulation panel; without it nothing passes. What is fastened into the container steel is named as well.
 - Insulation design: “Compare ways to hold the walls” puts five build-ups without screws into the steel beside yours: floor lost, narrowest width, height, and room for pipes and boxes behind the outer walls. Depths that nobody has given are named. One click takes a way, one undo brings yours back.

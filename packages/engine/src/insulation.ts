@@ -33,6 +33,11 @@ import {
   type AssemblyLine,
   type ContainerEntity,
   type Design,
+  FACE_SIDES,
+  systemForSide,
+  withLining,
+  type FaceLining,
+  type FaceSide,
   type InsulationDesign,
   type InsulationLayer,
   type InsulationSystem,
@@ -40,7 +45,7 @@ import {
   type ParamDef,
   type SurfaceClass,
 } from '@contain3r/model/v4';
-import { containerRect, containerSurfaces, envelope, interiorRect, intersectionArea, removedFromContainer, joinCut, sharedFace, type ContainerSurfaces, type JoinCut } from '@contain3r/geometry';
+import { containerRect, containerSurfaces, envelope, interiorRect, intersectionArea, removedFromContainer, joinCut, sharedFace, sideNames, type ContainerSurfaces, type JoinCut } from '@contain3r/geometry';
 import { DRYWALL_RATIOS, FASTENER_GAP, PAINT, TRIM, assemblyBuilders, trimLines } from './takeoff2/assemblies.js';
 
 const { param: p, waste, line: L, gapLine: G } = assemblyBuilders;
@@ -104,7 +109,7 @@ interface Acc {
  * The assembly for one container's choices (`pick` gives the system per surface class).
  * Deterministic: the same choices give an equal assembly.
  */
-export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) => InsulationSystem | null, id = INSULATION_ASSEMBLY): Assembly {
+export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) => InsulationSystem | null, id = INSULATION_ASSEMBLY, faces: Partial<Record<FaceSide, FaceLining>> = {}): Assembly {
   const params: Record<string, ParamDef> = {
     corrugationFill_in:
       d.corrugationFillIn !== undefined
@@ -151,6 +156,25 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
   const boardWhen = new Set<string>();
   let finished = false;
 
+  /** the framing of a service cavity over the area `A`; `named` is the layer its spacing is entered on */
+  const cavity = (l: InsulationLayer, A: string, surface: SurfaceClass, s: InsulationSystem, named = l) => {
+    const wall = WALL_SURFACES.has(surface);
+    const fr = l.framing ?? 'wood-furring';
+    if (fr === 'none') return;
+    const s2 = paramFor(s, named, 's', l.spacingIn, 'in', l.spacingIn ? `${layerName(named)} spacing` : 'Framing spacing');
+    const run = `${A}/(${s2}/12)`;
+    const steelFr = fr === 'steel-furring' || fr === 'steel-stud';
+    const member = { 'wood-furring': ['framing.furring-strip', 'Furring strips'], 'steel-furring': ['framing.steel-furring-channel', 'Steel furring channel'], 'steel-stud': ['framing.steel-stud-cavity', 'Steel studs (service cavity)'], 'wood-stud': ['framing.wood-stud-cavity', 'Wood studs (service cavity)'] }[fr];
+    add(member[0]!, member[1]!, 'lf', run, A, surface, 'framing', fr.startsWith('wood') ? '06 10 00' : '09 22 16', { waste: 'waste_furring', confidence: 'derived' });
+    if (fr === 'steel-stud' || fr === 'wood-stud') {
+      if (wall) add(fr === 'steel-stud' ? 'framing.steel-track-cavity' : 'framing.plate-cavity', fr === 'steel-stud' ? 'Steel track, top and bottom (service cavity)' : 'Plates, top and bottom (service cavity)', 'lf', `2*${A}/H`, A, surface, 'framing', fr === 'steel-stud' ? '09 22 16' : '06 10 00', { waste: 'waste_furring', confidence: 'derived' });
+    } else if (l.held === undefined || l.held === 'shell-fastened') add('fastener.furring-screw', 'Self-drilling screws, furring to container', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived' });
+    else if (l.held === 'framing') add('fastener.furring-frame-screw', 'Screws, furring to the independent frame', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'Their tips end inside the frame: length from the drawings.' });
+    if (spares(l)) unsupported(l, wall ? 'lining' : surface.startsWith('floor') ? 'floor' : 'ceiling', wall ? 'the inner lining' : surface.startsWith('floor') ? 'the floor build-up' : 'the ceiling', A, surface);
+    if (l.held === 'shell-bonded') add('adhesive.structural-bond', 'Adhesive that holds the framing to the container', 'ea', '', A, surface, 'framing', '06 05 23', { gap: 'Missing specification: product, coverage, preparation and cure come from an approval for this coating, load, heat and moisture. A bead of construction adhesive is not that.' });
+    if (fr === 'wood-furring' && (l.held === undefined || l.held === 'shell-fastened')) add('adhesive.construction', 'Construction adhesive bead (furring strips)', 'lf', run, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'One bead under each strip. Tubes come from the adhesive’s bead yield at purchase.' });
+    if (l.thermalBreak && steelFr) add('insulation.thermal-break-strip', 'Thermal-break strip under steel framing', 'lf', run, A, surface, 'insulation', '07 21 00', { confidence: 'derived' });
+  };
   for (const surface of SURFACE_CLASSES) {
     const s = pick(surface);
     if (!s) continue;
@@ -161,7 +185,7 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
     const layers: [InsulationLayer, string, boolean][] = [...outside.map((l) => [l, f.out!, true] as [InsulationLayer, string, boolean]), ...inside.map((l) => [l, f.in, false] as [InsulationLayer, string, boolean])];
     const touching = new Set([outside[outside.length - 1], inside[0]].filter(Boolean));
     if (steel && (steel.prepared || outside.some((l) => l.kind === 'exterior-coating'))) notes.add('Steel preparation and exterior coatings are taken off by the container exterior assembly, not the insulation design.');
-    for (const [l, A] of layers) {
+    for (const [l, A, outsideOf] of layers) {
       const sp = l.spacingIn ? paramFor(s, l, 's', l.spacingIn, 'in', `${layerName(l)} spacing`) : null;
       switch (l.kind) {
         case 'siding':
@@ -212,21 +236,13 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
           break;
         }
         case 'service-cavity': {
-          const fr = l.framing ?? 'wood-furring';
-          if (fr === 'none') break;
-          const s2 = sp ?? paramFor(s, l, 's', undefined, 'in', 'Framing spacing');
-          const run = `${A}/(${s2}/12)`;
-          const steelFr = fr === 'steel-furring' || fr === 'steel-stud';
-          const member = { 'wood-furring': ['framing.furring-strip', 'Furring strips'], 'steel-furring': ['framing.steel-furring-channel', 'Steel furring channel'], 'steel-stud': ['framing.steel-stud-cavity', 'Steel studs (service cavity)'], 'wood-stud': ['framing.wood-stud-cavity', 'Wood studs (service cavity)'] }[fr];
-          add(member[0]!, member[1]!, 'lf', run, A, surface, 'framing', fr.startsWith('wood') ? '06 10 00' : '09 22 16', { waste: 'waste_furring', confidence: 'derived' });
-          if (fr === 'steel-stud' || fr === 'wood-stud') {
-            if (wall) add(fr === 'steel-stud' ? 'framing.steel-track-cavity' : 'framing.plate-cavity', fr === 'steel-stud' ? 'Steel track, top and bottom (service cavity)' : 'Plates, top and bottom (service cavity)', 'lf', `2*${A}/H`, A, surface, 'framing', fr === 'steel-stud' ? '09 22 16' : '06 10 00', { waste: 'waste_furring', confidence: 'derived' });
-          } else if (l.held === undefined || l.held === 'shell-fastened') add('fastener.furring-screw', 'Self-drilling screws, furring to container', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived' });
-          else if (l.held === 'framing') add('fastener.furring-frame-screw', 'Screws, furring to the independent frame', 'ea', `${run}*12/furringFastenerSpacing_in`, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'Their tips end inside the frame: length from the drawings.' });
-          if (spares(l)) unsupported(l, wall ? 'lining' : surface.startsWith('floor') ? 'floor' : 'ceiling', wall ? 'the inner lining' : surface.startsWith('floor') ? 'the floor build-up' : 'the ceiling', A, surface);
-          if (l.held === 'shell-bonded') add('adhesive.structural-bond', 'Adhesive that holds the framing to the container', 'ea', '', A, surface, 'framing', '06 05 23', { gap: 'Missing specification: product, coverage, preparation and cure come from an approval for this coating, load, heat and moisture. A bead of construction adhesive is not that.' });
-          if (fr === 'wood-furring' && (l.held === undefined || l.held === 'shell-fastened')) add('adhesive.construction', 'Construction adhesive bead (furring strips)', 'lf', run, A, surface, 'framing', '06 05 23', { confidence: 'derived', assumption: 'One bead under each strip. Tubes come from the adhesive’s bead yield at purchase.' });
-          if (l.thermalBreak && steelFr) add('insulation.thermal-break-strip', 'Thermal-break strip under steel framing', 'lf', run, A, surface, 'insulation', '07 21 00', { confidence: 'derived' });
+          // a side with its own framing is counted by itself; the other sides are added up one by one, so that nothing is left over
+          const own = wall && !outsideOf ? FACE_SIDES.filter((x) => faces[x]) : [];
+          if (own.length && l.framing !== 'none') {
+            const rest = FACE_SIDES.filter((x) => !faces[x]);
+            if (rest.length) cavity(l, `(${rest.map((x) => `${A}${x}`).join(' + ')})`, surface, s);
+            for (const x of own) cavity(withLining({ ...s, layers: [l] }, faces[x]!).layers[0]!, `${A}${x}`, surface, s, l);
+          } else cavity(l, A, surface, s);
           break;
         }
         case 'vapor-retarder':
@@ -289,10 +305,11 @@ export function insulationAssemblyFor(d: InsulationDesign, containerId: string):
   let m = compiled.get(d);
   if (!m) compiled.set(d, (m = { byKey: new Map() }));
   const own = d.containers?.[containerId];
-  const key = own ? JSON.stringify(SURFACE_CLASSES.map((s) => systemFor(d, containerId, s)?.id ?? '')) : '';
+  const faces = d.faces?.[containerId];
+  const key = own || faces ? JSON.stringify([SURFACE_CLASSES.map((s) => systemFor(d, containerId, s)?.id ?? ''), ...(faces ? [FACE_SIDES.map((x) => faces[x] ?? null)] : [])]) : '';
   let a = m.byKey.get(key);
   if (!a) {
-    a = compileInsulation(d, (s) => systemFor(d, containerId, s), key ? `${INSULATION_ASSEMBLY}.v${m.byKey.size}` : INSULATION_ASSEMBLY);
+    a = compileInsulation(d, (s) => systemFor(d, containerId, s), key ? `${INSULATION_ASSEMBLY}.v${m.byKey.size}` : INSULATION_ASSEMBLY, faces);
     m.byKey.set(key, a);
   }
   return a;
@@ -468,6 +485,8 @@ const interiorOf = (c: ContainerEntity) => {
 /** the build-up face by face, and the finished interior of one container */
 export function finishedInterior(d: InsulationDesign | undefined, c: ContainerEntity, s: ContainerSurfaces, i: { L: number; W: number; H: number }): FinishedInterior {
   const t = (cls: SurfaceClass) => (d && !d.unconditioned?.includes(c.id) ? insideThicknessMm(systemFor(d, c.id, cls)) : 0);
+  const names = sideNames(c);
+  const wallT = (side: keyof ContainerSurfaces['sides'], cls: SurfaceClass) => (d && !d.unconditioned?.includes(c.id) ? insideThicknessMm(systemForSide(d, c.id, names[side], cls)) : 0);
   const sideT = (side: keyof ContainerSurfaces['sides']) => {
     const v = s.sides[side];
     const parts: [SurfaceClass, number][] = [
@@ -477,7 +496,7 @@ export function finishedInterior(d: InsulationDesign | undefined, c: ContainerEn
       ['unconditioned-wall', v.unconditioned],
     ];
     // the thickest build-up on any part of the face sets the clear dimension
-    return Math.max(0, ...parts.filter(([, len]) => len > 0).map(([k]) => t(k)));
+    return Math.max(0, ...parts.filter(([, len]) => len > 0).map(([k]) => wallT(side, k)));
   };
   const R = containerRect(c);
   const xLong = R.maxX - R.minX >= R.maxY - R.minY;

@@ -6,8 +6,8 @@
  * unverified: its fittings, slope, insulation and fixings take room that is not drawn. A box is unverified until its
  * real depth is entered. No wall is taken to be deep enough because walls usually are.
  */
-import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemFor } from '@contain3r/model/v4';
-import { containerRect, containsPt, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
+import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide } from '@contain3r/model/v4';
+import { containerRect, containsPt, sideNames, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { DRAIN_OD_MM, applicableLayers, insulationSurvey, plumbingPlan, shellSurvey } from '@contain3r/engine';
 import type { Remark } from './surroundings.js';
 
@@ -76,7 +76,7 @@ function placeAt(d: Design, levelId: string, p: Pt): Place | null {
     const kinds = ([['exterior-wall', v.exterior], ['courtyard-wall', v.courtyard], ['shared-wall', v.shared], ['unconditioned-wall', v.unconditioned]] as const).filter(([, len]) => len > 0);
     if (!kinds.length) continue;
     // where one side is part outside and part shared, the shallower one counts: which of them is behind it is not told here
-    const all = kinds.map(([k]) => clearOf(systemFor(d.insulation!, c.id, k), k));
+    const all = kinds.map(([k]) => clearOf(systemForSide(d.insulation!, c.id, sideNames(c as ContainerEntity)[side], k), k));
     const open = all.find((x) => x.mm === null);
     const least = open ?? all.sort((a, b) => a.mm! - b.mm!)[0]!;
     return { id: c.id, clearMm: least.mm, steel: true, note: least.note };

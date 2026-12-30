@@ -19,6 +19,7 @@
  * - Anything a licensed professional must size is `preliminary-engineering`, with the reason and
  *   the checklist item that clears it. Nothing engineering-dependent is given a size here.
  */
+import { FACE_SIDES } from '@contain3r/model/v4';
 import type { Assembly, AssemblyLine, Engineering, ParamDef, SubjectKind } from '@contain3r/model/v4';
 
 export type { Assembly, AssemblyLine, Confidence, Engineering, ParamDef, SubjectKind } from '@contain3r/model/v4';
@@ -1324,6 +1325,7 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     yardLen: 'length of walls facing a courtyard, ft',
     sharedIn: 'walls against a conditioned container, inside face less passages and removals, sf',
     unconIn: 'walls against an unconditioned container, inside face less passages and removals, sf',
+    ...Object.fromEntries(FACE_SIDES.flatMap((s) => [[`extIn${s}`, `exterior walls on side ${s} of the container, inside face, sf`], [`yardIn${s}`, `walls facing a courtyard on side ${s}, inside face, sf`], [`sharedIn${s}`, `walls against a conditioned container on side ${s}, inside face, sf`], [`unconIn${s}`, `walls against an unconditioned container on side ${s}, inside face, sf`]])),
     roofOut: 'exposed roof (not under a container above), external footprint, sf',
     roofIn: 'ceiling below the exposed roof, interior, sf',
     ceilShIn: 'ceiling under a container above, interior, sf',

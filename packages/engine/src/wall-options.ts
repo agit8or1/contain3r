@@ -5,14 +5,14 @@
  * connections stay unresolved until a table or an engineer covers them, and a depth nobody has given is named,
  * with the figures then being the best case.
  */
-import { freeOfShell, frontSize, furnitureFront, splitAtSteel, type CavityFraming, type Design, type InsulationDesign, type InsulationLayer, type InsulationSystem, type SurfaceClass } from '@contain3r/model/v4';
-import { containerRect, containsPt, expand, wallRect } from '@contain3r/geometry';
+import { freeOfShell, frontSize, furnitureFront, splitAtSteel, systemForSide, withLining, type Design, type FaceLining, type FaceSide, type InsulationDesign, type SurfaceClass } from '@contain3r/model/v4';
+import { containerRect, containsPt, expand, sideNames, wallRect, type Side } from '@contain3r/geometry';
 import { insulationSurvey } from './insulation.js';
 import { shellSurvey, type ShellState } from './shell.js';
 
 export type WallOptionId = 'now' | 'own-frame' | 'own-frame-steel' | 'flat' | 'channel' | 'hybrid';
 interface Member {
-  framing: CavityFraming;
+  framing: FaceLining['framing'];
   /** actual depth of the member as it stands, mm */
   mm: number;
   held: 'self-supporting' | 'framing';
@@ -28,7 +28,7 @@ export const WALL_OPTIONS: Readonly<Record<Exclude<WallOptionId, 'now'>, { label
   'own-frame-steel': { label: 'Own frame, 3⅝ in steel studs', what: 'The same with steel studs. They must not touch the container.' },
   flat: { label: '2×4 laid flat on a second frame', what: 'Strips 1½ in deep. The frame that carries them takes room too.' },
   channel: { label: 'Shallow steel channel on a second frame', what: 'Channel ⅞ in deep. The frame that carries it takes room too.' },
-  hybrid: { label: 'Shallow walls, deep where water runs', what: 'Flat 2×4 on a second frame; studs on edge where a sink, basin or washer drains through the wall. All walls of that kind in the same container get the depth.' },
+  hybrid: { label: 'Shallow walls, deep where water runs', what: 'Flat 2×4 on a second frame; studs on edge where a sink, basin or washer drains through the wall. Only that wall gets the depth.' },
 };
 
 export interface WallOption {
@@ -42,7 +42,7 @@ export interface WallOption {
   /** narrowest clear width and lowest clear height of any conditioned container, mm */
   widthMm: number;
   heightMm: number;
-  /** clear depth behind the board on outer walls, least and most, mm */
+  /** clear depth behind the board of the walls, least and most, mm */
   cavityMm: [number, number];
   state: ShellState;
   failed: number;
@@ -56,61 +56,45 @@ const WALL_DRAIN = /^(sink|vanity|washer)/;
 /** a thing whose back is this near to a wall stands at it, mm */
 const AT_MM = 260;
 const WALLS: readonly SurfaceClass[] = ['exterior-wall', 'courtyard-wall', 'shared-wall', 'unconditioned-wall'];
-const OUTER: readonly SurfaceClass[] = ['exterior-wall', 'courtyard-wall'];
-
-const onWalls = (s: InsulationSystem, id: string, m: Member): InsulationSystem => ({
-  ...s,
-  id,
-  layers: s.layers.map((l): InsulationLayer => {
-    if (l.kind !== 'service-cavity' || l.framing === 'none') return l;
-    const next: InsulationLayer = { ...l, framing: m.framing, thicknessMm: m.mm, held: m.held };
-    // what was documented was for another member
-    delete next.support;
-    delete next.thermalBreak;
-    return next;
-  }),
-});
+const WALL_KINDS = [['exterior-wall', 'exterior'], ['courtyard-wall', 'courtyard'], ['shared-wall', 'shared'], ['unconditioned-wall', 'unconditioned']] as const;
 
 /** the design with its wall lining on another member; ceilings and floors only lose their screws, for their depth depends on a span */
-function withMember(d: InsulationDesign, pick: (surface: SurfaceClass, containerId: string | null) => Member, containerIds: readonly string[]): InsulationDesign {
+function withMember(d: InsulationDesign, m: Member, deep: ReadonlyMap<string, ReadonlySet<FaceSide>> = new Map()): InsulationDesign {
   const base = freeOfShell(d);
   const systems = { ...base.systems };
-  const use = (id: string | null | undefined, m: Member) => {
+  const use = (id: string | null | undefined) => {
     const s = id ? base.systems[id] : undefined;
     if (!s) return id ?? null;
-    const key = `${s.id}-${m.framing === 'wood-stud' ? 'e' : m.framing === 'steel-stud' ? 's' : m.framing === 'steel-furring' ? 'c' : 'f'}${m.mm}`.slice(-40);
-    systems[key] ??= { ...onWalls(s, key, m), name: `${s.name} (${m.mm} mm)`.slice(0, 120) };
+    const key = `${s.id}-${{ 'wood-stud': 'e', 'steel-stud': 's', 'steel-furring': 'c', 'wood-furring': 'f', none: 'n' }[m.framing]}${m.mm}`.slice(-40);
+    systems[key] ??= { ...withLining(s, lining(m)), id: key, name: `${s.name} (${m.mm} mm)`.slice(0, 120) };
     return key;
   };
-  const surfaces = { ...base.surfaces };
-  for (const w of WALLS) if (w in surfaces) surfaces[w] = use(surfaces[w], pick(w, null));
-  const containers: NonNullable<InsulationDesign['containers']> = {};
-  for (const id of new Set([...Object.keys(base.containers ?? {}), ...containerIds])) {
-    const own = { ...(base.containers?.[id] ?? {}) };
-    for (const w of WALLS) {
-      const m = pick(w, id);
-      if (w in own) own[w] = use(own[w], m);
-      else if (m !== pick(w, null) && base.surfaces[w]) own[w] = use(base.surfaces[w], m);
-    }
-    if (Object.keys(own).length) containers[id] = own;
-  }
+  const walls = (of: Partial<Record<SurfaceClass, string | null>>) => Object.fromEntries(Object.entries(of).map(([k, v]) => [k, WALLS.includes(k as SurfaceClass) ? use(v) : v]));
+  const surfaces = walls(base.surfaces);
+  const containers = Object.fromEntries(Object.entries(base.containers ?? {}).map(([id, own]) => [id, walls(own)]));
   // systems no surface uses any more only make the list longer
   const used = new Set([...Object.values(surfaces), ...Object.values(containers).flatMap((c) => Object.values(c))]);
-  const next: InsulationDesign = { ...base, systems: Object.fromEntries(Object.entries(systems).filter(([k]) => used.has(k))), surfaces, containers };
-  if (!Object.keys(containers).length) delete next.containers;
+  const next: InsulationDesign = { ...base, systems: Object.fromEntries(Object.entries(systems).filter(([k]) => used.has(k))), surfaces };
+  if (Object.keys(containers).length) next.containers = containers;
+  delete next.faces;
+  if (deep.size) next.faces = Object.fromEntries([...deep].map(([id, sides]) => [id, Object.fromEntries([...sides].map((x) => [x, lining(EDGE)]))]));
   return next;
 }
+const lining = (m: Member): FaceLining => ({ framing: m.framing, thicknessMm: m.mm, held: m.held });
 
 function measure(doc: Design, id: WallOptionId, label: string, what: string, design: InsulationDesign, now: number | null, open: string[]): WallOption {
   const d: Design = { ...doc, insulation: design };
   const v = insulationSurvey(d);
   const s = shellSurvey(d);
   const cs = v.containers.filter((c) => c.conditioned);
-  const cavities = cs.flatMap((c) => OUTER.filter((w) => v.present.has(w)).flatMap((w) => {
-    const own = design.containers?.[c.id];
-    const sys = design.systems[(own && w in own ? own[w] : design.surfaces[w]) ?? ''];
-    return sys ? [splitAtSteel(sys.layers).inside.filter((l) => l.kind === 'service-cavity').reduce((n, l) => n + (l.thicknessMm ?? 0), 0)] : [];
-  }));
+  const cavities = cs.flatMap((c) => {
+    const e = doc.entities[c.id];
+    if (e?.kind !== 'container') return [];
+    return (Object.entries(sideNames(e)) as [Side, FaceSide][]).flatMap(([at, side]) => WALL_KINDS.filter(([, kind]) => c.surfaces.sides[at][kind] > 0).flatMap(([w]) => {
+      const sys = systemForSide(design, c.id, side, w);
+      return sys ? [splitAtSteel(sys.layers).inside.filter((l) => l.kind === 'service-cavity').reduce((n, l) => n + (l.thicknessMm ?? 0), 0)] : [];
+    }));
+  });
   return {
     id, label, what, design,
     finishedMm2: v.finishedMm2,
@@ -139,21 +123,22 @@ export function wallOptions(doc: Design): WallOption[] {
   const carrier = 'the depth of the frame that carries the strips';
   const ceiling = 'the depth of a ceiling frame that spans the room';
   const gap = 'the space kept between the studs and the steel';
-  const build: [Exclude<WallOptionId, 'now'>, (s: SurfaceClass, c: string | null) => Member, string[]][] = [
-    ['own-frame', () => EDGE, [gap, ceiling]],
-    ['own-frame-steel', () => STEEL, [gap, ceiling]],
-    ['flat', () => FLAT, [carrier, ceiling]],
-    ['channel', () => CHANNEL, [carrier, ceiling]],
-    ['hybrid', (s, c) => (c && wet.get(c)?.has(s) ? EDGE : FLAT), [carrier, gap, ceiling]],
+  const boxes = 'room for boxes of outlets and switches in the shallow walls';
+  const build: [Exclude<WallOptionId, 'now'>, InsulationDesign, string[]][] = [
+    ['own-frame', withMember(ins, EDGE), [gap, ceiling]],
+    ['own-frame-steel', withMember(ins, STEEL), [gap, ceiling]],
+    ['flat', withMember(ins, FLAT), [carrier, ceiling, boxes]],
+    ['channel', withMember(ins, CHANNEL), [carrier, ceiling, boxes]],
+    ['hybrid', withMember(ins, FLAT, wet), [carrier, gap, ceiling, boxes]],
   ];
-  const out = [now, ...build.map(([id, pick, open]) => measure(doc, id, WALL_OPTIONS[id].label, WALL_OPTIONS[id].what, withMember(ins, pick, conditioned), rects.finishedMm2, open))];
+  const out = [now, ...build.map(([id, design, open]) => measure(doc, id, WALL_OPTIONS[id].label, WALL_OPTIONS[id].what, design, rects.finishedMm2, open))];
   cache.set(doc, out);
   return out;
 }
 
-/** By container: the kinds of wall a sink, basin or washer drains through. One at a framed inner wall is left out: that wall has a depth of its own. */
-export function drainWalls(doc: Design): Map<string, Set<SurfaceClass>> {
-  const out = new Map<string, Set<SurfaceClass>>();
+/** By container: the sides a sink, basin or washer drains through. One at a framed inner wall is left out: that wall has a depth of its own. */
+export function drainWalls(doc: Design): Map<string, Set<FaceSide>> {
+  const out = new Map<string, Set<FaceSide>>();
   const es = Object.values(doc.entities);
   const survey = insulationSurvey(doc).containers;
   for (const f of es) {
@@ -169,10 +154,7 @@ export function drainWalls(doc: Design): Map<string, Set<SurfaceClass>> {
       if (!containsPt(r, { x: f.cx, y: f.cy })) continue;
       const side = g.x > 0 ? 'minX' : g.x < 0 ? 'maxX' : g.y > 0 ? 'minY' : 'maxY';
       if (Math.abs((side === 'minX' || side === 'maxX' ? p.x : p.y) - r[side]) > AT_MM) continue;
-      const v = survey.find((x) => x.id === c.id)?.surfaces.sides[side];
-      if (!v) continue;
-      const kinds = ([['exterior-wall', v.exterior], ['courtyard-wall', v.courtyard], ['shared-wall', v.shared], ['unconditioned-wall', v.unconditioned]] as const).filter(([, len]) => len > 0).map(([k]) => k);
-      for (const k of kinds) (out.get(c.id) ?? out.set(c.id, new Set()).get(c.id)!).add(k);
+      if (survey.find((x) => x.id === c.id)?.conditioned) (out.get(c.id) ?? out.set(c.id, new Set()).get(c.id)!).add(sideNames(c)[side]);
     }
   }
   return out;
