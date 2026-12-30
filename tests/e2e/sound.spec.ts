@@ -18,6 +18,7 @@ test('sound: choose against noise, a bridge defeats it, and compare a mat', asyn
         d.entities.a = { id: 'a', kind: 'container', levelId: L, spec: '40hc', cx: 0, cy: 0, rot: 0, label: 'North' };
         d.entities.b = { id: 'b', kind: 'container', levelId: L, spec: '40hc', cx: 0, cy: 2438, rot: 0, label: 'South' };
         d.entities.bed = { id: 'bed', kind: 'furniture', levelId: L, type: 'bedQueen', cx: 0, cy: 0, rot: 0 };
+        d.entities.screen = { id: 'screen', kind: 'furniture', levelId: L, type: 'theaterScreen', cx: 3000, cy: 3400, rot: 0 };
         d.entities.seats = { id: 'seats', kind: 'furniture', levelId: L, type: 'theaterSeats', cx: 0, cy: 2438, rot: 0 };
       },
     });
@@ -36,6 +37,14 @@ test('sound: choose against noise, a bridge defeats it, and compare a mat', asyn
   await page.click('#btn-shell-preview');
   await page.click('#btn-shell-apply');
   await expect(sound).toHaveAttribute('data-state', 'unverified');
+
+  // what hangs on the wall needs something solid behind it
+  const backing = page.locator('#backing');
+  await backing.locator('summary').click();
+  await expect(backing).toHaveAttribute('data-open', '1');
+  await backing.locator('[data-item="screen"] input').fill('Drawing S-12');
+  await backing.locator('[data-item="screen"] input').blur();
+  await expect(backing).toHaveAttribute('data-open', '0');
 
   await page.click('#btn-mat');
   await page.selectOption('#mat-add', JSON.stringify(['a', 'S']));

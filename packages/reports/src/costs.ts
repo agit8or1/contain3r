@@ -5,7 +5,7 @@
  * What has no rate is listed as not in the total, never as $0. Prices entered in the project
  * (products, labour, contractors) are a second view and are not added to it.
  */
-import { computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
+import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
 import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, rectsIntersect } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
@@ -290,6 +290,9 @@ export function planCost(d: Design): PlanCost {
     else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
     else raw.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });
   }
+  // the finish rates are for board on ordinary framing: what keeps it off the steel is in none of them
+  const undecided = (shellSurvey(d)?.attachments ?? []).filter((x) => x.state === 'unverified' && x.missing.length > 0).map((x) => x.layer.toLowerCase());
+  if (undecided.length) no('What holds the layers without the container steel', `not designed, so it has no quantity and no price: ${[...new Set(undecided)].join(', ')}`);
   // what building costs where this home stands, against the country: on published averages only, never on the owner's own figures
   const region = regionOf(d);
   const local = (r: (typeof raw)[number]) => {
