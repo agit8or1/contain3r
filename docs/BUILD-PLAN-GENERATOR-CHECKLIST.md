@@ -133,12 +133,14 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 20 | On interior walls every joint of the board is on the middle of a stud; boards side by side end 16 in or more apart | Tested | `shares.ts`, `sheets.ts`, `board-joints.test.ts` (all samples) |
 | 20 | Joints of a container's lining and of ceilings on what they are fastened to | Not started | the design has no studs there; the plans say so |
 | 20 | Stock at hand, offcuts used on other walls, least width to be entered | Not started | |
+| 20 | No sample cuts the same steel twice | Tested | `steel-cut-once.test.ts` (all samples) |
+| 20 | The same in designs people draw: two openings in one place, one in each container, are pointed out | Not started | they are counted twice until then |
 | 1 | No part of a home shows a pass while notes on it are open; “Unverified” and “Advice open” are states of their own | Tested | `health.ts`, `health.test.ts` (all samples) |
 | 1 | In the plans, what is not confirmed and what is advice are two lists; neither is called settled | Tested | `export-state.ts`, `export-state.test.ts` |
-| 1 | Narrow and low places are findings with a name and a place of their own | Not started | they count in `health.ts` and `readiness.ts` so far |
+| 1 | Narrow and low places, door swings and faults of the measured geometry are findings with a name, a room, a place and a size | Tested | `measured.ts`, `measured.test.ts` (all samples) |
 | 2 | One table of settled and applicable points for the screen and the plans, without a percentage | Tested | `readiness.ts`, `readiness.test.ts`, `checks.spec.ts` |
 | 2 | Five kinds of document, and what is open before the next one | Tested | `documentClass()`, `readiness.test.ts` |
-| 2 | Unresolved points on the cover, with the drainage of the courtyard and the steel by name | In progress | they are on the summary page |
+| 2 | Unresolved points on the cover and in the summary, by trade, with the drainage of the courtyard and the steel by name | Tested | `openBlockers()`, `cover-open.test.ts` |
 | 14 | One framing model for the drawing, the stud schedule and the takeoff: height of the container, spacing and plates of the chosen assembly | Tested | `framing.ts`, `buildplans.test.ts`, `takeoff-v2.golden.test.ts` |
 | 14 | The pocket of a pocket door is kept free of studs, has a header over it, and is checked for its length; walls that end against it are named | Tested | `framing.ts`, `buildplans.ts`, `buildplans.test.ts` |
 | 14 | Corner and intersection studs, blocking and backing for cabinets and fixtures, stud cutting list | Not started | |
@@ -162,6 +164,3 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 18 | The plans list what is tested, tested in part and not tested | Tested | `clash-kinds.ts`, `buildplans.ts` |
 | 14, 18 | A wall that meets the pocket of a pocket door is pointed out | Tested | `conflicts.ts`, `readiness.test.ts` |
 | 18 | Studs, floor framing and roof penetrations are compared; heights of pipes and cables | Not started | listed in the plans as not tested |
-| 20 | No strip of board thinner than 6 in where the piece before it can share its width | In progress | `shares.ts` |
-| 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | In progress | `takeoff2/engine.ts` |
-| 20 | Board and baseboard follow the wall pieces between doors and removed walls | In progress | `wall-segments.ts` |

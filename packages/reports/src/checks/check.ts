@@ -13,7 +13,7 @@ import { areaStates, type AreaState } from './states.js';
 import { needStates, type AskedState } from './intent.js';
 import { planCheck } from './plan.js';
 import type { CheckItem } from './types.js';
-import { narrowPlaces, swingClashes } from './ways.js';
+import { easyRoutes, narrowPlaces, swingClashes } from './ways.js';
 
 export interface DesignCheck {
   doc: Design;
@@ -160,9 +160,9 @@ export interface WalkingRoutes {
 export function routesOf(d: Design): WalkingRoutes {
   const facts = designFacts(d);
   const names = new Map(facts.rooms.map((r) => [r.room.key, r.name]));
-  const routes = walkingRoutes(d);
+  const routes = easyRoutes(facts);
   const equipped = facts.rooms.map((r) => ({ r, es: r.furniture.filter((e) => EQUIPMENT.test(e.type)) })).filter((q) => q.es.length);
-  const service = equipped.length ? walkingRoutes(d, equipped.map((q) => q.r.room.key), ['out'], EQUIPMENT) : [];
+  const service = equipped.length ? easyRoutes(facts, equipped.map((q) => q.r.room.key), ['out'], EQUIPMENT) : [];
   const narrow = narrowPlaces(facts, [...routes, ...service]);
   const swings = swingClashes(facts);
   const elevations = levelElevationsMm(d);

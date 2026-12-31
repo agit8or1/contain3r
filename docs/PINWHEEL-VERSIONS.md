@@ -10,8 +10,8 @@ Costs are averages from published sources for planning, not quotes. The first dr
 | Habitable floor | 1,802.9 sq ft | 1,697.4 sq ft | 1,695.4 sq ft | 1,697.4 sq ft |
 | Halls and ways through rooms | 241 sq ft | 357.8 sq ft | 383.8 sq ft | 357.8 sq ft |
 | Container walls cut away, length over all | 415 ft | 417 ft | 372 ft | 414 ft |
-| Estimated cost | $361,000 | $384,000 | $376,000 | $403,000 |
-| Range of the estimate | $178,000 to $626,000 | $191,000 to $664,000 | $185,000 to $655,000 | $210,000 to $678,000 |
+| Estimated cost | $361,000 | $384,000 | $371,000 | $403,000 |
+| Range of the estimate | $178,000 to $626,000 | $191,000 to $664,000 | $184,000 to $645,000 | $210,000 to $678,000 |
 | Window of the main bedroom, whole unit, of its floor | 6.1 % | 12.6 % | 12.6 % | 12.6 % |
 | Dining chairs without room behind them | found | none | none | none |
 | Long way between refrigerator, sink and stove | found | none | none | none |

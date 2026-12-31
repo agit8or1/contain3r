@@ -6,10 +6,9 @@
 import { FURNITURE_DEFS, OPENING_DEFS, formatLength, type Design } from '@contain3r/model/v4';
 import { containsPt, type Pt } from '@contain3r/geometry';
 import { type GeometryIssue, type Snapshot } from '@contain3r/engine';
-import { walkingRoutes } from '@contain3r/render3d';
 import type { Facts } from './facts.js';
 import type { FindingSeverity, Measurement } from './findings.js';
-import { NARROW_WAY_MM, narrowPlaces, swingClashes } from './ways.js';
+import { NARROW_WAY_MM, easyRoutes, narrowPlaces, swingClashes } from './ways.js';
 
 export interface MeasuredRemark {
   rule: string;
@@ -64,7 +63,7 @@ export function wayRemarks(d: Design, f: Facts): MeasuredRemark[] {
   const beside = (id: string) => f.openings.find((o) => o.o.id === id);
   if (!quiet.has('livable.narrow-way')) {
     const seen = new Map<string, number>();
-    for (const n of narrowPlaces(f, walkingRoutes(d))) {
+    for (const n of narrowPlaces(f, easyRoutes(f))) {
       const o = n.ids.length === 1 ? beside(n.ids[0]!) : undefined;
       const room = o ? undefined : roomAt(n.levelId, n.at);
       const rooms = o ? [o.a, o.b].flatMap((r) => (r ? [r.key] : [])) : room ? [room.room.key] : [];

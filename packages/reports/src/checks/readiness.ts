@@ -12,6 +12,7 @@ import { designFacts } from './facts.js';
 import { geometryRemarks } from './measured.js';
 import { planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
+import type { Finding } from './findings.js';
 import type { Section } from '../doc.js';
 import type { CheckItem } from './types.js';
 
@@ -116,6 +117,32 @@ export function documentClass(r: Readiness): DocumentClass {
 /** One sentence on the class, for the screen and the plans. */
 export function classText(c: DocumentClass): string {
   return c.next ? `${c.label}. Before it is “${c.next.label}” these are open: ${c.next.open.map((o) => `${o.label.toLowerCase()} ${o.count}`).join(', ')}.` : `${c.label}. Only licensed professionals and the building department can approve it.`;
+}
+/** what has to be settled before anything is built, in the words of the cover; the order is that of building */
+const BLOCKERS: readonly (readonly [ReadyAreaId, string])[] = [
+  ['foundation', 'Foundation'],
+  ['structure', 'Steel around the openings'],
+  ['roofing', 'Roof'],
+  ['weatherproofing', 'Waterproofing'],
+  ['insulation', 'Insulation'],
+  ['electrical', 'Electrical'],
+  ['plumbing', 'Plumbing'],
+  ['hvac', 'Heating, cooling and air'],
+];
+/**
+ * What stands before building, by trade, for the first page and the summary: the number of open points and the
+ * one that weighs most. Advice and what is for a professional to review are counted elsewhere. A closed courtyard without a way
+ * out for its water is named by itself: the walls around it make it a basin.
+ */
+export function openBlockers(r: Readiness, found: readonly Pick<Finding, 'rule' | 'text'>[] = []): { label: string; count: number; first: string }[] {
+  const yard = found.filter((x) => x.rule.startsWith('weather.courtyard'));
+  return [
+    ...BLOCKERS.flatMap(([id, label]) => {
+      const open = r.areas.find((a) => a.id === id)!.needs.filter((n) => n.state !== 'met' && n.state !== 'review');
+      return open.length ? [{ label, count: open.length, first: open[0]!.text }] : [];
+    }),
+    ...(yard.length ? [{ label: 'Drainage of the courtyard', count: yard.length, first: yard[0]!.text }] : []),
+  ];
 }
 /** The same table the screen shows, for the plans. */
 export function readySection(r: Readiness): Section {

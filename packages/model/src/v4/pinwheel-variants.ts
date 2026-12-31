@@ -59,7 +59,6 @@ function pinwheelAgain(way: Way): Design {
     b.join('nb', 'eb', { offsetMm: 60, widthMm: 2318, sillMm: 0, headMm: HEAD_MM });
     b.join('wb', 'nb', { offsetMm: ROW - 1310, widthMm: 1250, sillMm: 0, headMm: HEAD_MM });
     b.opening('wb', 'E', 4266, 'door', 762);
-    b.opening('sb', 'W', 4266, 'cutout', 762);
   }
 
   // north: refrigerator, sink and stove close together with a counter after each, the front door past the end of the run
@@ -146,10 +145,11 @@ function between(b: SampleBuilder, w: Wing, k: string, from: number, to: number)
   const [p, q] = [along(from), along(to)];
   b.join(`${k}a`, `${k}b`, { offsetMm: Math.min(p, q), widthMm: Math.abs(q - p), sillMm: 0, headMm: HEAD_MM });
 }
-/** A door through both walls between the containers of a wing. */
+/** A door through both walls between the containers of a wing: one opening in a shared wall cuts both. */
 function through(b: SampleBuilder, w: Wing, k: string, u: number, width: number) {
   const [x, y] = w.at(u, ROW);
-  for (const [box, side, type] of [[`${k}a`, w.side('down'), 'door'], [`${k}b`, w.side('up'), 'cutout']] as const) b.opening(box, side, side === 'N' || side === 'S' ? x : y, type, width);
+  const side = w.side('down');
+  b.opening(`${k}a`, side, side === 'N' || side === 'S' ? x : y, 'door', width);
 }
 
 const SAME = 'The eight containers, courtyard and rooms of the pinwheel home, drawn again: over 3 ft between the rows of the theater, room behind every dining chair, a short way from refrigerator to sink to stove, coats by the front door, a guest toilet out of sight, desks with the window at their side and a larger window in the main bedroom.';

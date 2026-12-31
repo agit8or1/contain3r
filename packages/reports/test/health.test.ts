@@ -53,12 +53,14 @@ describe('design health', () => {
       }
     }
   }, 600_000);
-  it('the pinwheel home: dining chairs without room, a long way in the kitchen and narrow places are not a pass', () => {
+  it('the pinwheel home: dining chairs without room, a long way in the kitchen and a room without a use are not a pass', () => {
     const d = sampleDesign('pinwheel-eight')!;
     const h = designHealth(d, { takeoff: computeTakeoffV2(d) });
     for (const id of ['furniture', 'circulation'] as const) expect(at(h, id).state, id).toBe('advisory');
-    expect(at(h, 'geometry').state).toBe('warning');
-    expect(at(h, 'geometry').text).toMatch(/narrowest/);
+    // its one narrow place was a recess, which does not make a room narrow (main-part.test.ts): nothing measured is left
+    expect(designSnapshot(d).issues).toEqual([]);
+    expect(at(h, 'geometry').state).toBe('passed');
+    expect(at(h, 'rooms').state).toBe('missing');
     expect(at(h, 'envelope').counts.unverified).toBeGreaterThan(0);
   });
   it('does not pass what was not entered, not looked at, or is for a professional', () => {

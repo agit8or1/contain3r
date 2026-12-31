@@ -6,7 +6,7 @@
  */
 import { resolveDoor, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import { entityRect, openingHost, openingPlacement, type Pt, type Rect } from '@contain3r/geometry';
-import type { Route } from '@contain3r/render3d';
+import { walkingRoutes, type Route, type RouteEnd } from '@contain3r/render3d';
 import type { Facts } from './facts.js';
 import { landings } from './stair-space.js';
 
@@ -57,11 +57,31 @@ function span(floor: readonly Rect[], things: readonly (Rect & { id: string })[]
   return { lo, hi, ids: [...new Set([low, high].filter((x) => x !== null))] as string[] };
 }
 
-export function narrowPlaces(f: Facts, routes: readonly Route[]): NarrowPlace[] {
-  const on = new Map(f.d.levels.map((l) => {
+/** a step through a narrow place counts as this many more: about 2 m of a wider way around it */
+const AROUND = 16;
+/** The floor of each level and what stands on it. */
+const grounds = (f: Facts) =>
+  new Map(f.d.levels.map((l) => {
     const rooms = f.rooms.filter((r) => r.room.levelId === l.id);
     return [l.id, { floor: rooms.flatMap((r) => r.finished?.rects ?? r.room.rects), things: rooms.flatMap((r) => r.furniture.map((e) => ({ ...entityRect(f.d, e)!, id: e.id }))) }] as const;
   }));
+/**
+ * The ways people take who avoid a squeeze where a wider way is not much longer. The shortest way alone brushes past
+ * things for a few inches saved, and which of two equal ones it is depends on how the home is turned.
+ */
+export function easyRoutes(f: Facts, from?: readonly string[], ends?: readonly RouteEnd[], beside?: RegExp): Route[] {
+  const on = grounds(f);
+  const doors = f.openings.filter((o) => o.passage && o.o.widthMm < NARROW_WAY_MM && !o.outside);
+  return walkingRoutes(f.d, from, ends, beside, (levelId, p) => {
+    if (doors.some((o) => o.o.levelId === levelId && Math.hypot(p.x - o.at.x, p.y - o.at.y) < o.o.widthMm / 2 + 60)) return AROUND;
+    const g = on.get(levelId);
+    const [x, y] = g ? [span(g.floor, g.things, p, 'x'), span(g.floor, g.things, p, 'y')] : [null, null];
+    return x && y && Math.round(Math.min(x.hi - x.lo, y.hi - y.lo)) < NARROW_WAY_MM ? AROUND : 0;
+  });
+}
+
+export function narrowPlaces(f: Facts, routes: readonly Route[]): NarrowPlace[] {
+  const on = grounds(f);
   const found: NarrowPlace[] = [];
   for (const { points } of routes) {
     if (!points) continue;

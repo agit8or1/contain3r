@@ -71,7 +71,7 @@ import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPER
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
-import { classText, documentClass, readiness, readySection } from './checks/readiness.js';
+import { classText, documentClass, openBlockers, readiness, readySection } from './checks/readiness.js';
 import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
@@ -459,7 +459,7 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['coveredMm2', 'Under separate roofs', 'Outside, may lie over a deck'],
 ];
 /** One page for a reader with no time: what it is, what it costs and what is open. */
-function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | null, kind: string): Section {
+function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | null, kind: string, blockers: ReturnType<typeof openBlockers>): Section {
   const area = (n: number) => formatArea(n, d.units);
   const rooms = (...uses: SpaceUse[]) => s.rooms.filter((r) => uses.includes(r.use));
   const count = (...uses: SpaceUse[]) => {
@@ -475,6 +475,7 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
       rows: [
         ['Design', `${d.name}: ${s.containers.length} container${s.containers.length === 1 ? '' : 's'}, ${s.levels.filter((l) => l.grossMm2 > 0).length} floor(s)`],
         ['Kind of document', kind],
+        ...blockers.map((b) => [`Open: ${b.label.toLowerCase()}`, b.count > 1 ? `${b.count} points. First: ${b.first}` : b.first]),
         ['Bedrooms', count('bedroom', 'guest')],
         ['Bathrooms', count('bathroom')],
         ['Finished floor', area(s.total.finishedMm2)],
@@ -641,7 +642,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   const snap = designSnapshot(d);
   const cost = parts.has('costs') ? planCost(d) : null;
   const ready = readiness({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
-  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready))), readySection(ready), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const blockers = snap.containers.length ? openBlockers(ready, state.findings) : [];
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready)), blockers), readySection(ready), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');
@@ -1568,7 +1570,9 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         ['Design', i.project.name],
         ['Revision', String(i.project.revision)],
         ['Date', date],
+        ['Kind of document', documentClass(ready).label],
         ...stateLines(state),
+        ...(blockers.length ? [['Open before building', blockers.map((b) => `${b.label} (${b.count})`).join(', ')] as [string, string]] : []),
         ['Containers', `${containers.length} on ${levels.length} floor${levels.length === 1 ? '' : 's'}`],
         ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)}, range ${about(cost.lowCents)} to ${about(cost.highCents)}. Published averages, not a quote; see what is not in it`] as [string, string]] : []),
         ['Drawing sheets', String(sheets.size)],

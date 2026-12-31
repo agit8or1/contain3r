@@ -32,6 +32,8 @@ export interface Route {
   lengthMm: number;
 }
 
+/** steps a place counts as more, in whole numbers */
+export type SlowPlace = (levelId: string, p: { x: number; y: number }) => number;
 const STEP_MM = 125;
 /** a step outdoors counts as this many indoors: longer than any way through a house */
 const OUTDOORS = 2000;
@@ -39,21 +41,22 @@ const TYPES: Readonly<Record<Exclude<RouteEnd, 'out'>, RegExp>> = { toilet: /^to
 
 /**
  * The ways from each room someone sleeps in, or from the rooms given by key. Ends the home does not have are
- * left out. A way starts beside what `beside` names, where the room has it.
+ * left out. A way starts beside what `beside` names, where the room has it. `slow` makes a place on a floor count as
+ * so many steps more, so that a way around it is taken where there is one.
  */
-export function walkingRoutes(d: Design, from?: readonly string[], ends: readonly RouteEnd[] = ['toilet', 'kitchen', 'laundry', 'out'], beside: RegExp = /^bed/): Route[] {
-  const usual = routesOver(d, walkSpots(d), STEP_MM, from, ends, beside);
+export function walkingRoutes(d: Design, from?: readonly string[], ends: readonly RouteEnd[] = ['toilet', 'kitchen', 'laundry', 'out'], beside: RegExp = /^bed/, slow?: SlowPlace): Route[] {
+  const usual = routesOver(d, walkSpots(d), STEP_MM, from, ends, beside, slow);
   // the usual steps miss a tight way, and a tight way is a way: made sure of before one is called closed or outdoors
   const doubt = usual.filter((r) => !r.points || r.outdoors);
   if (!doubt.length) return usual;
-  const sure = routesOver(d, walkSpotsFine(d), FINE_MM, [...new Set(doubt.map((r) => r.from.key))], ends, beside);
+  const sure = routesOver(d, walkSpotsFine(d), FINE_MM, [...new Set(doubt.map((r) => r.from.key))], ends, beside, slow);
   return usual.map((r) => {
     if (r.points && !r.outdoors) return r;
     const s = sure.find((x) => x.from.key === r.from.key && x.to === r.to);
     return s?.points && (!r.points || !s.outdoors) ? s : r;
   });
 }
-function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: readonly string[] | undefined, ends: readonly RouteEnd[], beside: RegExp): Route[] {
+function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: readonly string[] | undefined, ends: readonly RouteEnd[], beside: RegExp, slow?: SlowPlace): Route[] {
   if (!spots.length) return [];
   const rooms = detectRooms(d, detectSpaces(d)).rooms;
   const items = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' ? [e] : []));
@@ -88,6 +91,7 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
     if (end === 'out' || items.some((x) => TYPES[end].test(x.type))) goals.set(end, hit);
   }
 
+  const step = spots.map((s) => (s.levelId ? 1 + (slow?.(s.levelId, { x: s.x, y: s.z }) ?? 0) : OUTDOORS));
   return starts.flatMap((r) => {
     // the cheapest way to every spot, in whole steps: a list of spots for each cost
     const cost = new Int32Array(spots.length).fill(-1);
@@ -114,7 +118,7 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
         if (done[n] || cost[n] !== c) continue;
         done[n] = 1;
         for (const m of next[n]!) {
-          const to = c + (spots[m]!.levelId ? 1 : OUTDOORS);
+          const to = c + step[m]!;
           if (done[m] || (cost[m]! >= 0 && cost[m]! <= to)) continue;
           cost[m] = to;
           back[m] = n;

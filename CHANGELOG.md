@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Build plans: the first page says what kind of document it is and what is open before building, by trade: foundation, steel around the openings, roof, waterproofing, insulation, electrical, plumbing, heating and cooling, and the drainage of a closed courtyard. The summary names the first open point of each.
+- Checks and build plans: narrow places on the ways through a home, and doors that swing into something, are listed one by one with their room, their width and what stands there. Before, they were only in the drawing of the ways. This is advice, and it can be put aside.
+- Checks and build plans: rooms that are too low or too narrow, small gaps between containers and other faults of the measured sizes are findings of their own. Before, they were only counted under “Design health”.
 - Windows and outside doors: how they open, the opening for air, safety glass, screen, design pressure, impact rating, product approval and installation can be entered from the data sheet. The plans list them, and name the units for which nothing is entered. A unit entered as fixed no longer counts as a way out or for air.
 - The space map shows the room to use toilets, showers, tubs, shelves, counters, stools, filing cabinets and safes as well.
 - “Room you want to use things” has four more values you can set: the way from sink to stove to refrigerator, the room between kitchen cabinets, behind a dining chair, and between two rows of theater seats.
@@ -339,6 +342,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Pinwheel home B: two doors between containers were drawn twice, as a door and as a cut-out in the same place, so their steel was counted and priced twice.
+- Checks: the ways through a home go around a squeeze where a wider way is about as long, so a narrow place is named only where it cannot well be avoided.
 - Foundation plan: where two containers that meet have a support each, both marks can be read. They were printed over each other.
 - Drawings: every printed dimension, and every string of them against its total, is compared with what was measured. The title block says to what fraction each size is rounded, for strings can differ from their total by that.
 - A second living room with desks and without a sofa or a television is called a study.
