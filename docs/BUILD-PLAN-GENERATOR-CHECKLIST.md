@@ -18,7 +18,7 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 6 | Correct furniture placement and clearances | P1 | Not compared yet |
 | 7 | Improve kitchen and dining design | P1 | Not compared yet |
 | 8 | Bedroom egress, light and ventilation | P1 | Not compared yet |
-| 9 | Structural container modifications | P1 | Not compared yet |
+| 9 | Structural container modifications | P1 | In progress |
 | 10 | Foundation and site system | P1 | Not compared yet |
 | 11 | Courtyard drainage and water management | P1 | Not compared yet |
 | 12 | Roof design and weather protection | P1 | Not compared yet |
@@ -85,3 +85,10 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 20 | No strip of board thinner than 6 in where the piece before it can share its width | In progress | `shares.ts` |
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | In progress | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | In progress | `wall-segments.ts` |
+| 21 | A removed wall is priced by its length, from its two sources; the lengths they are taken at are stated as an assumption | Tested | `cost-averages.ts`, `costs.test.ts` |
+| 21 | The total says it is incomplete, and work no source prices is named with its quantity, never as nothing | Tested | `costs.ts`, `costs.test.ts` |
+| 21 | Cost per gross, finished, heated and habitable square foot, each with its area | Tested | `costs.ts`, `costs.test.ts` |
+| 9 | Logical openings and physical cuts apart, each cut with its own ID, place, size and distance to the corner posts and the inside top | Tested | `snapshot.ts`, `snapshot.test.ts` |
+| 9 | S5 to S7: the size drawn, each cut and what is open through both walls are printed apart | Tested | `buildplans.ts`, `snapshot.test.ts` |
+| 9 | Rough and finished size of each opening, temporary support, corrugation, engineer's reference for each cut | Not started | |
+| 64 | A deploy from another checkout puts the server program where the service runs it | Implemented | `scripts/deploy.mjs`; no deploy has used it yet |

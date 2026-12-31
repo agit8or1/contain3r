@@ -500,16 +500,25 @@ function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[
 }
 const ENGINEERING = { unresolved: 'UNRESOLVED: no reinforcement entered', entered: 'UNRESOLVED: reinforcement entered, no engineering document', documented: 'UNRESOLVED unless the structure section records an engineer’s approval; a document is on file' } as const;
 /** Every opening in container steel, and every steel wall with what is left of it. */
-function steelSections(s: Snapshot, levelName: ReadonlyMap<string, string>, len: (mm: number) => string): Section[] {
+function steelSections(s: Snapshot, levelName: ReadonlyMap<string, string>, len: (mm: number) => string, units: Design['units']): Section[] {
   const rails = (x: Snapshot['structural'][number]) => [...(x.atTopRail ? ['reaches the top rail'] : []), ...(x.atBottomRail ? ['reaches the floor'] : [])].join(', ') || 'clear of both rails';
   return [
     {
       heading: 'Openings in container steel',
       level: 2,
-      paragraphs: [`${s.structural.length} opening${s.structural.length === 1 ? '' : 's'} need${s.structural.length === 1 ? 's' : ''} ${s.steelCuts} cut${s.steelCuts === 1 ? '' : 's'}: where two containers share a wall, one opening is cut through both. Positions are along each wall from its west or north outside corner. An engineer must design the reinforcement of every one before steel is cut.`],
+      paragraphs: [`${s.structural.length} opening${s.structural.length === 1 ? '' : 's'} need${s.structural.length === 1 ? 's' : ''} ${s.steelCuts} cut${s.steelCuts === 1 ? '' : 's'}: where two containers share a wall, one opening is cut through both. Positions are along each wall from its west or north outside corner. An engineer must design the reinforcement of every one before steel is cut.`, 'As drawn is the size entered, or the whole shared wall. Open through is what is open in both walls, from steel to steel: where the end of one container meets the long side of another, the corner posts make it narrower than drawn. Frames and lining make the finished opening smaller still; it is not worked out here.'],
       table: {
-        columns: [col('m', 'Mark', 6), col('w', 'Opening', 34), col('l', 'Floor', 11), col('s', 'Width × height', 22), col('b', 'Bottom', 9), col('c', 'Cut in', 44), col('r', 'Rails', 20), col('e', 'Engineering', 30)],
-        rows: s.structural.map((x) => [x.mark, x.label, levelName.get(x.levelId) ?? '', `${len(x.widthMm)} × ${len(x.heightMm)}`, len(x.sillMm), x.cuts.map((c) => `${c.containerMark} ${c.side}: ${len(c.fromMm)} to ${len(c.toMm)}`).join('; '), rails(x), ENGINEERING[x.engineering]]),
+        columns: [col('m', 'Mark', 6), col('w', 'Opening', 34), col('l', 'Floor', 11), col('d', 'As drawn', 20), col('s', 'Open through', 20), col('b', 'Bottom', 9), col('c', 'Cuts', 12), col('r', 'Rails', 20), col('e', 'Engineering', 30)],
+        rows: s.structural.map((x) => [x.mark, x.label, levelName.get(x.levelId) ?? '', `${len(x.drawn.widthMm)} × ${len(x.drawn.heightMm)}`, x.clear ? `${len(x.clear.widthMm)} × ${len(x.clear.heightMm)}` : 'the cuts do not meet', len(x.sillMm), x.cuts.map((c) => c.id).join(', '), rails(x), ENGINEERING[x.engineering]]),
+      },
+    },
+    {
+      heading: 'Each cut in the steel',
+      level: 2,
+      paragraphs: ['One line for each wall that is cut. The distances to the corner posts and to the inside top are from typical inside sizes: measure the container before cutting. Where the cut reaches a post or a rail, the distance is 0.'],
+      table: {
+        columns: [col('i', 'Cut', 7), col('c', 'Container', 9), col('s', 'Side', 9), col('p', 'From the west or north corner', 28), col('z', 'Width × height', 22), col('a', 'Steel removed', 12), col('q', 'To the corner posts', 24), col('t', 'To the inside top', 13)],
+        rows: s.structural.flatMap((x) => x.cuts.map((c) => [c.id, c.containerMark, c.side, `${len(c.fromMm)} to ${len(c.toMm)}`, `${len(c.toMm - c.fromMm)} × ${len(c.h1 - c.h0)}`, formatArea((c.toMm - c.fromMm) * (c.h1 - c.h0), units), `${len(c.toPostsMm[0])} and ${len(c.toPostsMm[1])}`, len(c.toTopMm)])),
       },
     },
     {
@@ -883,7 +892,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         }),
       },
     });
-  if (parts.has('containers') && snap.structural.length) sections.push(...steelSections(snap, levelName, len));
+  if (parts.has('containers') && snap.structural.length) sections.push(...steelSections(snap, levelName, len, d.units));
   if (parts.has('framing') && walls.length) {
     const wallAt = (w: WallEntity) => {
       const at = (x: number, y: number) => `${from('x', x)} E, ${from('y', y)} S`;

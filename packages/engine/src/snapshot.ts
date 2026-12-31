@@ -281,14 +281,36 @@ export interface SnapStructural {
   widthMm: number;
   heightMm: number;
   sillMm: number;
-  /** one per container wall cut: two where the wall is shared */
-  cuts: { containerId: string; containerMark: string; side: PlanSide; fromMm: number; toMm: number; wallMm: number; removedPct: number }[];
+  /** as drawn: the size entered, or the whole shared wall */
+  drawn: { widthMm: number; heightMm: number };
+  /** open through every wall it is cut in, bare steel to bare steel; null when the cuts do not meet */
+  clear: { widthMm: number; heightMm: number } | null;
+  /** one per container wall cut: two where the wall is shared. `id`: the mark, with a letter where there are more */
+  cuts: SnapCut[];
   /** touches the floor or the interior top: the rails are next to it */
   atBottomRail: boolean;
   atTopRail: boolean;
   /** members entered from an engineer's design */
   reinforcement: number;
   engineering: 'unresolved' | 'entered' | 'documented';
+}
+/** One cut in one wall of one container. */
+export interface SnapCut {
+  id: string;
+  containerId: string;
+  containerMark: string;
+  side: PlanSide;
+  fromMm: number;
+  toMm: number;
+  wallMm: number;
+  removedPct: number;
+  /** above the container floor */
+  h0: number;
+  h1: number;
+  /** wall left between the cut and the corner post at either end, from the west or north one; typical inside sizes, not measured */
+  toPostsMm: [number, number];
+  /** wall left under the inside top */
+  toTopMm: number;
 }
 /** One steel wall and all that is cut from it. */
 export interface SnapWall {
@@ -604,13 +626,18 @@ function measure(d: Design): Snapshot {
     const [id, face] = key.split('|') as [string, string];
     const c = byId.get(id)!;
     const alongX = face[0] === 'y';
-    return { c, side: sideOf(alongX ? 'y' : 'x', face[1] === '-'), lo: alongX ? c.rect.minX : c.rect.minY, len: alongX ? c.rect.maxX - c.rect.minX : c.rect.maxY - c.rect.minY };
+    const inside = interiorRect(d.entities[id] as ContainerEntity);
+    return { c, posts: alongX ? [inside.minX, inside.maxX] as const : [inside.minY, inside.maxY] as const, side: sideOf(alongX ? 'y' : 'x', face[1] === '-'), lo: alongX ? c.rect.minX : c.rect.minY, len: alongX ? c.rect.maxX - c.rect.minX : c.rect.maxY - c.rect.minY };
   };
   const structural = physical.map((c): SnapStructural => {
     const e = d.entities[c.ownerId]!;
     const main = c.pieces.reduce((a, b) => (b.rect.to - b.rect.from > a.rect.to - a.rect.from ? b : a)).rect;
     const mine = members.filter((m) => m.elementId === c.ownerId);
     const top = Math.min(...c.pieces.map((p) => wallOf(p.wall).c.interior.H));
+    const [a, b] = e.kind === 'join' ? [d.entities[e.a], d.entities[e.b]] : [];
+    const whole = a?.kind === 'container' && b?.kind === 'container' ? sharedFace(containerRect(a), containerRect(b)) : null;
+    const drawn = e.kind === 'opening' ? { widthMm: e.widthMm, heightMm: e.heightMm } : e.kind === 'join' && e.removal ? { widthMm: e.removal.widthMm, heightMm: e.removal.headMm - e.removal.sillMm } : { widthMm: whole ? whole.to - whole.from : main.to - main.from, heightMm: main.h1 - main.h0 };
+    const both = { widthMm: Math.min(...c.pieces.map((p) => p.rect.to)) - Math.max(...c.pieces.map((p) => p.rect.from)), heightMm: Math.min(...c.pieces.map((p) => p.rect.h1)) - Math.max(...c.pieces.map((p) => p.rect.h0)) };
     const label = e.kind === 'join' ? `Wall removed between ${cMark.get(e.a)} and ${cMark.get(e.b)}` : `${oMark.get(c.ownerId)}, ${OPENING_DEFS[(e as OpeningEntity).type].label.toLowerCase()} in ${cMark.get((e as { hostId: string }).hostId)}`;
     return {
       id: c.ownerId,
@@ -621,9 +648,11 @@ function measure(d: Design): Snapshot {
       widthMm: main.to - main.from,
       heightMm: main.h1 - main.h0,
       sillMm: main.h0,
-      cuts: c.pieces.map((p) => {
+      drawn,
+      clear: both.widthMm > 1 && both.heightMm > 1 ? both : null,
+      cuts: c.pieces.map((p, n) => {
         const w = wallOf(p.wall);
-        return { containerId: w.c.id, containerMark: w.c.mark, side: w.side, fromMm: p.rect.from - w.lo, toMm: p.rect.to - w.lo, wallMm: w.len, removedPct: ((p.rect.to - p.rect.from) / w.len) * 100 };
+        return { id: `${sMark.get(c.ownerId)!}${c.pieces.length > 1 ? 'abcdef'[n] : ''}`, h0: p.rect.h0, h1: p.rect.h1, toPostsMm: [Math.max(0, p.rect.from - w.posts[0]), Math.max(0, w.posts[1] - p.rect.to)], toTopMm: Math.max(0, w.c.interior.H - p.rect.h1), containerId: w.c.id, containerMark: w.c.mark, side: w.side, fromMm: p.rect.from - w.lo, toMm: p.rect.to - w.lo, wallMm: w.len, removedPct: ((p.rect.to - p.rect.from) / w.len) * 100 };
       }),
       atBottomRail: main.h0 <= 1,
       atTopRail: main.h1 >= top - 1,

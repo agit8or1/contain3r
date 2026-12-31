@@ -98,6 +98,28 @@ describe('design snapshot', () => {
     expect(s.total.finishedMm2).toBeLessThan(s.total.grossMm2 - s.total.shellMm2 + 1);
   });
 
+  it('an opening is told apart as drawn, as cut in each wall, and as open through both (brief of 2026-12-31, section 9)', () => {
+    const s = designSnapshot(sampleDesign('pinwheel-eight')!);
+    const ids = s.structural.flatMap((x) => x.cuts.map((c) => c.id));
+    expect(ids).toHaveLength(s.steelCuts);
+    expect(new Set(ids).size).toBe(ids.length);
+    // the end of one container against the long side of another: 8 ft drawn, the corner posts leave less
+    const ends = s.structural.filter((x) => x.kind === 'removal' && x.drawn.widthMm < 2500);
+    expect(ends).toHaveLength(3);
+    for (const x of ends) {
+      const w = x.cuts.map((c) => c.toMm - c.fromMm);
+      expect(x.drawn.widthMm).toBe(2438);
+      expect(x.clear!.widthMm).toBeCloseTo(Math.min(...w), 6);
+      expect(x.clear!.widthMm).toBeLessThan(x.drawn.widthMm - 50);
+    }
+    for (const x of s.structural)
+      for (const c of x.cuts) {
+        expect(x.clear!.widthMm).toBeLessThanOrEqual(c.toMm - c.fromMm + 1e-6);
+        // posts, wall left and cut make up the wall
+        expect(c.toPostsMm[0] + c.toPostsMm[1] + c.toMm - c.fromMm).toBeLessThanOrEqual(c.wallMm + 1e-6);
+      }
+  });
+
   it('rooms are numbered by floor, and a theater is called one', () => {
     const s = designSnapshot(sampleDesign('entertainer-two-storey')!);
     const [g, u] = sampleDesign('entertainer-two-storey')!.levels.map((l) => s.rooms.filter((r) => r.levelId === l.id).map((r) => r.mark));
