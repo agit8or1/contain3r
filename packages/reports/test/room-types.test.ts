@@ -53,6 +53,16 @@ describe('room types', () => {
     const landing = codeCheck(sampleDesign('demonstration-home', now)!, editionFor('2027-01-05')).find((r) => r.rule.id === 'hall')!;
     expect(landing.measured.find((m) => m.text.includes('Landing') && m.text.includes('furniture'))!.short).toBe(true);
   });
+  it('a bedroom window into a closed courtyard is no proven way out', () => {
+    expect(text(pinwheel, 'escape-count')).not.toMatch(/courtyard/);
+    // the window of the main bedroom and the one across the end of the wing, moved to the wall at the courtyard
+    const own = Object.values(pinwheel.entities).filter((e) => e.kind === 'opening' && e.hostId === 'ea' && e.type === 'window').map((e) => e.id);
+    const yard = Object.values(pinwheel.entities).find((e) => e.kind === 'opening' && e.hostId === 'eb' && e.type === 'window')!;
+    const entities = Object.fromEntries(Object.entries(pinwheel.entities).filter(([k]) => !own.includes(k)));
+    entities['yard-window'] = { ...structuredClone(yard), id: 'yard-window', offsetMm: 12192 - 3658 - 1500 } as typeof yard;
+    const t = ['offset', 'other'].map((_, i) => { const e = structuredClone(entities); if (i) (e['yard-window'] as { offsetMm: number }).offsetMm = 3658 + 1500; return text({ ...pinwheel, entities: e }, 'escape-count'); }).join('\n');
+    expect(t).toMatch(/Primary bedroom: 1 window or doors to the outside, which opens into a courtyard closed by containers/);
+  });
   it('halls past the furniture stay measured in a landing', () => {
     expect(text(sampleDesign('demonstration-home', now)!, 'hall')).toMatch(/past the furniture/);
   });

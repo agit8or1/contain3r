@@ -331,6 +331,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Code screening: a bedroom window or door that opens into a courtyard closed by containers is no longer taken for a proven way out; the plans say that the way on from there is not shown.
 - Code screening: a way between furniture in a room is shown as an aisle, with the width of the room beside it, and is no longer called a hallway that is too narrow. Halls and landings are judged as before.
 - Geometry: a recess or the end of an L no longer makes a wide room “narrow”; the part it is used as decides, and the code screening shows both widths.
 - Plans: every length in a set is written to the fraction you choose, in drawings, lists, cutting lists and notes. Before, a drawing said 39'-5 3/4" and a list 39'-5 11/16" for the same wall. Metric plans are in whole millimetres throughout.

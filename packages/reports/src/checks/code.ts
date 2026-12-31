@@ -7,7 +7,8 @@
  * shows where to look, never a result. Missing data is never a pass.
  */
 import { clearOf, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
-import { HABITABLE } from '@contain3r/engine';
+import { HABITABLE, designSnapshot } from '@contain3r/engine';
+import { containsPt } from '@contain3r/geometry';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
 import fl9 from '../../../../data/rules/us-fl/fbc-residential/9th-2026.json';
 import ibc from '../../../../data/rules/us/ibc/2024-containers.json';
@@ -187,6 +188,9 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     const c = d.entities[id];
     return c?.kind === 'container' ? c.label || c.spec : id;
   };
+  const yards = designSnapshot(d).courtyards;
+  const beyond = new Map(f.openings.map((o) => [o.o.id, o]));
+  const intoYard = (o: OpeningEntity) => { const p = beyond.get(o.id)?.beyond; return !!p && yards.some((y) => y.levelId === o.levelId && y.rects.some((q) => containsPt(q, p))); };
   return {
     'room-area': () => rooms.filter((r) => habitable(r) && r.kind !== 'kitchen').map((r) => ({ text: `${r.name}: ${area(r.areaMm2)}`, ok: (p) => r.areaMm2 >= p.minSqft! * SF })),
     // a recess narrower than the rest is for a person to judge; a room whose main part is too narrow is too narrow
@@ -198,8 +202,10 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     'ceiling-bath': () => ceiling(rooms.filter((r) => ['bathroom', 'laundry'].includes(r.kind))),
     'escape-count': () => bedrooms.map((r) => {
       const [ways, fixed] = [windows(r).filter((o) => !isFixed(o)), windows(r).filter(isFixed).length];
-      const doors = ways.filter(isDoor).length;
-      return { text: `${r.name}: ${ways.length} window${ways.length === 1 ? '' : 's'} or doors to the outside${fixed ? `, and ${fixed} picture window${fixed === 1 ? '' : 's'} that cannot open` : ''}${doors ? '' : '; whether a window opens is not in the design'}`, ok: (p) => (ways.length < p.min! ? false : doors >= p.min! ? true : null) };
+      // a courtyard closed by containers is outdoors and still no way out: whoever stands there goes back through the home
+      const shut = ways.filter(intoYard).length;
+      const doors = ways.filter((o) => isDoor(o) && !intoYard(o)).length;
+      return { text: `${r.name}: ${ways.length} window${ways.length === 1 ? '' : 's'} or doors to the outside${shut ? `, ${shut === ways.length ? (shut === 1 ? 'which opens' : 'all') : `${shut} of them`} into a courtyard closed by containers: the way on from there is not shown` : ''}${fixed ? `, and ${fixed} picture window${fixed === 1 ? '' : 's'} that cannot open` : ''}${doors ? '' : '; whether a window opens is not in the design'}`, ok: (p) => (ways.length < p.min! ? false : doors >= p.min! ? true : null) };
     }),
     'escape-area': () => best((o) => opens(o).w * opens(o).h, (o) => (opens(o).known ? `${area(opens(o).w * opens(o).h)} clear, by its data sheet` : `${area(o.widthMm * o.heightMm)} whole unit; its clear opening is not in the design`), (o, p) => atLeast(opens(o).known, opens(o).w * opens(o).h, (o.levelId === ground ? p.gradeSqft! : p.minSqft!) * SF)),
     'escape-size': () => best((o) => Math.min(opens(o).w / 20, opens(o).h / 24), (o) => `${len(opens(o).w)} wide × ${len(opens(o).h)} high, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear opening is not in the design'}`, (o, p) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN))),
