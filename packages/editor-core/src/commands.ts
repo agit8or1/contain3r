@@ -1375,8 +1375,8 @@ export function setOpeningClear(entityId: string, c: Omit<OpeningClear, 'unit'> 
       const wrong = clearProblem(e, c);
       if (wrong) throw new CommandError(wrong);
       const papers = Object.fromEntries(Object.entries(c.papers ?? {}).flatMap(([k, v]) => (v?.trim() ? [[k, v.trim().slice(0, 200)]] : [])));
-      const { papers: _, ...rest } = c;
-      e.clear = { ...rest, ...(Object.keys(papers).length ? { papers } : {}), source: c.source.trim().slice(0, 300), unit: { type: e.type, widthMm: e.widthMm, heightMm: e.heightMm } };
+      e.clear = { ...c, papers, source: c.source.trim().slice(0, 300), unit: { type: e.type, widthMm: e.widthMm, heightMm: e.heightMm } };
+      if (!Object.keys(papers).length) delete e.clear.papers;
     },
   };
 }
