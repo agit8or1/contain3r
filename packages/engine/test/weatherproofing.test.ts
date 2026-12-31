@@ -6,8 +6,8 @@
  * 1 ft = 304.8 mm; 1 sf = 92,903.04 mm²; 1 fl oz = 231/128 in³.
  */
 import { describe, expect, it } from 'vitest';
-import { corrugationFactor, coatCoverage, emptyDesign, starterWeatherproofing, validateDesign, validationCourtyardSix, type Design, type JointSeal, type WeatherproofingDesign } from '@contain3r/model/v4';
-import { computeTakeoffV2, TakeoffV2Engine, weatherproofingWarnings, type QuantityRecord } from '../src/index.js';
+import { corrugationFactor, coatCoverage, emptyDesign, starterRoofing, starterWeatherproofing, validateDesign, validationCourtyardSix, type Design, type JointSeal, type WeatherproofingDesign } from '@contain3r/model/v4';
+import { computeTakeoffV2, courtyardWater, GAL_PER_SF_INCH, TakeoffV2Engine, weatherproofingWarnings, type QuantityRecord } from '../src/index.js';
 import { validateAssembly } from '../src/takeoff2/engine.js';
 import { categoriesFor } from '@contain3r/catalog';
 import { compileJointSeal, compilePenetration, compileProtection } from '../src/weatherproofing.js';
@@ -143,6 +143,35 @@ describe('validation project: container joints sealed once each', () => {
     const codes = weatherproofingWarnings(e).map((w) => w.code);
     expect(codes).not.toContain('courtyard-drainage');
     expect(codes).not.toContain('roof-drainage');
+    // the mark alone is no design
+    expect(codes).toContain('courtyard-details');
+  });
+
+  it('courtyard: the water that falls in it, the doors onto it, and what is not entered (section 11)', () => {
+    const e = structuredClone(d);
+    const y = courtyardWater(e)[0]!;
+    // 1 in on 1 sq ft is 144 in³, 0.6234 US gal
+    expect(GAL_PER_SF_INCH).toBeCloseTo(0.6234, 4);
+    expect(y.galPerInch).toBeCloseTo(y.areaSf * 0.62338, 2);
+    expect(y.roofSf).toBeNull();
+    expect(y.faults).toEqual([]);
+    expect(y.missing).toHaveLength(9);
+    e.weatherproofing!.drainage = { courtyards: true, yard: { surface: 'pavers', stepMm: 150, fallPct: 2, drains: 2, overflow: 'under-container', cleanout: true, designedBy: 'Civil engineer, 4 in per hour' } };
+    e.conditions = { ...e.conditions, drainage: { value: 'To the street', source: 'own' } } as never;
+    expect(validateDesign(e).ok).toBe(true);
+    expect(courtyardWater(e)[0]!.missing).toEqual(['how much roof water runs into it: no roof is designed']);
+    e.weatherproofing!.drainage.yard = { fallPct: 0, drains: 0, overflow: 'none' };
+    expect(courtyardWater(e)[0]!.faults).toHaveLength(3);
+    e.roofing = { ...starterRoofing(), courtyards: { covered: true } };
+    expect(courtyardWater(e)).toEqual([]);
+  });
+
+  it('roof water that runs into the courtyard is counted once a roof is designed', () => {
+    const e = structuredClone(d);
+    e.roofing = starterRoofing();
+    const y = courtyardWater(e)[0]!;
+    expect(y.roofSf).not.toBeNull();
+    expect(y.galPerInch).toBeCloseTo((y.areaSf + y.roofSf!) * GAL_PER_SF_INCH, 6);
   });
 
   it('a joint kind switched off is an unsealed exterior joint', () => {

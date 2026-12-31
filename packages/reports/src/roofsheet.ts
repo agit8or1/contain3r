@@ -3,7 +3,7 @@
  * them. Without a roofing design it shows the containers' own roofs and says that nothing about
  * their drainage is designed: no slope is assumed.
  */
-import { downspoutPlaces, drainageArrows, roofingSurvey, type RoofPlan } from '@contain3r/engine';
+import { courtyardWater, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
 import { ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 import { atOne, dimensionString, type Part, type Prim } from '@contain3r/render2d';
@@ -66,11 +66,29 @@ export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: r
     const tip = { x: c.x + v.x * 5, y: c.y + v.y * 5 };
     put(line(c.x, c.y, tip.x, tip.y, 0.35, color), { t: 'poly', pts: [tip, { x: tip.x - v.x * 1.6 - v.y * 0.8, y: tip.y - v.y * 1.6 - v.x * 0.8 }, { x: tip.x - v.x * 1.6 + v.y * 0.8, y: tip.y - v.y * 1.6 + v.x * 0.8 }], closed: true, w: 0.1, stroke: color, fill: color });
   }
+  // the ground floor's courtyards carry the first marks, in this order
+  const waters = courtyardWater(d);
   for (const y of yards) {
     const r = [...y.rects].sort((a, b) => (b.maxX - b.minX) * (b.maxY - b.minY) - (a.maxX - a.minX) * (a.maxY - a.minY))[0]!;
     const m = P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2);
     const covered = !!d.roofing?.courtyards?.covered;
-    put(text(m.x, m.y - 1, y.mark, 2.6, 'middle', true), text(m.x, m.y + 1.8, covered ? 'covered by a roof' : 'open to the sky', 1.7), ...(covered ? [] : [text(m.x, m.y + 4.2, 'needs a drain', 1.7, 'middle', false, OPEN)]));
+    put(text(m.x, m.y - 1, y.mark, 2.6, 'middle', true), text(m.x, m.y + 1.8, covered ? 'covered by a roof' : 'open to the sky', 1.7));
+    const water = covered ? null : (waters[parseInt(y.mark.slice(2), 10) - 1] ?? null);
+    if (covered) continue;
+    const yard = d.weatherproofing?.drainage?.yard;
+    if (!yard?.drains) {
+      put(text(m.x, m.y + 4.2, 'needs a drain', 1.7, 'middle', false, OPEN));
+      continue;
+    }
+    // drains in a row along the longer side of the courtyard, for planning: the designer places them
+    const [w, h] = [r.maxX - r.minX, r.maxY - r.minY];
+    for (let n = 0; n < Math.min(yard.drains, 6); n++) {
+      const t = (n + 0.5) / Math.min(yard.drains, 6);
+      const c = P(w >= h ? r.minX + w * t : (r.minX + r.maxX) / 2, w >= h ? r.minY + h * 0.72 : r.minY + h * (0.6 + 0.35 * t));
+      put({ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos((i / 8) * Math.PI) * 1.3, y: c.y + Math.sin((i / 8) * Math.PI) * 1.3 })), closed: true, w: 0.35, stroke: WATER, fill: '#ffffff' }, line(c.x - 0.9, c.y, c.x + 0.9, c.y, 0.25, WATER), line(c.x, c.y - 0.9, c.x, c.y + 0.9, 0.25, WATER));
+    }
+    yardPlanText(d).forEach((t, n) => put(text(m.x, m.y + 4.2 + n * 2.4, t, 1.6)));
+    if (water?.faults.length || water?.missing.length) put(text(m.x, m.y + 4.2 + yardPlanText(d).length * 2.4, 'not fully designed', 1.6, 'middle', false, OPEN));
   }
   const spouts = downspoutPlaces(d);
   for (const q of spouts) {
@@ -111,7 +129,7 @@ export function roofSection(d: Design, marks: ReadonlyMap<string, string>, len: 
       ROOF_NOTICE,
       rf ? `System: ${ROOF_SYSTEM_LABELS[rf.system]}.` : 'No roofing design is entered. The drawing shows the containers’ own steel roofs. They are nearly flat, and water that stands on them or in the seams between them rusts them: choose a roof, its slope and where it drains (Quantities → Roofing).',
       `Roof area seen from above: ${formatArea(planMm2, d.units)}.${open.length ? ` ${open.length === 1 ? 'The courtyard is' : `${open.length} courtyards are`} ${rf?.courtyards?.covered ? 'covered by a roof and counted apart' : 'open to the sky and not in it'}.` : ''}`,
-      ...(open.length && !rf?.courtyards?.covered ? [`Open: how rain leaves ${open.length === 1 ? 'the courtyard' : 'each courtyard'}. It is enclosed on all sides, so it needs a drain and an overflow with a way out under or between the containers.${rf?.drainage?.drains ? ` ${rf.drainage.drains} drain${rf.drainage.drains === 1 ? ' is' : 's are'} entered by number; where they stand is not known.` : ''}`] : []),
+      ...(open.length && !rf?.courtyards?.covered ? [`Open: how rain leaves ${open.length === 1 ? 'the courtyard' : 'each courtyard'}. It is enclosed on all sides, so it needs a drain and an overflow with a way out under or between the containers. ${courtyardWater(d).map((y, n) => `CY${n + 1}: every inch of rain on it${y.roofSf ? ` and on about ${Math.round(y.roofSf)} sq ft of roof that drains into it` : ''} is about ${Math.round(y.galPerInch)} gallons${y.roofSf === 0 ? ' (no roof drains into it as drawn)' : ''}; ${y.doors.length ? `${y.doors.length} door${y.doors.length === 1 ? ' opens' : 's open'}` : 'no door opens'} onto it. ${[...y.faults, ...(y.missing.length ? [`Not entered: ${y.missing.join('; ')}.`] : [])].join(' ')}`).join(' ')}${rf?.drainage?.drains ? ` ${rf.drainage.drains} drain${rf.drainage.drains === 1 ? ' is' : 's are'} entered by number; where they stand is not known.` : ''}`] : []),
       ...(spouts.length ? [`${spouts.length} downspout${spouts.length === 1 ? '' : 's'}, by the longest gutter run entered for one; marked at places clear of doors and windows. The roofer sets them, and where the water goes on the ground is part of the site drainage.${longest > limit + 1 ? ` Moved aside, one of them serves ${len(longest)}, more than the ${len(limit)} entered: add one there.` : ''}${over ? ` ${over} of them ${over === 1 ? 'has' : 'have'} no place clear of a door or window.` : ''}`] : rf?.gutters?.enabled && !rf.gutters.maxRunPerDownspoutFt ? ['Downspouts are not placed: the longest gutter run one of them serves is not entered (Quantities → Roofing).'] : []),
       ...(openings.length ? [`Roof openings, entered by number and not placed on the drawing: ${openings.map((o) => `${o.count} × ${o.label ?? ROOF_OPENING_LABELS[o.kind]} in ${marks.get(o.containerId) ?? 'a container'}`).join(', ')}.`] : []),
     ],

@@ -266,12 +266,31 @@ export interface CorrugationProfile {
   source: string;
 }
 
+export const YARD_SURFACES = ['concrete', 'pavers', 'gravel', 'planting', 'deck'] as const;
+export type YardSurface = (typeof YARD_SURFACES)[number];
+export const YARD_SURFACE_LABELS: Readonly<Record<YardSurface, string>> = { concrete: 'Concrete', pavers: 'Pavers', gravel: 'Gravel', planting: 'Planting', deck: 'Open deck over a drained base' };
+export const YARD_OVERFLOWS = ['none', 'second-drain', 'under-container', 'opening'] as const;
+export type YardOverflow = (typeof YARD_OVERFLOWS)[number];
+export const YARD_OVERFLOW_LABELS: Readonly<Record<YardOverflow, string>> = { none: 'None', 'second-drain': 'A second drain with its own pipe', 'under-container': 'Under a container, over the ground', opening: 'Through an opening between containers' };
+/** How a closed courtyard is drained, as a person entered it. One entry for all courtyards of the home. */
+export interface YardDrainage {
+  surface?: YardSurface;
+  /** surface at the doors, below their sills */
+  stepMm?: number;
+  fallPct?: number;
+  drains?: number;
+  overflow?: YardOverflow;
+  cleanout?: boolean;
+  /** who sized drains and pipes, and for which rainfall */
+  designedBy?: string;
+}
+
 export interface WeatherproofingDesign {
   joints: Partial<Record<JointKind, JointSeal>>;
   sealants?: Partial<Record<Sealant, SealantProduct>>;
   penetrations: Record<string, Penetration>;
   /** drainage provisions designed (roof slope and drains; courtyard drainage) */
-  drainage?: { roof?: boolean; courtyards?: boolean };
+  drainage?: { roof?: boolean; courtyards?: boolean; yard?: YardDrainage };
   /** keep weep and drainage paths open: window sills and the base of drained cavities stay unsealed (default true) */
   preserveWeeps?: boolean;
   exposure?: Exposure;
@@ -430,11 +449,20 @@ export const protectionSystemSchema = z.object({
   waste: z.optional(nonneg(1)),
 });
 const profileSchema = z.object({ pitchMm: pos(2000), depthMm: pos(500), outerFlatMm: nonneg(2000), innerFlatMm: nonneg(2000), source: txt(300) });
+const yardSchema = z.object({
+  surface: z.optional(z.enum(YARD_SURFACES)),
+  stepMm: z.optional(nonneg(2000)),
+  fallPct: z.optional(nonneg(50)),
+  drains: z.optional(z.number().check(z.gte(0), z.lte(50))),
+  overflow: z.optional(z.enum(YARD_OVERFLOWS)),
+  cleanout: z.optional(z.boolean()),
+  designedBy: z.optional(txt(300)),
+});
 export const weatherproofingDesignSchema = z.object({
   joints: z.partialRecord(z.enum(JOINT_KINDS), jointSealSchema),
   sealants: z.optional(z.partialRecord(z.enum(SEALANTS), sealantProductSchema)),
   penetrations: z.record(id, penetrationSchema),
-  drainage: z.optional(z.object({ roof: z.optional(z.boolean()), courtyards: z.optional(z.boolean()) })),
+  drainage: z.optional(z.object({ roof: z.optional(z.boolean()), courtyards: z.optional(z.boolean()), yard: z.optional(yardSchema) })),
   preserveWeeps: z.optional(z.boolean()),
   exposure: z.optional(z.enum(EXPOSURES)),
   protection: z.partialRecord(z.enum(PROTECTED_SURFACES), protectionSystemSchema),

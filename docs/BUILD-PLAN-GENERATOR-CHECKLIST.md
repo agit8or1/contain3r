@@ -123,3 +123,6 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 21 | Separate low, expected and high totals for building work, things bought, delivery and crane, site, utilities, fees and tax; unknown ones have no figure | Tested | `costs.ts`, `costs.test.ts` |
 | 21 | Materials and labor apart | Requires external information | the published prices have both in one figure |
 | 21 | Owner-builder, subcontracted and general-contractor scenarios; optional improvements apart | Not started | |
+| 11 | Courtyard: surface, step below the sills, fall, drains, overflow, cleaning opening and who sized it can be entered; gallons per inch of rain, roof water and doors onto it are worked out; what is missing or cannot work is a finding and on the roof plan | Tested | `courtyard-water.ts`, `courtyard-water.test.ts`, `weatherproofing.test.ts` |
+| 11 | Sizes of drains and pipes | Requires external information | needs the rainfall of the place and the height of the outlet |
+| 11 | Price of the courtyard's drainage | Requires external information | no published rate on record; named in the estimate as not in the total |

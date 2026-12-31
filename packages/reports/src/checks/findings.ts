@@ -298,6 +298,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'roof.uplift': { category: 'envelope', correction: 'engineer', action: ROOFING, why: 'Wind lifts roofs at their edges and corners first.' },
   roof: { category: 'envelope', correction: 'information', action: ROOFING, why: 'Water that stands on a roof finds a way in, and its weight is not planned for.' },
   'weather.outfall': { category: 'envelope', correction: 'information', action: SITE, why: 'A drain needs a place to lead to.' },
+  'weather.courtyard-details': { category: 'envelope', correction: 'information', action: WEATHER, why: 'Containers close the courtyard on every side: when its drain is too small or blocked, the water rises to the doors.' },
   'weather.deck-on-roof': { category: 'envelope', correction: 'engineer', action: WEATHER, why: 'Water under a deck is not seen, and the roof below it is the ceiling of a room.' },
   'weather.deck-at-wall': { category: 'envelope', correction: 'note', why: 'Water that stays between a deck and a steel wall rusts it where nobody looks.' },
   weather: { category: 'envelope', correction: 'information', action: WEATHER, why: 'Cut steel rusts, and every joint and opening lets water in until it is flashed and sealed.' },
