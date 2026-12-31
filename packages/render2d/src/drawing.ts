@@ -16,7 +16,6 @@ import {
   escapeHtml,
   resolveDoor,
   deviceDef,
-  DEFAULT_PRECISION,
   formatArea,
   formatDimension,
   formatLength,
@@ -941,7 +940,7 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
   const lettered: { side: 1 | -1; a: number; b: number }[] = [];
   for (const [n, { i, a, b }] of gaps.entries()) {
     const mm = Math.abs(vals[i + 1]! - vals[i]!);
-    const s = formatDimension(o.boxes && units !== 'metric' ? acrossBoxes(mm, o.boxes) : mm, units, o.precision ?? DEFAULT_PRECISION);
+    const s = formatDimension(o.boxes && units !== 'metric' ? acrossBoxes(mm, o.boxes) : mm, units, o.precision);
     const w = textWidthMm(s, size);
     const fits = w + 0.8 <= b - a;
     const end = !fits && gaps.length > 1 ? (n === 0 ? -1 : n === gaps.length - 1 ? 1 : 0) : 0;

@@ -9,7 +9,7 @@
  * - Pure drawing: no event handling or state. The editor passes a RenderState per frame.
  */
 import type { PlanOverlay } from './layers.js';
-import { spaceUseWord,
+import { roomWord,
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS,
@@ -854,7 +854,7 @@ export class PlanRenderer {
       const lines: string[] = [];
       const given = s.roomLabels?.get(r.key);
       if (given) lines.push(given[0]);
-      else if (r.tag.name || r.tag.use !== 'unassigned') lines.push(r.tag.name || spaceUseWord(r.tag.use));
+      else if (r.tag.name || r.tag.use !== 'unassigned') lines.push(r.tag.name || roomWord(r.tag));
       lines.push(given ? given[1] : formatArea(r.areaMm2, s.units));
       if (given && w > 110 && h > 34) lines.push(given[2]);
       else if (!given && r.rectangular && w > 110 && h > 34) lines.push(`${formatLength(r.widthMm, s.units)} × ${formatLength(r.depthMm, s.units)}`);
@@ -884,7 +884,7 @@ export class PlanRenderer {
     for (const sp of s.spaces ?? []) {
       if (sp.levelId !== s.levelId || (sp.tag.use === 'unassigned' && !sp.tag.name)) continue;
       const p = toScreen(this.view, sp.labelAt.x, sp.labelAt.y);
-      const name = sp.tag.name || spaceUseWord(sp.tag.use);
+      const name = sp.tag.name || roomWord(sp.tag);
       ctx.fillText(name, p.x, p.y + 15);
     }
   }

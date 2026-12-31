@@ -7,6 +7,7 @@
  * shows where to look, never a result. Missing data is never a pass.
  */
 import { clearOf, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { HABITABLE } from '@contain3r/engine';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
 import fl9 from '../../../../data/rules/us-fl/fbc-residential/9th-2026.json';
 import ibc from '../../../../data/rules/us/ibc/2024-containers.json';
@@ -125,7 +126,8 @@ const both = (a: boolean | null, b: boolean | null): boolean | null => (a === fa
 /** sizes are stored in whole millimetres: half of one is rounding, more is a real shortfall */
 const TOL = 0.5;
 
-const habitable = (r: RoomFacts) => ['living', 'bedroom', 'kitchen', 'theater'].includes(r.kind) || (r.kind === 'other' && !['storage', 'utility', 'circulation', 'laundry', 'bathroom', 'mudroom'].includes(r.room.tag.use));
+/** by the use in the room schedule, so that the plans and the checks mean the same rooms; a room nobody named may be lived in */
+const habitable = (r: RoomFacts) => HABITABLE.has(r.use) || r.use === 'unassigned';
 
 function measures(f: Facts): Record<string, () => Measure[]> {
   const d = f.d;
@@ -166,7 +168,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   return {
     'room-area': () => rooms.filter((r) => habitable(r) && r.kind !== 'kitchen').map((r) => ({ text: `${r.name}: ${area(r.areaMm2)}`, ok: (p) => r.areaMm2 >= p.minSqft! * SF })),
     'room-width': () => rooms.filter((r) => habitable(r) && r.kind !== 'kitchen').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
-    ceiling: () => ceiling(rooms.filter((r) => habitable(r) || r.room.tag.use === 'circulation')),
+    ceiling: () => ceiling(rooms.filter((r) => habitable(r) || r.use === 'circulation')),
     'ceiling-bath': () => ceiling(rooms.filter((r) => ['bathroom', 'laundry'].includes(r.kind))),
     'escape-count': () => bedrooms.map((r) => {
       const [ways, fixed] = [windows(r).filter((o) => !isFixed(o)), windows(r).filter(isFixed).length];
@@ -178,8 +180,8 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     'escape-sill': () => best((o) => -o.sillMm - (clearOf(o)?.fromMm ?? 0), (o) => (clearOf(o)?.fromMm !== undefined ? `opening part starts ${len(o.sillMm + clearOf(o)!.fromMm!)} above the floor, by its data sheet` : `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`), (o, p) => (o.sillMm + (clearOf(o)?.fromMm ?? 0) > p.maxIn! * IN + TOL ? false : isDoor(o) || clearOf(o)?.fromMm !== undefined ? true : null)),
     'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(opens(o).w)} × ${len(opens(o).h)}, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear width is not in the design'}`, ids: [o.id], ok: (p: Record<string, number>) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN)) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
     hall: () => [
-      ...rooms.filter((r) => r.room.tag.use !== 'circulation').flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}`, ok: (p: Record<string, number>) => h.widthMm + TOL >= p.minIn! * IN }))),
-      ...rooms.filter((r) => r.room.tag.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p: Record<string, number>) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
+      ...rooms.flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}`, ok: (p: Record<string, number>) => h.widthMm + TOL >= p.minIn! * IN }))),
+      ...rooms.filter((r) => r.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p: Record<string, number>) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
     ],
     'stair-width': () => stairs.map((s) => ({ text: `${s.label}: ${len(s.e.widthMm)}`, ids: [s.e.id], ok: (p) => s.e.widthMm + TOL >= p.minIn! * IN })),
     'stair-riser': () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers of ${len(s.g.riserMm)}`, ids: [s.e.id], ok: (p) => s.g.riserMm <= p.maxIn! * IN + TOL })),

@@ -47,8 +47,22 @@ export type DrawingPrecision = (typeof DRAWING_PRECISIONS)[number];
  * 10 mm short and 5 mm narrow), so a finer fraction would promise what no box keeps.
  */
 export const DEFAULT_PRECISION: DrawingPrecision = 8;
+let shown: DrawingPrecision | null = null;
+/**
+ * Every length written while `f` runs is to this fraction of an inch (metric: whole millimetres), whichever part of
+ * the program writes it: one set of plans never shows one size in two ways. `f` must not wait for anything.
+ */
+export function atPrecision<T>(precision: DrawingPrecision, f: () => T): T {
+  const before = shown;
+  shown = precision;
+  try {
+    return f();
+  } finally {
+    shown = before;
+  }
+}
 /** A length as printed on a drawing. Metric drawings are in whole millimetres whatever the precision. */
-export const formatDimension = (mm: number, units: UnitSystem, precision: DrawingPrecision = DEFAULT_PRECISION): string => (units === 'metric' ? (Number.isFinite(mm) ? String(Math.round(mm) || 0) : '—') : formatFtIn(mm, precision));
+export const formatDimension = (mm: number, units: UnitSystem, precision: DrawingPrecision = shown ?? DEFAULT_PRECISION): string => (units === 'metric' ? (Number.isFinite(mm) ? String(Math.round(mm) || 0) : '—') : formatFtIn(mm, precision));
 /** Largest difference between a string of `n` printed dimensions and its printed overall: half a step for each, and for the overall. */
 export const chainToleranceMm = (n: number, units: UnitSystem, precision: DrawingPrecision = DEFAULT_PRECISION): number => ((n + 1) * (units === 'metric' ? 1 : MM_PER_IN / precision)) / 2;
 
@@ -58,6 +72,7 @@ export function formatMetric(mm: number): string {
 }
 
 export function formatLength(mm: number, units: UnitSystem = 'imperial'): string {
+  if (shown) return `${formatDimension(mm, units, shown)}${units === 'metric' && Number.isFinite(mm) ? ' mm' : ''}`;
   return units === 'metric' ? formatMetric(mm) : formatFtIn(mm);
 }
 

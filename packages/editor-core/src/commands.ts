@@ -131,6 +131,7 @@ import {
   type Rotation,
   type Side,
   type SpaceTag,
+  ROOM_SORTS,
   type SpecId,
   type WallType,
   type Assembly,
@@ -1078,6 +1079,7 @@ export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after
       else
         d.spaces[key] = {
           use: tag.use,
+          ...(tag.sort && ROOM_SORTS[tag.sort].use === tag.use ? { sort: tag.sort } : {}),
           ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
           ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
           ...(tag.locked ? { locked: true } : {}),
@@ -1085,6 +1087,20 @@ export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after
       for (const [id, name] of circuits?.(current(d) as Design) ?? []) {
         const e = d.entities[id];
         if (e?.kind === 'device') e.circuit = name;
+      }
+    },
+  };
+}
+
+/** Write down what the rooms are taken for, so that moving furniture no longer changes it. What a person said stays. */
+export function keepRoomTypes(found: ReadonlyMap<string, Pick<SpaceTag, 'use' | 'sort'>>): Mutation {
+  return {
+    label: 'Keep room types',
+    recipe: (d) => {
+      for (const [key, t] of found) {
+        const had = d.spaces[key];
+        if (t.use === 'unassigned' || (had && had.use !== 'unassigned')) continue;
+        setSpaceTag(key, { ...(had ? (current(had) as SpaceTag) : {}), ...t }).recipe(d);
       }
     },
   };

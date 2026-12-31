@@ -12,8 +12,8 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | --- | --- | --- | --- |
 | 1 | Unify the design and validation engines | P0 | In progress |
 | 2 | Construction readiness dashboard | P0 | In progress |
-| 3 | Fix room detection and classification | P0 | Not compared yet |
-| 4 | Correct geometry and dimension calculations | P0 | Not compared yet |
+| 3 | Fix room detection and classification | P0 | Tested |
+| 4 | Correct geometry and dimension calculations | P0 | In progress |
 | 5 | Improve automatic floor plan design | P1 | Not compared yet |
 | 6 | Correct furniture placement and clearances | P1 | Not compared yet |
 | 7 | Improve kitchen and dining design | P1 | Not compared yet |
@@ -104,6 +104,11 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | --- | --- | --- | --- |
 | 1, 25 | Nothing is called correctable that only the owner can choose | Tested | `findings.ts`, `export-state.test.ts` |
 | 1, 63 | Missing information is answered where it is listed, with what each choice settles and brings | Tested | `MissingAnswer.tsx`, `build-plans.spec.ts` |
+| 3 | Storage and closets are not screened as habitable; plans and checks share one meaning | Tested | `snapshot.ts`, `checks/code.ts`, `room-types.test.ts` |
+| 3 | Room types a person chooses come before the furniture and stay in the file; types can be kept | Tested | `types.ts`, `commands.ts`, `room-types.test.ts` |
+| 3 | Areas by what they count as add up to the finished floor, in all samples; each room says its habitable part | Tested | `floorClasses`, `room-types.test.ts` |
+| 3 | No part of a room is “not known”; a room without a use says so on the plan | Tested | `buildplans.ts`, `room-types.test.ts` |
+| 4 | One fraction for every length in a set of plans, selectable; whole millimetres in metric | Tested | `units.ts`, `one-precision.test.ts` |
 | 20 | No strip of board thinner than 6 in where the piece before it can share its width | Tested | `shares.ts` |
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |

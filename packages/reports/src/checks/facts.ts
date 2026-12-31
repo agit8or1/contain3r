@@ -1,5 +1,5 @@
 /** What the checks need to know about each room, measured once from the design. */
-import { unitGlassMm2, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
+import { unitGlassMm2, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, doorOperation, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type OpeningEntity, type SpaceUse } from '@contain3r/model/v4';
 import { closetDoor, containerRect, containsPt, entityRect, facing, finishedRect, intersectionArea, openingHost, openingPlacement, wallObstacle, wallRuns, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { LIGHT, STAND_AT, STAND_MM, standingPlaces, designSnapshot, faceBuilds, roomKind, roomMix, roomOf, type RoomKind, type SnapHall } from '@contain3r/engine';
 
@@ -21,6 +21,8 @@ export interface RoomFacts {
   finished: Room | null;
   name: string;
   kind: RoomKind;
+  /** the use in the room schedule of the plans */
+  use: SpaceUse;
   /** people sleep in it: a bedroom, or a common room with a bed in the open */
   sleeps: boolean;
   furniture: FurnitureEntity[];
@@ -84,6 +86,7 @@ export function designFacts(d: Design): Facts {
       finished: sr.finished,
       name: sr.name,
       kind,
+      use: sr.use,
       sleeps: kind === 'bedroom' || roomMix(furniture, room.areaMm2).beds,
       furniture,
       devices,

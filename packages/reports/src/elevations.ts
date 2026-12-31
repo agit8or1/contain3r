@@ -5,7 +5,7 @@
  * of the lowest containers.
  */
 import { designSteelCuts, interiorSize, roomOf } from '@contain3r/engine';
-import { spaceUseWord, OPENING_DEFS, OUTDOOR_DEFS, containerDims, formatLength, levelElevationsMm, levelHeightsMm, stairRisers, type ContainerEntity, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { roomWord, OPENING_DEFS, OUTDOOR_DEFS, containerDims, formatLength, levelElevationsMm, levelHeightsMm, stairRisers, type ContainerEntity, type Design, type OutdoorEntity } from '@contain3r/model/v4';
 import { GUARD_HEIGHT_MM, POST_MM, outdoorSupports, supportIndex, type Supports, containerRect, entityRect, interiorRect, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Rect, type Room } from '@contain3r/geometry';
 import { atOne, dimensionString, type ComposeInput, type Part, type Prim } from '@contain3r/render2d';
 import { CUT, INK, STEEL, floorOf, line, text } from './sheetparts.js';
@@ -325,7 +325,7 @@ export function sectionParts(d: Design, rooms: readonly Room[]): Part[] {
         if ((x1 - x0) * k < 12) continue;
         const room = roomOf(rooms, e.levelId, on((x0 + x1) / 2));
         const m = P((x0 + x1) / 2, (floor + ceiling) / 2);
-        const name = room ? room.tag.name || (room.tag.use === 'unassigned' ? '' : spaceUseWord(room.tag.use)) : '';
+        const name = room ? room.tag.name || (room.tag.use === 'unassigned' ? '' : roomWord(room.tag)) : '';
         if (name && name.length * 1.1 < (x1 - x0) * k) labels.push(text(m.x, m.y - 1, name, 1.8));
         labels.push(text(m.x, m.y + 2, `${formatLength(ceiling - floor, d.units)} high`, 1.6));
       }

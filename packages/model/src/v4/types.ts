@@ -208,8 +208,12 @@ export type SpaceUse =
   | 'mudroom'
   | 'multi';
 
+/** a closer word for a room than its use; every rule goes by the use it belongs to */
+export type RoomSort = 'primary' | 'halfBath' | 'family' | 'theater' | 'study' | 'entry' | 'garage';
+
 export interface SpaceTag {
   use: SpaceUse;
+  sort?: RoomSort;
   name?: string;
   /**
    * The room's own floor finish, instead of its containers' floor: the takeoff lays this floor
@@ -418,5 +422,17 @@ export const SPACE_USES: SpaceUse[] = [
 ];
 /** what a room is called by its use alone, on a drawing or in a list */
 export const spaceUseWord = (use: SpaceUse): string => ({ guest: 'Guest bedroom', mudroom: 'Mudroom', multi: 'Multi-purpose room' } as Partial<Record<SpaceUse, string>>)[use] ?? use[0]!.toUpperCase() + use.slice(1);
+export const ROOM_SORTS: Readonly<Record<RoomSort, { use: SpaceUse; label: string }>> = {
+  primary: { use: 'bedroom', label: 'Primary bedroom' },
+  halfBath: { use: 'bathroom', label: 'Half bathroom' },
+  family: { use: 'living', label: 'Family room' },
+  theater: { use: 'living', label: 'Theater' },
+  study: { use: 'office', label: 'Study' },
+  entry: { use: 'circulation', label: 'Entry' },
+  garage: { use: 'storage', label: 'Garage' },
+};
+export const isRoomSort = (x: unknown): x is RoomSort => typeof x === 'string' && Object.hasOwn(ROOM_SORTS, x);
+/** what a room is called by what a person said it is */
+export const roomWord = (tag: Pick<SpaceTag, 'use' | 'sort'>): string => (tag.sort ? ROOM_SORTS[tag.sort].label : spaceUseWord(tag.use));
 /** a person said people sleep in it, behind a door */
 export const isBedroomUse = (use: SpaceUse): boolean => use === 'bedroom' || use === 'guest';

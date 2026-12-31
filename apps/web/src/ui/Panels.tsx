@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, V4_LIMITS, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceUse } from '@contain3r/model/v4';
-import { addLevel, deleteLevel, lockRoom, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
-import { openingSchedule, printed, renamedCircuits, roomSize } from '@contain3r/engine';
+import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, V4_LIMITS, ROOM_SORTS, isRoomSort, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceTag, type SpaceUse } from '@contain3r/model/v4';
+import { addLevel, deleteLevel, keepRoomTypes, lockRoom, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
+import { openingSchedule, printed, renamedCircuits, roomSize, type SnapRoom } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
@@ -96,6 +96,16 @@ export function LevelsPanel() {
   );
 }
 
+/** the type picked from the list: a use, or a closer word with the use it belongs to */
+function withType(tag: SpaceTag, x: string): SpaceTag {
+  if (isRoomSort(x)) return { ...tag, use: ROOM_SORTS[x].use, sort: x };
+  const next: SpaceTag = { ...tag, use: x as SpaceUse };
+  delete next.sort;
+  return next;
+}
+/** what the furniture says about a room nobody gave a type */
+const looksLike = (r: SnapRoom | undefined) => (r && r.basis === 'inferred' ? ` (looks like: ${(r.sort ? ROOM_SORTS[r.sort].label : spaceUseWord(r.use)).toLowerCase()})` : '');
+
 export function SpacesPanel() {
   const ed = useEditor();
   const plan = usePlan();
@@ -107,6 +117,7 @@ export function SpacesPanel() {
   const spaces = derived.spaces.filter((sp) => sp.levelId === s.activeLevelId);
   const diagonal = derived.diagonalWallIds.filter((id) => doc.entities[id]?.levelId === s.activeLevelId).length;
   const known = derived.snapRooms;
+  const guessed = rooms.flatMap((r) => { const k = known.get(r.key); return k && r.tag.use === 'unassigned' && k.use !== 'unassigned' ? [k] : []; });
   const total = rooms.reduce((a, r) => a + (known.get(r.key)?.usableMm2 ?? 0), 0);
   const len = printed(doc);
   const floorChoices = finishesFor('floor').filter((id) => FINISHES[id].category !== 'site');
@@ -155,10 +166,15 @@ export function SpacesPanel() {
                 </label>
               </td>
               <td>
-                <select aria-label={`Use of room ${i + 1}`} value={r.tag.use} onChange={(e) => ed.run(setSpaceTag(r.key, { ...r.tag, use: e.target.value as SpaceUse }, (after) => renamedCircuits(ed.store.doc, after)))} className="input room-use">
+                <select aria-label={`Use of room ${i + 1}`} value={r.tag.sort ?? r.tag.use} onChange={(e) => ed.run(setSpaceTag(r.key, withType(r.tag, e.target.value), (after) => renamedCircuits(ed.store.doc, after)))} className="input room-use">
                   {SPACE_USES.map((x) => (
                     <option key={x} value={x}>
-                      {x === 'unassigned' ? 'Not said' : spaceUseWord(x)}
+                      {x === 'unassigned' ? `Not said${looksLike(known.get(r.key))}` : spaceUseWord(x)}
+                    </option>
+                  ))}
+                  {Object.entries(ROOM_SORTS).map(([x, t]) => (
+                    <option key={x} value={x}>
+                      {t.label}
                     </option>
                   ))}
                 </select>
@@ -169,7 +185,7 @@ export function SpacesPanel() {
                   value={r.tag.floor?.id ?? ''}
                   onChange={(e) => {
                     const v = e.target.value;
-                    const rest = { use: r.tag.use, ...(r.tag.name ? { name: r.tag.name } : {}), ...(r.tag.locked ? { locked: true } : {}) };
+                    const rest = { use: r.tag.use, ...(r.tag.sort ? { sort: r.tag.sort } : {}), ...(r.tag.name ? { name: r.tag.name } : {}), ...(r.tag.locked ? { locked: true } : {}) };
                     ed.run(setSpaceTag(r.key, isFinishId(v) ? { ...rest, floor: { id: v } } : rest));
                   }}
                   className="input room-floor"
@@ -205,6 +221,14 @@ export function SpacesPanel() {
           </tfoot>
         )}
       </table>
+      {guessed.length > 0 && (
+        <p className="fine">
+          {guessed.length === 1 ? 'One room is' : `${guessed.length} rooms are`} named by what stands in {guessed.length === 1 ? 'it' : 'them'} and can change when furniture moves.{' '}
+          <button className="btn ghost small" onClick={() => ed.run(keepRoomTypes(new Map(guessed.map((k) => [k.key, { use: k.use, ...(k.sort ? { sort: k.sort } : {}) }]))))}>
+            Keep these room types
+          </button>
+        </p>
+      )}
       {diagonal > 0 && (
         <p className="fine warn-text">
           {diagonal} diagonal wall{diagonal > 1 ? 's do' : ' does'} not split rooms yet. Draw walls horizontal or vertical to split rooms.

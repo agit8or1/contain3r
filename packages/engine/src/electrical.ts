@@ -39,6 +39,7 @@ const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom'
 
 export function roomKind(room: Room, furniture: readonly FurnitureEntity[]): RoomKind {
   const has = (f: (t: string) => boolean) => furniture.some((x) => f(x.type));
+  if (room.tag.sort === 'theater') return 'theater';
   const said = SAID[room.tag.use];
   if (said) return said;
   const mix = roomMix(furniture, room.areaMm2);

@@ -34,7 +34,7 @@ import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
-import { SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, type Design, type Entity, type Level } from './types.js';
+import { ROOM_SORTS, SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, isRoomSort, type Design, type Entity, type Level } from './types.js';
 
 export interface Issue {
   level: 'error' | 'warning';
@@ -452,6 +452,7 @@ export function validateDesign(input: unknown): ValidateResult {
       if (k.length > 4096 || !SPACE_USES.includes(vo.use as never)) continue;
       spaces[k] = { use: vo.use as Design['spaces'][string]['use'] };
       if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
+      if (isRoomSort(vo.sort) && ROOM_SORTS[vo.sort].use === vo.use) spaces[k].sort = vo.sort;
       if (vo.locked === true) spaces[k].locked = true;
       if (vo.floor !== undefined) {
         const f = finishChoice.safeParse(vo.floor);

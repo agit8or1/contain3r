@@ -433,12 +433,14 @@ export function hvacPlan(d: Design): HvacPlan {
   const count: Record<string, number> = {};
   const devices = all.filter((e): e is DeviceEntity => e.kind === 'device' && e.type in TAG).sort((a, b) => (idx.get(a.levelId) ?? 0) - (idx.get(b.levelId) ?? 0) || a.cy - b.cy || a.cx - b.cx);
   const roomAt = new Map<string, Room | null>();
+  // the same floor as in the room schedule: between the finished faces
+  const finished = new Map(designSnapshot(d).rooms.map((r) => [r.key, r.usableMm2]));
   for (const e of devices) {
     const f = deviceDef(e.type).mount === 'wall' ? facing(e.rot) : { x: 0, y: 0 };
     const r = e.type === 'heatPump' ? null : roomOf(rooms, e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 });
     roomAt.set(e.id, r);
     const t = TAG[e.type]!;
-    units.push({ id: e.id, mark: `${t}${(count[t] = (count[t] ?? 0) + 1)}`, type: e.type, label: deviceDef(e.type).label, levelId: e.levelId, at: { x: e.cx, y: e.cy }, room: roomName(r), areaMm2: r?.areaMm2 ?? null });
+    units.push({ id: e.id, mark: `${t}${(count[t] = (count[t] ?? 0) + 1)}`, type: e.type, label: deviceDef(e.type).label, levelId: e.levelId, at: { x: e.cx, y: e.cy }, room: roomName(r), areaMm2: r ? (finished.get(r.key) ?? r.areaMm2) : null });
   }
   const handler = furniture.find((f) => f.type === 'hvac');
   if (handler) units.push({ id: handler.id, mark: 'AHU', type: 'hvac', label: 'Air handler (HVAC unit)', levelId: handler.levelId, at: { x: handler.cx, y: handler.cy }, room: roomName(roomOf(rooms, handler.levelId, { x: handler.cx, y: handler.cy })), areaMm2: null });

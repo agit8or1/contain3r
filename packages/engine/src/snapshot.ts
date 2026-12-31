@@ -18,6 +18,7 @@ import {
   CONTAINER_SPECS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  ROOM_SORTS,
   containerDims,
   containerLabel,
   formatArea,
@@ -28,6 +29,7 @@ import {
   type FurnitureEntity,
   type OpeningEntity,
   type OutdoorEntity,
+  type RoomSort,
   type SpaceUse,
   type WallEntity,
 } from '@contain3r/model/v4';
@@ -127,8 +129,11 @@ export const USE_LABELS: Readonly<Record<SpaceUse, string>> = {
   multi: 'Multi-purpose room',
 };
 /** living, sleeping, eating and cooking; baths, halls, closets, storage and utility spaces are not */
-const HABITABLE: ReadonlySet<SpaceUse> = new Set(['living', 'great', 'bedroom', 'kitchen', 'dining', 'office', 'guest', 'multi']);
-const SERVICE: ReadonlySet<SpaceUse> = new Set(['storage', 'mechanical', 'utility', 'closet', 'pantry', 'mudroom']);
+export const HABITABLE: ReadonlySet<SpaceUse> = new Set(['living', 'great', 'bedroom', 'kitchen', 'dining', 'office', 'guest', 'multi']);
+/** what floor counts as; the parts of all rooms add up to the finished floor */
+export type FloorClass = 'habitable' | 'circulation' | 'storage' | 'mechanical' | 'wet' | 'unknown';
+const CLASS_OF = (use: SpaceUse): FloorClass =>
+  HABITABLE.has(use) ? 'habitable' : use === 'circulation' || use === 'mudroom' ? 'circulation' : use === 'mechanical' || use === 'utility' ? 'mechanical' : use === 'bathroom' || use === 'laundry' ? 'wet' : use === 'unassigned' ? 'unknown' : 'storage';
 
 /** what a piece of furniture says about where it stands, strongest first */
 const SIGNS: readonly [SpaceUse, RegExp][] = [
@@ -177,9 +182,13 @@ export interface SnapZone {
   /** the container's own name, as the person wrote it */
   label: string;
   use: SpaceUse;
+  /** everything done in this part, by what stands in it; empty where nothing says more than the room does */
+  uses: SpaceUse[];
   areaMm2: number;
 }
 /** rooms people walk through on their way to others; the strip beside a bed is no hall */
+/** rooms with places for more than one thing */
+const MIXED: ReadonlySet<SpaceUse> = new Set(['unassigned', 'great', 'kitchen', 'dining', 'multi']);
 const SHARED: ReadonlySet<SpaceUse> = new Set(['unassigned', 'living', 'great', 'kitchen', 'dining', 'circulation', 'mudroom', 'multi']);
 export interface SnapHall extends FloorHall {
   /** “Entry hall”, “Hall 2” */
@@ -196,6 +205,8 @@ export interface SnapRoom {
   levelId: string;
   name: string;
   use: SpaceUse;
+  /** a closer word than the use: said by a person, or a theater, an entry … by what is in it */
+  sort: RoomSort | null;
   /** user: named or classified by a person; inferred: from the furniture and shape; none: not known */
   basis: 'user' | 'inferred' | 'none';
   /** inside the steel (typical interior), the room as rooms.ts finds it */
@@ -323,8 +334,20 @@ export interface LevelAreas {
   stairVoidMm2: number;
   conditionedMm2: number;
   habitableMm2: number;
-  /** storage, mechanical, closets, pantry */
-  serviceMm2: number;
+  /** hallways, entries and mudrooms, and the halls through open rooms */
+  circulationMm2: number;
+  /** storage, closets, pantry, garage */
+  storageMm2: number;
+  /** mechanical and utility rooms */
+  mechanicalMm2: number;
+  /** bathrooms and laundry */
+  wetMm2: number;
+  /** rooms nobody named and nothing explains; with the five above and the habitable floor this is the finished floor */
+  unknownMm2: number;
+  /** finished floor under furniture, fixtures and appliances */
+  furnishedMm2: number;
+  /** finished floor with nothing on it */
+  freeMm2: number;
   courtyardMm2: number;
   /** decks and patios outside the boxes (in a courtyard they lie on its area) */
   deckMm2: number;
@@ -375,7 +398,7 @@ export function planLabels(d: Design, precision?: DrawingPrecision): { levelId: 
   const s = designSnapshot(d);
   const len = (mm: number) => formatDimension(mm, d.units, precision);
   return [
-    ...s.rooms.flatMap((r) => (r.finished ? [{ levelId: r.levelId, lines: [`${r.mark} ${r.name}`, formatArea(r.usableMm2, d.units), roomSize(r, len)], mark: r.mark, rects: r.finished.rects, at: r.finished.labelAt }] : [])),
+    ...s.rooms.flatMap((r) => (r.finished ? [{ levelId: r.levelId, lines: [`${r.mark} ${r.name}${r.basis === 'none' ? ': use not said' : ''}`, formatArea(r.usableMm2, d.units), roomSize(r, len)], mark: r.mark, rects: r.finished.rects, at: r.finished.labelAt }] : [])),
     ...s.courtyards.map((y) => ({ levelId: y.levelId, lines: [`${y.mark} ${y.name}`, `${formatArea(y.areaMm2, d.units)}, outside`], mark: y.mark, rects: y.rects, at: { x: (y.bounds.minX + y.bounds.maxX) / 2, y: (y.bounds.minY + y.bounds.maxY) / 2 } })),
   ];
 }
@@ -504,12 +527,6 @@ function measure(d: Design): Snapshot {
     const narrow = f ? narrowestMm(f.rects) : 0;
     const [w, h] = f ? [f.widthMm, f.depthMm] : [0, 0];
     const members = room.containerIds.filter((id) => (room.floorByContainer[id] ?? 0) > 1);
-    const zones = members.length < 2 ? [] : members.map((id): SnapZone => {
-      const box = byId.get(id)!;
-      const here = fs.filter((x) => x.cx >= box.rect.minX && x.cx <= box.rect.maxX && x.cy >= box.rect.minY && x.cy <= box.rect.maxY);
-      const share = f?.floorByContainer[id] ?? 0;
-      return { containerId: id, label: box.label, use: inferUse(here, share, box.finished.W, share / Math.max(1, box.finished.W)), areaMm2: share };
-    });
     const said = room.tag.use !== 'unassigned';
     const guess = said ? room.tag.use : inferUse(fs, room.areaMm2, narrow, Math.max(w, h));
     // a room the stairs arrive in, with no more in it than shelves or a chair, is where people walk on from
@@ -517,6 +534,15 @@ function measure(d: Design): Snapshot {
     // and a small one with nothing but doors, one of them to the outside
     const entry = !landing && guess === 'unassigned' && !fs.length && room.areaMm2 < ENTRY_MM2 && (entries.get(room.levelId) ?? []).some((q) => room.rects.some((r) => q.x > r.minX && q.x < r.maxX && q.y > r.minY && q.y < r.maxY));
     const use = landing || entry ? 'circulation' : guess;
+    const sort: RoomSort | null = room.tag.sort ?? (said ? null : entry ? 'entry' : use === 'living' && fs.some((x) => /^theater/.test(x.type)) ? 'theater' : null);
+    const zones = members.length < 2 ? [] : members.map((id): SnapZone => {
+      const box = byId.get(id)!;
+      const here = fs.filter((x) => x.cx >= box.rect.minX && x.cx <= box.rect.maxX && x.cy >= box.rect.minY && x.cy <= box.rect.maxY);
+      const share = f?.floorByContainer[id] ?? 0;
+      // half a bedroom with no bed in it is still bedroom; only a room for many things is told apart by its parts
+      const own = !MIXED.has(use);
+      return { containerId: id, label: box.label, use: own ? use : inferUse(here, share, box.finished.W, share / Math.max(1, box.finished.W)), uses: own ? [] : signs(here), areaMm2: share };
+    });
     if (!f) issues.push({ code: 'finish', severity: 'error', levelId: room.levelId, ids: room.containerIds, text: 'The wall build-up leaves no floor in a room.' });
     return {
       key: room.key,
@@ -524,6 +550,7 @@ function measure(d: Design): Snapshot {
       levelId: room.levelId,
       name: room.tag.name ?? (landing ? 'Landing' : entry ? 'Entry' : ''),
       use,
+      sort,
       basis: room.tag.name || said ? 'user' : use === 'unassigned' ? 'none' : 'inferred',
       room,
       finished: f,
@@ -682,8 +709,14 @@ function measure(d: Design): Snapshot {
       partitionMm2: partition,
       stairVoidMm2: stair,
       conditionedMm2: sum(here, (r) => (r.conditioned ? r.usableMm2 : 0)),
-      habitableMm2: sum(here, habitable),
-      serviceMm2: sum(here, (r) => (SERVICE.has(r.use) ? r.usableMm2 : 0)),
+      habitableMm2: sum(here, (r) => floorClasses(r).habitable),
+      circulationMm2: sum(here, (r) => floorClasses(r).circulation),
+      storageMm2: sum(here, (r) => floorClasses(r).storage),
+      mechanicalMm2: sum(here, (r) => floorClasses(r).mechanical),
+      wetMm2: sum(here, (r) => floorClasses(r).wet),
+      unknownMm2: sum(here, (r) => floorClasses(r).unknown),
+      furnishedMm2: sum(here, (r) => r.furnishedMm2),
+      freeMm2: sum(here, (r) => Math.max(0, r.usableMm2 - r.furnishedMm2)),
       courtyardMm2: sum(env.courtyards, (y) => y.areaMm2),
       deckMm2: outside(at('deck')),
       patioMm2: outside(outdoor.filter((e) => e.levelId === l.id && e.type === 'patio').map((e) => entityRect(d, e)!)),
@@ -695,7 +728,7 @@ function measure(d: Design): Snapshot {
   const total = levels.reduce<LevelAreas>((t, l) => {
     for (const k of Object.keys(t) as (keyof LevelAreas)[]) if (typeof t[k] === 'number') (t as unknown as Record<string, number>)[k]! += l[k] as number;
     return t;
-  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, serviceMm2: 0, courtyardMm2: 0, deckMm2: 0, patioMm2: 0, terraceMm2: 0, coveredMm2: 0, groundMm2: 0 });
+  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, circulationMm2: 0, storageMm2: 0, mechanicalMm2: 0, wetMm2: 0, unknownMm2: 0, furnishedMm2: 0, freeMm2: 0, courtyardMm2: 0, deckMm2: 0, patioMm2: 0, terraceMm2: 0, coveredMm2: 0, groundMm2: 0 });
 
   /* consistency */
   checkBoxes(d, containers, issues);
@@ -725,15 +758,31 @@ function floorOfRoom(d: Design, f: Room, fs: readonly FurnitureEntity[], shared:
   return { ...u, halls: u.halls.map((h) => ({ ...h, name: h === entry ? 'Entry hall' : others > 1 ? `Hall ${++n}` : 'Hall' })) };
 }
 
-/** habitable floor of a room: an open room's laundry, hall and storage zones are left out */
-function habitable(r: SnapRoom): number {
-  if (!HABITABLE.has(r.use)) return 0;
-  const other = r.floor ? sum(r.floor.halls, (h) => h.areaMm2) + sum(r.floor.zones, (z) => (HABITABLE.has(z.use) ? 0 : z.areaMm2)) : 0;
-  return Math.max(0, r.usableMm2 - other);
+/** What the finished floor of a room counts as: the halls through an open room are circulation, its laundry or shelves are not habitable. */
+export function floorClasses(r: Pick<SnapRoom, 'use' | 'usableMm2' | 'floor'>): Record<FloorClass, number> {
+  const out: Record<FloorClass, number> = { habitable: 0, circulation: 0, storage: 0, mechanical: 0, wet: 0, unknown: 0 };
+  const own = CLASS_OF(r.use);
+  let left = r.usableMm2;
+  const take = (c: FloorClass, mm2: number) => {
+    const x = Math.min(left, mm2);
+    out[c] += x;
+    left -= x;
+  };
+  if (own === 'habitable' && r.floor) {
+    for (const h of r.floor.halls) take('circulation', h.areaMm2);
+    for (const z of r.floor.zones) if (CLASS_OF(z.use) !== 'habitable') take(CLASS_OF(z.use), z.areaMm2);
+  }
+  out[own] += left;
+  return out;
 }
 
 /** Names for rooms nobody named: “Primary bedroom”, “Bathroom 2”. A person's own names are kept as they are. */
 function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, floors: boolean) {
+  // what a person chose from the list comes before what the furniture says
+  for (const sort of Object.keys(ROOM_SORTS) as RoomSort[]) {
+    const mine = rooms.filter((r) => !r.name && r.room.tag.sort === sort);
+    mine.forEach((r, i) => (r.name = mine.length > 1 ? `${ROOM_SORTS[sort].label} ${i + 1}` : ROOM_SORTS[sort].label));
+  }
   // a room for watching films is a living space with a name of its own
   const theater = rooms.filter((r) => !r.name && r.use === 'living' && r.furniture.some((f) => /^theater/.test(f.type)));
   theater.forEach((r, i) => (r.name = theater.length > 1 ? `Theater ${i + 1}` : 'Theater'));

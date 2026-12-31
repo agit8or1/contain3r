@@ -49,6 +49,9 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   roomSize,
   supportPlan,
   USE_LABELS,
+  floorClasses,
+  type SnapRoom,
+  type SnapZone,
   type AirSystem,
   type AreaKey,
   type PriceBook,
@@ -59,7 +62,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   servicePoints,
   wiringRuns,
 } from '@contain3r/engine';
-import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -424,7 +427,10 @@ const FINISH_NOTE = {
   'insulation-design': 'Finished sizes are between the finished faces: inside the steel, less the layers of the insulation design.',
   assumed: `Finished sizes are between the finished faces. No insulation design is entered, so a wall lining of ${ASSUMED_LINING_MM} mm (2 1/2 in) and a ceiling of ${ASSUMED_CEILING_MM} mm (1 5/8 in) are ASSUMED.`,
 } as const;
-const ROOM_BASIS = { user: 'you', inferred: 'its furniture', none: 'not known' } as const;
+const ROOM_BASIS = { user: 'you', inferred: 'suggested by its furniture', none: 'use not said' } as const;
+/** a place in a room, not a room of its own */
+const PLACE_WORDS: Readonly<Record<SpaceUse, string>> = { ...USE_LABELS, living: 'Living', dining: 'Dining', office: 'Desk', bathroom: 'Bath', bedroom: 'Sleeping', mechanical: 'Equipment' };
+const MIXED_ROOMS: ReadonlySet<SpaceUse> = new Set(['unassigned', 'great', 'kitchen', 'dining', 'multi']);
 const AREAS: readonly [AreaKey, string, string][] = [
   ['nominalMm2', 'Nominal container area', 'Length × width by name, 40 × 8 ft: the figure containers are sold by'],
   ['groundMm2', 'Ground the building covers', 'All floors seen from above, counted once; courtyards, decks and patios are not in it'],
@@ -432,8 +438,14 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['enclosedMm2', 'Enclosed, inside the steel', 'Interior walls included'],
   ['finishedMm2', 'Finished usable floor', 'All rooms, between the finished faces, less openings over stairs'],
   ['conditionedMm2', 'Heated and cooled', 'Finished floor of the containers not marked as unheated'],
-  ['habitableMm2', 'Habitable', 'Living, sleeping, eating and cooking; rooms with no known use are left out'],
-  ['serviceMm2', 'Storage, closets and equipment', 'Part of the finished floor'],
+  ['habitableMm2', 'Habitable', 'Part of the finished floor: living, sleeping, eating, cooking and working, without the halls through these rooms'],
+  ['circulationMm2', 'Halls and entries', 'Part of the finished floor: hallways, landings, mudrooms, and the halls through open rooms'],
+  ['wetMm2', 'Bathrooms and laundry', 'Part of the finished floor'],
+  ['storageMm2', 'Storage and closets', 'Part of the finished floor'],
+  ['mechanicalMm2', 'Equipment rooms', 'Part of the finished floor'],
+  ['unknownMm2', 'Use not said', 'Part of the finished floor: rooms with no name and nothing in them that says what they are'],
+  ['furnishedMm2', 'Under furniture and fixtures', 'Of the finished floor, whatever the room; overlapping pieces once'],
+  ['freeMm2', 'Free floor', 'Finished floor with nothing standing on it'],
   ['partitionMm2', 'Interior walls', 'Floor under them'],
   ['shellMm2', 'Steel walls and linings', 'Gross floor area less the floor between the finishes'],
   ['stairVoidMm2', 'Open over stairs', 'Not usable floor'],
@@ -484,7 +496,7 @@ function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[
     {
       heading: 'Areas',
       pageBreak: true,
-      paragraphs: [FINISH_NOTE[s.finishBasis], 'Measured from the outline of each space, never from the rectangle around it. The gross floor area is the finished floor, the interior walls, the openings over stairs and the steel walls with their linings, added together.'],
+      paragraphs: [FINISH_NOTE[s.finishBasis], 'Measured from the outline of each space, never from the rectangle around it. The gross floor area is the finished floor, the interior walls, the openings over stairs and the steel walls with their linings, added together. The finished floor is the habitable floor, halls and entries, bathrooms and laundry, storage, equipment rooms and what has no use said, added together. The list of rooms says how much of each counts as habitable.'],
       table: {
         columns: [col('a', 'Area', 28), col('w', 'What it is', 60), ...(used.length > 1 ? used.map((l, n) => col(`l${n}`, l.name, 14)) : []), col('t', 'Whole building', 16)],
         rows: AREAS.filter(([k]) => s.total[k] > 0.5 || ['finishedMm2', 'habitableMm2'].includes(k)).map(([k, label, what]) => [label, what, ...(used.length > 1 ? used.map((l) => (k === 'groundMm2' ? '' : area(l[k]))) : []), area(s.total[k])]).concat([coverageRow(s, d, used.length)]),
@@ -573,6 +585,12 @@ function sayOnce(s: Section) {
 
 /** The whole set for a design. */
 export function buildPlans(i: BuildPlansInput): BuildPlans {
+  const precision = i.precision ?? DEFAULT_PRECISION;
+  // what is remembered of a design has its sizes to the usual fraction: another fraction starts from a fresh copy
+  const doc = precision === DEFAULT_PRECISION ? i.doc : { ...i.doc };
+  return atPrecision(precision, () => plansOf({ ...i, doc, precision }));
+}
+function plansOf(i: BuildPlansInput): BuildPlans {
   const d = i.doc;
   const date = i.at.toISOString().slice(0, 10);
   const parts = new Set<BuildPlanPart>(i.parts ?? (Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[]));
@@ -953,23 +971,26 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         rows: openings.map((o) => [o.mark, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall', o.datum.replace(/^[^,]*, /, ''), o.hostId ? len(o.from.near) : '—', o.hostId ? len(o.from.centre) : '—', `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm), len(o.headMm), o.type === 'cutout' ? 'as drawn' : o.rough ? `${len(o.rough.widthMm)} × ${len(o.rough.heightMm)}` : 'Missing: choose a product', o.type === 'cutout' ? '—' : productOf(o.id)]),
       },
     });
+    const habitableText = (r: SnapRoom) => { const a = floorClasses(r).habitable; return a > 0.5 ? formatArea(a, d.units) : '—'; };
     if (snap.rooms.length)
       sections.push({
         heading: 'Rooms',
         level: 2,
         paragraphs: [`${FINISH_NOTE[snap.finishBasis]} Width runs east to west, depth north to south. Ceilings are measured before beams, ducts and dropped ceilings, which are not in it.`],
         table: {
-          columns: [col('m', 'Mark', 6), col('r', 'Room', 24), col('b', 'Name from', 14), col('l', 'Floor', 11), col('a', 'Finished floor', 13), col('i', 'Inside the steel', 13), col('s', 'Width × depth between finishes', 26), col('n', 'Narrowest', 11), col('h', 'Ceiling', 11)],
-          rows: snap.rooms.map((r) => [r.mark, r.name, ROOM_BASIS[r.basis], levelName.get(r.levelId) ?? '', formatArea(r.usableMm2, d.units), formatArea(r.rawMm2, d.units), roomSize(r, len), r.narrowMm ? len(r.narrowMm) : '—', len(r.ceilingMm)]),
+          columns: [col('m', 'Mark', 6), col('r', 'Room', 24), col('b', 'Name from', 14), col('l', 'Floor', 11), col('a', 'Finished floor', 13), col('q', 'Of it habitable', 13), col('i', 'Inside the steel', 13), col('s', 'Width × depth between finishes', 26), col('n', 'Narrowest', 11), col('h', 'Ceiling', 11)],
+          rows: snap.rooms.map((r) => [r.mark, r.name, ROOM_BASIS[r.basis], levelName.get(r.levelId) ?? '', formatArea(r.usableMm2, d.units), habitableText(r), formatArea(r.rawMm2, d.units), roomSize(r, len), r.narrowMm ? len(r.narrowMm) : '—', len(r.ceilingMm)]),
         },
       });
-    const zoned = snap.rooms.filter((r) => r.zones.some((z) => z.use !== 'unassigned'));
-    if (zoned.length)
+    const parted = snap.rooms.filter((r) => r.zones.length);
+    // what a person calls the room comes before what the furniture says
+    const usedAs = (r: SnapRoom, z: SnapZone) => (z.uses.length ? z.uses.map((u, i) => (i ? PLACE_WORDS[u].toLowerCase() : PLACE_WORDS[u])).join(', ') : MIXED_ROOMS.has(r.use) ? 'Open floor' : r.sort ? ROOM_SORTS[r.sort].label : USE_LABELS[r.use]);
+    if (parted.length)
       sections.push({
-        heading: 'Areas within open rooms',
+        heading: 'Rooms over several containers',
         level: 2,
-        paragraphs: ['An open room over several containers, by container and by what stands in it. These areas are part of the room above, not in addition to it; the strips where walls were removed belong to the room only.'],
-        table: { columns: [col('m', 'Room', 24), col('c', 'Container', 10), col('u', 'Used as', 20), col('a', 'Finished floor', 14)], rows: zoned.flatMap((r) => r.zones.map((z) => [`${r.mark} ${r.name}`, cNo.get(z.containerId) ?? '', z.use === 'unassigned' ? 'Not known' : USE_LABELS[z.use], formatArea(z.areaMm2, d.units)])) },
+        paragraphs: ['The share of each container in a room that goes through more than one, and what is done there. These areas are part of the room above, not in addition to it; the strips where walls were removed belong to the room only.'],
+        table: { columns: [col('m', 'Room', 24), col('c', 'Container', 10), col('u', 'Used as', 30), col('a', 'Finished floor', 14)], rows: parted.flatMap((r) => r.zones.map((z) => [`${r.mark} ${r.name}`, cNo.get(z.containerId) ?? '', usedAs(r, z), formatArea(z.areaMm2, d.units)])) },
       });
     const open = snap.rooms.flatMap((r) => (r.floor && (r.floor.halls.length || r.floor.zones.length > 1) && r.zones.length ? [{ r, f: r.floor }] : []));
     if (open.length)
@@ -983,7 +1004,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
             const room = `${r.mark} ${r.name}`;
             const rest = ([['Open floor', f.openMm2], ['Corners too narrow to use', f.cornersMm2], ['Under other furniture and stairs', f.otherMm2]] as const).filter(([, a]) => a >= 0.05e6);
             return [
-              ...f.zones.map((z) => [room, `${USE_LABELS[z.use]} area`, formatArea(z.areaMm2, d.units), '', '']),
+              ...f.zones.map((z) => [room, `${PLACE_WORDS[z.use]} area`, formatArea(z.areaMm2, d.units), '', '']),
               ...f.halls.map((h) => [room, h.name, formatArea(h.areaMm2, d.units), len(h.widthMm), len(h.lengthMm)]),
               ...rest.map(([label, a]) => [room, label, formatArea(a, d.units), '', '']),
             ];
@@ -1031,7 +1052,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       pageBreak: true,
       paragraphs: [HVAC_NOTICE, ...hvacSummary(h), ...(open.length ? [`Open: ${open.join(' ')}`] : [])],
       table: {
-        columns: [col('m', 'Mark', 7), col('u', 'Unit', 34), col('l', 'Floor', 12), col('r', 'Room', 22), col('a', 'Room area', 12), col('o', 'Joined to', 10), col('n', 'Run', 12), col('s', 'Size', 20)],
+        columns: [col('m', 'Mark', 7), col('u', 'Unit', 34), col('l', 'Floor', 12), col('r', 'Room', 22), col('a', 'Finished floor', 12), col('o', 'Joined to', 10), col('n', 'Run', 12), col('s', 'Size', 20)],
         rows: h.units.map((u) => [u.mark, u.label, levelName.get(u.levelId) ?? '', u.room, u.areaMm2 === null ? '—' : formatArea(u.areaMm2, d.units), u.outdoor ?? '—', u.runMm ? len(u.runMm) : '—', 'By the contractor']),
       },
       figures: floors('hvac', 'M', levels.filter((l) => h.units.some((u) => u.levelId === l.id)), 'Heating, cooling and ventilation plan', (l) => ({ openingDims: false, clear: 9, key, notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) }), { enlarged: 'Enlarged heating, cooling and ventilation plan' }),
@@ -1062,7 +1083,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         heading: 'What the design gives for a load calculation',
         level: 2,
         paragraphs: [`No load is worked out and no unit is sized: that is ACCA Manual J and Manual S work, and Manual D for ducts, by the contractor. ${d.insulation ? 'The insulation chosen is in the construction sections.' : 'No insulation is chosen yet.'} Not known here: outdoor design temperatures, the values of windows and doors, and air leakage. North is the north of the plan.`],
-        table: { columns: [col('r', 'Room', 30), col('a', 'Floor area', 14), col('h', 'Ceiling', 12), col('n', 'Openings north', 14), col('e', 'East', 12), col('s', 'South', 12), col('w', 'West', 12)], rows: loadInputs(d).map((r) => [r.name, formatArea(r.areaMm2, d.units), len(r.ceilingMm), area(r.outsideOpenings.North), area(r.outsideOpenings.East), area(r.outsideOpenings.South), area(r.outsideOpenings.West)]) },
+        table: { columns: [col('r', 'Room', 30), col('a', 'Finished floor', 14), col('h', 'Ceiling', 12), col('n', 'Openings north', 14), col('e', 'East', 12), col('s', 'South', 12), col('w', 'West', 12)], rows: loadInputs(d).map((r) => [r.name, formatArea(r.areaMm2, d.units), len(r.ceilingMm), area(r.outsideOpenings.North), area(r.outsideOpenings.East), area(r.outsideOpenings.South), area(r.outsideOpenings.West)]) },
       });
   }
 
