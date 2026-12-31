@@ -259,19 +259,59 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   /* outdoor units on the ground, by the outside wall nearest what they serve */
   const heads = out.filter((e) => e.type === 'miniSplit');
   const units = central ? 1 : Math.ceil(heads.length / HVAC_PLAN.headsPerOutdoorUnit);
+  const served = central ? [all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'hvac')] : null;
+  outdoorPlaces(d, served ? [served] : units ? groupings(heads, units) : []).forEach((s, i) => put('heatPump', d.levels[0]!.id, s.p, s.rot, `Heat pump${units > 1 ? ` ${i + 1}` : ''}`));
+  return out;
+}
+
+/** Places for the outdoor units by the best of the ways to share out what they serve: the longest way first, then all of them together. */
+function outdoorPlaces(d: Design, shares: readonly (readonly (readonly { cx: number; cy: number }[])[])[]): { p: Pt; rot: Rotation }[] {
   const spots = outdoorSpots(d);
   const sun = inTheSun(d);
-  const placed: Pt[] = [];
-  for (let i = 0; i < units; i++) {
-    const mine = central ? all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type === 'hvac') : groupHeads(heads, units)[i]!;
-    if (!mine.length) continue;
-    const c = { x: mine.reduce((s, e) => s + e.cx, 0) / mine.length, y: mine.reduce((s, e) => s + e.cy, 0) / mine.length };
-    const s = spots.filter((q) => placed.every((p) => dist(p, q.p) > 1300)).sort((a, b) => dist(a.p, c) + sun(a.rot) - dist(b.p, c) - sun(b.rot))[0];
-    if (!s) continue;
-    placed.push(s.p);
-    put('heatPump', d.levels[0]!.id, s.p, s.rot, `Heat pump${units > 1 ? ` ${i + 1}` : ''}`);
+  const plan = (groups: readonly (readonly { cx: number; cy: number }[])[]) => {
+    const at: { p: Pt; rot: Rotation }[] = [];
+    let [longest, all] = [0, 0];
+    for (const mine of groups) {
+      if (!mine.length) continue;
+      let best: { q: (typeof spots)[number]; cost: number; max: number; sum: number } | null = null;
+      for (const q of spots) {
+        if (at.some((o) => dist(o.p, q.p) <= 1300)) continue;
+        const ways = mine.map((e) => Math.abs(e.cx - q.p.x) + Math.abs(e.cy - q.p.y));
+        const [max, sum] = [Math.max(...ways), ways.reduce((n, w) => n + w, 0)];
+        // half the longest and half the usual way, so that shade is worth as many feet of line as it says
+        const cost = (max + sum / ways.length) / 2 + sun(q.rot);
+        if (!best || cost < best.cost - 1) best = { q, cost, max, sum };
+      }
+      if (!best) continue;
+      at.push(best.q);
+      longest = Math.max(longest, best.max);
+      all += best.sum;
+    }
+    return { at, longest, all };
+  };
+  // a way more than a foot shorter is worth another grouping
+  return shares.map(plan).sort((a, b) => b.at.length - a.at.length || Math.round(a.longest / 300) - Math.round(b.longest / 300) || a.all - b.all)[0]?.at ?? [];
+}
+
+/** The longest line set of the home, and what it would be with one more outdoor unit; null where there is none. No product's limit is known here. */
+export function longestLineSet(d: Design, h: HvacPlan = hvacPlan(d)): { mark: string; outdoor: string; lengthMm: number; oneMoreMm: number | null } | null {
+  const lines = h.units.filter((u) => u.type === 'miniSplit' && u.runMm);
+  const top = [...lines].sort((a, b) => b.runMm! - a.runMm!)[0];
+  if (!top?.outdoor) return null;
+  const pumps = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && e.type === 'heatPump');
+  let oneMoreMm: number | null = null;
+  if (lines.length > pumps.length && d.levels[0]) {
+    const heads = lines.map((u) => ({ cx: u.at.x, cy: u.at.y }));
+    const at = outdoorPlaces(d, groupings(heads, pumps.length + 1));
+    if (at.length > pumps.length) {
+      const entities = { ...d.entities };
+      for (const e of pumps) delete entities[e.id];
+      at.forEach((s, i) => (entities[`more-${i}`] = { ...pumps[0]!, id: `more-${i}`, levelId: d.levels[0]!.id, cx: s.p.x, cy: s.p.y, rot: s.rot }));
+      const mm = Math.max(...hvacPlan({ ...d, entities }).units.map((u) => (u.type === 'miniSplit' ? (u.runMm ?? 0) : 0)));
+      if (mm < top.runMm! - 300) oneMoreMm = mm;
+    }
   }
-  return out;
+  return { mark: top.mark, outdoor: top.outdoor, lengthMm: top.runMm!, oneMoreMm };
 }
 
 /**
@@ -289,14 +329,17 @@ function inTheSun(d: Design): (rot: Rotation) => number {
 }
 const HOT: ReadonlySet<string> = new Set(['hot-humid', 'mixed-humid', 'dry']);
 
-/** indoor units shared out between outdoor units, neighbours together */
-function groupHeads<T extends { cx: number; cy: number }>(heads: readonly T[], units: number): T[][] {
-  const xs = heads.map((h) => h.cx);
-  const ys = heads.map((h) => h.cy);
-  const wide = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
-  const sorted = [...heads].sort((a, b) => (wide ? a.cx - b.cx || a.cy - b.cy : a.cy - b.cy || a.cx - b.cx));
-  const per = Math.ceil(sorted.length / units);
-  return Array.from({ length: units }, (_, i) => sorted.slice(i * per, (i + 1) * per));
+/** Ways to share indoor units out between outdoor units, neighbours together: along the home, and round it from every start. */
+function groupings<T extends { cx: number; cy: number }>(heads: readonly T[], units: number): T[][][] {
+  const per = Math.ceil(heads.length / units);
+  const cut = (sorted: readonly T[]) => Array.from({ length: units }, (_, i) => sorted.slice(i * per, (i + 1) * per));
+  const by = (f: (h: T) => number, g: (h: T) => number) => [...heads].sort((a, b) => f(a) - f(b) || g(a) - g(b));
+  const out = [cut(by((h) => h.cx, (h) => h.cy)), cut(by((h) => h.cy, (h) => h.cx))];
+  if (units < 2) return out.slice(0, 1);
+  const [mx, my] = [heads.reduce((n, h) => n + h.cx, 0) / heads.length, heads.reduce((n, h) => n + h.cy, 0) / heads.length];
+  const round = by((h) => Math.atan2(h.cy - my, h.cx - mx), (h) => h.cx);
+  for (let i = 0; i < heads.length; i++) out.push(cut([...round.slice(i), ...round.slice(0, i)]));
+  return out;
 }
 
 /**
@@ -400,6 +443,8 @@ export interface HvacUnit {
   outdoor?: string;
   /** its line set or run outdoors, mm */
   runMm?: number;
+  /** how far its line set goes up or down between the two units, mm */
+  liftMm?: number;
 }
 export interface HvacPlan {
   units: HvacUnit[];
@@ -424,7 +469,10 @@ export function hvacPlan(d: Design): HvacPlan {
   const all = Object.values(d.entities);
   const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture');
   const inRoom = new Map(rooms.map((r) => [r, furniture.filter((f) => f.levelId === r.levelId && roomOf(rooms, r.levelId, { x: f.cx, y: f.cy }) === r)]));
-  const names = new Map(designSnapshot(d).rooms.map((r) => [r.key, r.name]));
+  const known = designSnapshot(d).rooms;
+  const names = new Map(known.map((r) => [r.key, r.name]));
+  // the floor between the finished walls, as in the room schedule
+  const areas = new Map(known.map((r) => [r.key, r.usableMm2]));
   const roomName = (r: Room | null) => (r ? (names.get(r.key) ?? (r.tag.name || 'Room')) : 'Outdoors');
   const heights = levelHeightsMm(d);
   const idx = new Map(d.levels.map((l, i) => [l.id, i]));
@@ -433,14 +481,12 @@ export function hvacPlan(d: Design): HvacPlan {
   const count: Record<string, number> = {};
   const devices = all.filter((e): e is DeviceEntity => e.kind === 'device' && e.type in TAG).sort((a, b) => (idx.get(a.levelId) ?? 0) - (idx.get(b.levelId) ?? 0) || a.cy - b.cy || a.cx - b.cx);
   const roomAt = new Map<string, Room | null>();
-  // the same floor as in the room schedule: between the finished faces
-  const finished = new Map(designSnapshot(d).rooms.map((r) => [r.key, r.usableMm2]));
   for (const e of devices) {
     const f = deviceDef(e.type).mount === 'wall' ? facing(e.rot) : { x: 0, y: 0 };
     const r = e.type === 'heatPump' ? null : roomOf(rooms, e.levelId, { x: e.cx + f.x * 150, y: e.cy + f.y * 150 });
     roomAt.set(e.id, r);
     const t = TAG[e.type]!;
-    units.push({ id: e.id, mark: `${t}${(count[t] = (count[t] ?? 0) + 1)}`, type: e.type, label: deviceDef(e.type).label, levelId: e.levelId, at: { x: e.cx, y: e.cy }, room: roomName(r), areaMm2: r ? (finished.get(r.key) ?? r.areaMm2) : null });
+    units.push({ id: e.id, mark: `${t}${(count[t] = (count[t] ?? 0) + 1)}`, type: e.type, label: deviceDef(e.type).label, levelId: e.levelId, at: { x: e.cx, y: e.cy }, room: roomName(r), areaMm2: r ? (areas.get(r.key) ?? r.areaMm2) : null });
   }
   const handler = furniture.find((f) => f.type === 'hvac');
   if (handler) units.push({ id: handler.id, mark: 'AHU', type: 'hvac', label: 'Air handler (HVAC unit)', levelId: handler.levelId, at: { x: handler.cx, y: handler.cy }, room: roomName(roomOf(rooms, handler.levelId, { x: handler.cx, y: handler.cy })), areaMm2: null });
@@ -488,7 +534,33 @@ export function hvacPlan(d: Design): HvacPlan {
     if (h.outdoor || load.get(o)! >= share) continue;
     h.outdoor = o.mark;
     load.set(o, load.get(o)! + 1);
-    addLineSet(h, o, drop + rise(h.levelId, o.levelId));
+  }
+  // nearest first can leave the last one a long way to go: two change places, or one moves, where the longer of the ways gets shorter
+  const unitOf = (h: HvacUnit) => outdoor.find((o) => o.mark === h.outdoor)!;
+  const way = (h: HvacUnit, o: HvacUnit) => Math.abs(h.at.x - o.at.x) + Math.abs(h.at.y - o.at.y);
+  for (let again = outdoor.length > 1, n = 0; again && n < 50; n++) {
+    again = false;
+    for (const a of heads) {
+      const from = unitOf(a);
+      const to = outdoor.find((o) => o !== from && load.get(o)! < HVAC_PLAN.headsPerOutdoorUnit && way(a, o) < way(a, from) - 300);
+      if (to) {
+        a.outdoor = to.mark;
+        load.set(from, load.get(from)! - 1);
+        load.set(to, load.get(to)! + 1);
+        again = true;
+        continue;
+      }
+      const b = heads.find((x) => x.outdoor !== a.outdoor && Math.max(way(a, unitOf(x)), way(x, unitOf(a))) < Math.max(way(a, unitOf(a)), way(x, unitOf(x))) - 300);
+      if (b) {
+        [a.outdoor, b.outdoor] = [b.outdoor!, a.outdoor!];
+        again = true;
+      }
+    }
+  }
+  for (const h of heads) {
+    if (!h.outdoor) continue;
+    h.liftMm = drop + rise(h.levelId, unitOf(h).levelId);
+    addLineSet(h, unitOf(h), h.liftMm);
   }
   if (handler) {
     const a = units.find((u) => u.id === handler.id)!;

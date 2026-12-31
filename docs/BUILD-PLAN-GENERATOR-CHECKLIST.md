@@ -18,15 +18,15 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 6 | Correct furniture placement and clearances | P1 | In progress |
 | 7 | Improve kitchen and dining design | P1 | In progress |
 | 8 | Bedroom egress, light and ventilation | P1 | In progress |
-| 9 | Structural container modifications | P1 | Not compared yet |
+| 9 | Structural container modifications | P1 | In progress |
 | 10 | Foundation and site system | P1 | Not compared yet |
-| 11 | Courtyard drainage and water management | P1 | Not compared yet |
+| 11 | Courtyard drainage and water management | P1 | In progress |
 | 12 | Roof design and weather protection | P1 | Not compared yet |
 | 13 | Insulation and non-penetrating interior walls | P1 | Not compared yet |
-| 14 | Interior framing and pocket doors | P1 | Not compared yet |
+| 14 | Interior framing and pocket doors | P1 | In progress |
 | 15 | Electrical system corrections | P1 | Not compared yet |
-| 16 | Plumbing system corrections | P1 | Not compared yet |
-| 17 | Hvac and ventilation corrections | P1 | Not compared yet |
+| 16 | Plumbing system corrections | P1 | In progress |
+| 17 | Hvac and ventilation corrections | P1 | In progress |
 | 18 | Multi-trade collision detection | P1 | Not compared yet |
 | 19 | Florida building code screening | P1 | Not compared yet |
 | 20 | Material takeoff and cutting optimizer | P0 | In progress |
@@ -114,6 +114,13 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 8 | An escape window into a closed courtyard is not taken for a way out; whole-unit sizes stay unproven until a data sheet is entered | Tested | `checks/code.ts`, `room-types.test.ts` |
 | 6 | A way between furniture is an aisle, not a hallway, before a code rule is applied; seat rows have a target | Tested | `checks/code.ts`, `livability.ts`, `room-types.test.ts` |
 | 7 | Bins at the front door are remarked on | Tested | `livability.ts` |
+| 21 | A removed wall is priced by its length, from its two sources; the lengths they are taken at are stated as an assumption | Tested | `cost-averages.ts`, `costs.test.ts` |
+| 21 | The total says it is incomplete, and work no source prices is named with its quantity, never as nothing | Tested | `costs.ts`, `costs.test.ts` |
+| 21 | Cost per gross, finished, heated and habitable square foot, each with its area | Tested | `costs.ts`, `costs.test.ts` |
+| 9 | Logical openings and physical cuts apart, each cut with its own ID, place, size and distance to the corner posts and the inside top | Tested | `snapshot.ts`, `snapshot.test.ts` |
+| 9 | S5 to S7: the size drawn, each cut and what is open through both walls are printed apart | Tested | `buildplans.ts`, `snapshot.test.ts` |
+| 9 | Rough and finished size of each opening, temporary support, corrugation, engineer's reference for each cut | Not started | |
+| 64 | A deploy from another checkout puts the server program where the service runs it | Implemented | `scripts/deploy.mjs`; no deploy has used it yet |
 | 20 | No strip of board thinner than 6 in where the piece before it can share its width | Tested | `shares.ts` |
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |
@@ -125,3 +132,21 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 2 | One table of settled and applicable points for the screen and the plans, without a percentage | Tested | `readiness.ts`, `readiness.test.ts`, `checks.spec.ts` |
 | 2 | Five kinds of document, and what is open before the next one | Tested | `documentClass()`, `readiness.test.ts` |
 | 2 | Unresolved points on the cover, with the drainage of the courtyard and the steel by name | In progress | they are on the summary page |
+| 14 | One framing model for the drawing, the stud schedule and the takeoff: height of the container, spacing and plates of the chosen assembly | Tested | `framing.ts`, `buildplans.test.ts`, `takeoff-v2.golden.test.ts` |
+| 14 | The pocket of a pocket door is kept free of studs, has a header over it, and is checked for its length; walls that end against it are named | Tested | `framing.ts`, `buildplans.ts`, `buildplans.test.ts` |
+| 14 | Corner and intersection studs, blocking and backing for cabinets and fixtures, stud cutting list | Not started | |
+| 14 | Rough opening of the pocket kit chosen | Requires external information | product data |
+| 21 | Separate low, expected and high totals for building work, things bought, delivery and crane, site, utilities, fees and tax; unknown ones have no figure | Tested | `costs.ts`, `costs.test.ts` |
+| 21 | Materials and labor apart | Requires external information | the published prices have both in one figure |
+| 21 | Owner-builder, subcontracted and general-contractor scenarios; optional improvements apart | Not started | |
+| 11 | Courtyard: surface, step below the sills, fall, drains, overflow, cleaning opening and who sized it can be entered; gallons per inch of rain, roof water and doors onto it are worked out; what is missing or cannot work is a finding and on the roof plan | Tested | `courtyard-water.ts`, `courtyard-water.test.ts`, `weatherproofing.test.ts` |
+| 11 | Sizes of drains and pipes | Requires external information | needs the rainfall of the place and the height of the outlet |
+| 11 | Price of the courtyard's drainage | Requires external information | no published rate on record; named in the estimate as not in the total |
+| 11 | Courtyard section detail, waterproofing at the walls, low point and direction of the fall, rainfall as a figure of its own, 576 against 575.8 sq ft explained | Not started | |
+| 17 | Outdoor units and what each serves are chosen for the shortest longest line set; the Pinwheel's goes from 72 to under 55 ft | Tested | `hvac.ts`, `line-sets.test.ts` |
+| 17 | Each line set with its length and rise, the longest named, and what one more outdoor unit would change; no limit of equipment is claimed | Tested | `buildplans.ts`, `line-sets.test.ts` |
+| 17 | Floor area beside each unit is that of the room schedule | Tested | `hvac.ts`, `line-sets.test.ts` |
+| 17 | Limits of length and height, pairing and capacity | Requires external information | equipment data |
+| 17 | Fall of condensate lines, humidity control, whole-house ventilation rate | Not started | |
+| 16 | Elevation of the sewer or septic inlet and its distance can be entered; the fall there is and the fall needed are worked out, and too little is a finding | Tested | `conditions.ts`, `drain-space.ts`, `surroundings.test.ts` |
+| 16 | Vents, condensate and recirculation drawn; crossings of rails and joists with an approved provision | Not started | |

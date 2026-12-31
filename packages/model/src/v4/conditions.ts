@@ -51,6 +51,8 @@ export const CONDITIONS = {
   drainage: text('lot', 'Where rain water goes'),
   waterSupply: choice('utilities', 'Water', 'Public, at the lot', 'Public, to be extended', 'Well', 'None yet'),
   sewer: choice('utilities', 'Sewer', 'Public, at the lot', 'Public, to be extended', 'Septic system', 'None yet'),
+  sewerFt: number('utilities', 'Elevation of the sewer or septic inlet, bottom of the pipe', 'ft', -500, 15000, 0.1),
+  sewerAwayFt: number('utilities', 'Length of pipe from the home to that inlet', 'ft', 0, 5000, 1),
   power: choice('utilities', 'Electricity', 'At the lot', 'To be extended', 'Off grid', 'None yet'),
   gas: choice('utilities', 'Gas', 'Public, at the lot', 'Tank', 'Not used'),
 } as const satisfies Record<string, Def>;

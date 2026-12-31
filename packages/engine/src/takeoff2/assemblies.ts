@@ -378,14 +378,14 @@ function studWall(id: string, slot: string, label: string, spacing: number, f: {
       ...TRIM,
     },
     [
-      L(f.stud, f.studLabel, 'ea', 'ceil(L*12/studSpacing_in) + 1 + 2*nOpenings + 2*nWide', 'framing', f.csi, {
+      L(f.stud, f.studLabel, 'ea', 'studs', 'framing', f.csi, {
         waste: 'waste_framing',
         confidence: 'derived',
-        assumptions: ['Two extra studs per opening, two more for openings wider than 4 ft.', 'No corner or intersection studs: add them where walls meet.'],
+        assumptions: ['Counted on the framing drawn for the wall: two studs beside each side of an opening, none in the pocket of a pocket door.', 'No corner or intersection studs: add them where walls meet.'],
       }),
       L(f.plate, f.plateLabel, 'lf', 'plates*L', 'framing', f.csi, { waste: 'waste_framing', confidence: 'derived' }),
       L('fastener.plate-anchor', 'Bottom plate/track fasteners', 'ea', 'ceil(L*12/anchorSpacing_in) + 1', 'framing', '06 05 23', { confidence: 'derived' }),
-      L('framing.header', 'Opening headers (non-load-bearing)', 'lf', 'openingWidth + nOpenings*headerBearing_in/12', 'framing', '06 11 00', {
+      L('framing.header', 'Opening headers (non-load-bearing)', 'lf', 'openingWidth + pocketWidth + nOpenings*headerBearing_in/12', 'framing', '06 11 00', {
         when: 'nOpenings',
         rounding: 'none',
         confidence: 'derived',
@@ -1341,6 +1341,8 @@ export const SUBJECT_FACTS: Record<SubjectKind, Record<string, string>> = {
     openingWidth: 'total opening width, ft',
     openingArea: 'total opening area, sf',
     doorWidth: 'total door width, ft',
+    studs: 'studs of wall height to buy, from the framing drawn for the wall',
+    pocketWidth: 'total width of the pockets doors slide into, ft',
   },
   opening: {
     w: 'width (rough opening when a product gives one), ft',

@@ -57,6 +57,7 @@ import {
   type Sealant,
   type SealantProduct,
   type WeatherproofingDesign,
+  type YardDrainage,
   type RoofingDesign,
   type RoofOverride,
   type RoofLowSide,
@@ -2280,6 +2281,8 @@ export function setWeatherproofingOptions(o: {
   preserveWeeps?: boolean;
   roofDrainage?: boolean;
   courtyardDrainage?: boolean;
+  /** fields of the courtyard's drainage; undefined removes one */
+  yard?: Partial<YardDrainage>;
   wallProfile?: CorrugationProfile | null;
   roofProfile?: CorrugationProfile | null;
 }): Mutation {
@@ -2289,10 +2292,15 @@ export function setWeatherproofingOptions(o: {
       else wp.exposure = o.exposure;
     }
     if (o.preserveWeeps !== undefined) wp.preserveWeeps = o.preserveWeeps;
-    if (o.roofDrainage !== undefined || o.courtyardDrainage !== undefined) {
+    if (o.roofDrainage !== undefined || o.courtyardDrainage !== undefined || o.yard) {
       const dr = { ...(wp.drainage ?? {}) };
       if (o.roofDrainage !== undefined) dr.roof = o.roofDrainage;
       if (o.courtyardDrainage !== undefined) dr.courtyards = o.courtyardDrainage;
+      if (o.yard) {
+        const yard = { ...(dr.yard ?? {}), ...o.yard };
+        for (const k of Object.keys(yard) as (keyof YardDrainage)[]) if (yard[k] === undefined) delete yard[k];
+        dr.yard = yard;
+      }
       wp.drainage = dr;
     }
     for (const k of ['wallProfile', 'roofProfile'] as const) {

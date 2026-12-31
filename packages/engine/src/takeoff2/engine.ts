@@ -47,6 +47,7 @@ import {
   type TakeoffUnit,
   type WallEntity,
 } from '@contain3r/model/v4';
+import { frameWall, hostOfWall, type WallFrame } from '../framing.js';
 import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, sideNames, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
 import { insulationAssemblyFor } from '../insulation.js';
 import { connectionFacts, cutGeometry, memberFacts } from '../structure.js';
@@ -360,6 +361,19 @@ const FURNITURE_SLOTS = new Set(SLOTS.filter((s) => s.subject === 'furniture').m
 
 /* ------------------------------------------------------------------ subjects */
 
+/** The framing of one interior wall as the quantities count it, with the assembly chosen for it. Null where it has none (finish left out). */
+export function wallFrame(doc: Design, w: WallEntity): { frame: WallFrame; assembly: Assembly } | null {
+  const slot = w.type === 'partition' ? 'wall.partition' : 'wall.interior';
+  const r = resolver(doc.takeoff)(slot, w.id);
+  if (!r) return null;
+  const prm = effectiveParams(r.assembly, doc.takeoff?.overrides);
+  const es = Object.values(doc.entities);
+  const host = hostOfWall(w, es.filter((e): e is ContainerEntity => e.kind === 'container'));
+  const H = host ? interiorSize(host).H : (prm.defaultHeight_ft?.value ?? 8) * 304.8;
+  const ops = es.filter((e): e is OpeningEntity => e.kind === 'opening' && e.hostId === w.id);
+  return { frame: frameWall(w, ops, H, Math.max(1, prm.studSpacing_in?.value ?? 16) * 25.4, prm.plates?.value ?? 2), assembly: r.assembly };
+}
+
 function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: readonly Room[] | undefined): Subject[] {
   /* insulation design (milestone 5): its compiled assembly is each container's default interior */
   const ins = doc.insulation;
@@ -607,12 +621,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const slot = w.type === 'partition' ? 'wall.partition' : 'wall.interior';
     // the container most of it stands in: the middle of a wall that goes from one into the next lies in the seam
     const wr: Rect = { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minY: Math.min(w.y1, w.y2), maxY: Math.max(w.y1, w.y2) };
-    const inside = (c: ContainerEntity) => {
-      const q = containerRect(c);
-      const [dx, dy] = [Math.min(wr.maxX, q.maxX) - Math.max(wr.minX, q.minX), Math.min(wr.maxY, q.maxY) - Math.max(wr.minY, q.minY)];
-      return dx < 0 || dy < 0 ? 0 : Math.hypot(dx, dy);
-    };
-    const host = (grids.get(w.levelId)?.near(wr) ?? []).map((c) => ({ c, mm: inside(c) })).filter((x) => x.mm > 1).sort((p, q) => q.mm - p.mm || p.c.id.localeCompare(q.c.id))[0]?.c;
+    const host = hostOfWall(w, grids.get(w.levelId)?.near(wr) ?? []) ?? undefined;
     const hostH = host ? interiorSize(host).H : null;
     const ops = hosted.get(w.id) ?? [];
     const { rs, deps } = use(w.id, [slot]);
@@ -629,8 +638,12 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
         const H = hostH ?? (prm.defaultHeight_ft?.value ?? 8) * 304.8;
         const doors = ops.filter(isDoor);
+        const frame = frameWall(w, ops, H, Math.max(1, prm.studSpacing_in?.value ?? 16) * 25.4, prm.plates?.value ?? 2);
+        const pockets = frame.openings.flatMap((o) => (o.pocket ? [o.pocket.to - o.pocket.from] : []));
         return {
           values: {
+            studs: fv(frame.buy, 'ea', 'the framing drawn for this wall: full studs, those beside openings, and whole studs the short ones are cut from'),
+            pocketWidth: fv(ft(pockets.reduce((s, x) => s + x, 0)), 'ft', `${pockets.length} pocket(s) a door slides into`),
             L: fv(ft(len), 'ft', 'wall length (end to end)'),
             H: fv(ft(H), 'ft', host ? `interior height of ${name(host)} (${interiorSize(host).status})` : 'defaultHeight_ft (the wall is not inside a container)'),
             nOpenings: fv(ops.length, 'ea', 'openings in this wall'),

@@ -62,6 +62,7 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'weather.deck-on-roof': { applies: 'Open decks that lie on a container below.', needs: 'The decks, the roofs over them and the containers below.' },
   'weather.deck-at-wall': { applies: 'Open decks beside a container on the same floor.', needs: 'The decks, the roofs over them and the containers.' },
   'weather.courtyard-drainage': { applies: 'Designs that enclose a courtyard.' },
+  'weather.courtyard-details': { applies: 'Designs that enclose a courtyard whose drainage is planned.', needs: 'The surface, step, fall, drains, overflow and cleaning opening entered under Weatherproofing, and where the water goes.' },
   'site.open': { needs: 'Nothing: it lists what was not entered.' },
 };
 export const ruleFacts = (rule: string, category: FindingCategory): RuleFacts => ({

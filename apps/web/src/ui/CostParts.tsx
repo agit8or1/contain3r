@@ -48,7 +48,7 @@ export function BarTable({ id, head, rows, total }: { id: string; head: string; 
         {rows.map((r) => {
           const share = total > 0 ? `${((r.cents / total) * 100).toFixed(1)} % of the total` : '';
           return (
-            <tr key={r.key} data-key={r.key}>
+            <tr key={`${r.key} ${r.label}`} data-key={r.key}>
               <td>
                 {r.label}
                 {r.note && <span className="fine"> {r.note}</span>}

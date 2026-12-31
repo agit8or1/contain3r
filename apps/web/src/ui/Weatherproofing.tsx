@@ -43,6 +43,11 @@ import {
   type ProtectionSystem,
   type ProtectionTemplate,
   type WeatherproofingDesign,
+  YARD_OVERFLOWS,
+  YARD_OVERFLOW_LABELS,
+  YARD_SURFACES,
+  YARD_SURFACE_LABELS,
+  type YardDrainage,
 } from '@contain3r/model/v4';
 import {
   addPenetration,
@@ -84,6 +89,45 @@ function patch<T extends object>(o: T, more: Partial<T>): T {
   const n = { ...o, ...more } as T;
   for (const k of Object.keys(more) as (keyof T)[]) if (more[k] === undefined) delete n[k];
   return n;
+}
+
+/** How the courtyard is drained; what is left empty stays on the list of what is open. */
+function YardFields({ yard, metric, save }: { yard: YardDrainage; metric: boolean; save: (y: Partial<YardDrainage>) => void }) {
+  const unit = metric ? 10 : 25.4;
+  return (
+    <div className="row" id="wp-yard">
+      <label>
+        Courtyard surface{' '}
+        <select id="wp-yard-surface" value={yard.surface ?? ''} onChange={(e) => save({ surface: YARD_SURFACES.find((x) => x === e.target.value) })}>
+          <option value="">Not chosen</option>
+          {YARD_SURFACES.map((x) => (
+            <option key={x} value={x}>
+              {YARD_SURFACE_LABELS[x]}
+            </option>
+          ))}
+        </select>
+      </label>{' '}
+      <Num label="Below the door sills" unit={metric ? 'cm' : 'in'} step={0.25} max={metric ? 200 : 78} value={yard.stepMm === undefined ? undefined : Math.round((yard.stepMm / unit) * 100) / 100} onSave={(v) => save({ stepMm: v === undefined ? undefined : v * unit })} />{' '}
+      <Num label="Fall to the drain" unit="%" step={0.5} max={50} value={yard.fallPct} onSave={(v) => save({ fallPct: v })} />{' '}
+      <Num label="Drains" step={1} max={50} value={yard.drains} onSave={(v) => save({ drains: v === undefined ? undefined : Math.round(v) })} />{' '}
+      <label>
+        When a drain is blocked{' '}
+        <select id="wp-yard-overflow" value={yard.overflow ?? ''} onChange={(e) => save({ overflow: YARD_OVERFLOWS.find((x) => x === e.target.value) })}>
+          <option value="">Not decided</option>
+          {YARD_OVERFLOWS.map((x) => (
+            <option key={x} value={x}>
+              {YARD_OVERFLOW_LABELS[x]}
+            </option>
+          ))}
+        </select>
+      </label>{' '}
+      <Check label="Pipe can be cleaned from an opening" value={yard.cleanout} onSave={(v) => save({ cleanout: v || undefined })} />{' '}
+      <label>
+        Sized by, for which rainfall{' '}
+        <input id="wp-yard-by" maxLength={300} defaultValue={yard.designedBy ?? ''} key={yard.designedBy ?? ''} onBlur={(e) => e.target.value.trim() !== (yard.designedBy ?? '') && save({ designedBy: e.target.value.trim() || undefined })} />
+      </label>
+    </div>
+  );
 }
 
 export function WeatherproofingSection() {
@@ -156,9 +200,10 @@ export function WeatherproofingSection() {
           <Check label="Roof drainage designed" value={wp.drainage?.roof} onSave={(v) => run(setWeatherproofingOptions({ roofDrainage: v }))} />
         </span>{' '}
         <span id="wp-drain-yard">
-          <Check label={`Courtyard drainage designed${survey.courtyards ? ` (${survey.courtyards})` : ''}`} value={wp.drainage?.courtyards} onSave={(v) => run(setWeatherproofingOptions({ courtyardDrainage: v }))} />
+          <Check label={`Courtyard drainage planned${survey.courtyards ? ` (${survey.courtyards})` : ''}`} value={wp.drainage?.courtyards} onSave={(v) => run(setWeatherproofingOptions({ courtyardDrainage: v }))} />
         </span>
       </div>
+      {survey.courtyards > 0 && wp.drainage?.courtyards && <YardFields yard={wp.drainage.yard ?? {}} metric={u === 'metric'} save={(yard) => run(setWeatherproofingOptions({ yard }))} />}
       {err && (
         <div className="note bad" role="alert">
           {err}

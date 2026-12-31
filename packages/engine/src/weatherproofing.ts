@@ -14,6 +14,7 @@
  * specification"), never zero. Labour and equipment are priced from the quantities by the rate
  * library (per lf, sf or item), never by a built-in rate.
  */
+import { courtyardWater } from './courtyard-water.js';
 import {
   COAT_LABELS,
   FLASHING_METAL_LABELS,
@@ -376,6 +377,7 @@ export type WeatherproofingWarningCode =
   | 'missing-flashing'
   | 'roof-drainage'
   | 'courtyard-drainage'
+  | 'courtyard-details'
   | 'weeps'
   | 'incompatible'
   | 'unprotected-penetration'
@@ -416,6 +418,12 @@ export function weatherproofingWarnings(doc: Design): WeatherproofingWarning[] {
   if (s.roofMm2 > 0 && !wp.drainage?.roof && !doc.roofing)
     w('roof-drainage', 'warning', `Potential water accumulation: ${(s.roofMm2 / SF).toFixed(0)} sf of container roof is nearly flat and no roof drainage is recorded (slope, drains or a roof over it; milestone 8).`);
   if (s.courtyards > 0 && !wp.drainage?.courtyards) w('courtyard-drainage', 'warning', `Missing courtyard drainage: ${s.courtyards} courtyard(s) enclosed by containers need a drainage provision.`);
+  // the mark alone is no design: what is not entered stays open, and what cannot work is said
+  if (wp.drainage?.courtyards)
+    for (const y of courtyardWater(doc)) {
+      for (const f of y.faults) w('courtyard-details', 'warning', `Courtyard drainage: ${f}`);
+      if (y.missing.length) w('courtyard-details', 'warning', `Courtyard drainage is planned but not designed. Not entered: ${y.missing.join('; ')}. Every inch of rain is about ${Math.round(y.galPerInch)} gallons in it${y.doors.length ? `, and ${y.doors.length} door${y.doors.length === 1 ? ' opens' : 's open'} onto it` : ''}.`);
+    }
   if (wp.preserveWeeps === false) w('weeps', 'warning', 'Drainage paths sealed: window sills are sealed all round, which can trap water behind the sealant. Keep weep and drainage paths open.');
   const fi = wp.joints['floor-intersection'];
   const cavity = Object.values(doc.insulation?.systems ?? {}).some((sys) => sys.layers.some((l) => l.kind === 'ventilated-cavity' && l.enabled));
