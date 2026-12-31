@@ -1,12 +1,12 @@
 /** Design health (directive sections 15 and 28): explicit states, never a pass for what is not known, one source for all. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
 import { detectRooms, detectSpaces } from '@contain3r/geometry';
-import { computeTakeoffV2 } from '@contain3r/engine';
+import { computeTakeoffV2, designSnapshot } from '@contain3r/engine';
 import { buildPlans } from '../src/buildplans.js';
 import { designCheck } from '../src/checks/check.js';
-import { FINDING_RULES } from '../src/checks/findings.js';
+import { FINDING_RULES, findings } from '../src/checks/findings.js';
 import { correctAll } from '../src/checks/correct-all.js';
 import { HEALTH_AREAS, HEALTH_STATES, designHealth, healthArea, healthChange, type HealthAreaId } from '../src/checks/health.js';
 
@@ -41,6 +41,25 @@ describe('design health', () => {
         expect(h.text.length, h.id).toBeGreaterThan(5);
       }
     }
+  });
+  it('never passes a part that has an open note, on any sample home (brief of 2026-12-31, section 1)', () => {
+    for (const s of SAMPLE_DESIGNS) {
+      const d = sampleDesign(s.id)!;
+      const list = findings(d, {});
+      for (const h of designHealth(d, { findings: list })) {
+        if (h.state !== 'passed') continue;
+        expect(h.findings, `${s.id} ${h.id}`).toEqual([]);
+        if (h.id === 'geometry') expect(designSnapshot(d).issues.map((x) => x.text), s.id).toEqual([]);
+      }
+    }
+  }, 600_000);
+  it('the pinwheel home: dining chairs without room, a long way in the kitchen and narrow places are not a pass', () => {
+    const d = sampleDesign('pinwheel-eight')!;
+    const h = designHealth(d, { takeoff: computeTakeoffV2(d) });
+    for (const id of ['furniture', 'circulation'] as const) expect(at(h, id).state, id).toBe('advisory');
+    expect(at(h, 'geometry').state).toBe('warning');
+    expect(at(h, 'geometry').text).toMatch(/narrowest/);
+    expect(at(h, 'envelope').counts.unverified).toBeGreaterThan(0);
   });
   it('does not pass what was not entered, not looked at, or is for a professional', () => {
     for (const d of homes) {
