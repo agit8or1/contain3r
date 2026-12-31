@@ -26,6 +26,7 @@ const BROKEN: Record<string, [(es: Es, d: Design) => void, string?]> = {
   'openings.wall-end': [(es) => { windows(es)[0]!.offsetMm = 100; }],
   'openings.too-high': [(es) => { windows(es)[0]!.sillMm = 2300; }],
   'openings.overlap': [(es) => { const w = windows(es)[0]!; es['two'] = { ...w, id: 'two', offsetMm: w.offsetMm + 100 } as Entity; }],
+  'openings.twice': [(es) => { const j = join(es); if (j.kind !== 'join') return; const [a, b] = [es[j.a] as ContainerEntity, es[j.b] as ContainerEntity]; const south = b.cy > a.cy; j.removal = { offsetMm: 300, widthMm: 3000, sillMm: 0, headMm: 2100 }; const base = { kind: 'opening', levelId: a.levelId, offsetMm: 6000, widthMm: 762, heightMm: 2032, sillMm: 0 }; es['one'] = { ...base, id: 'one', type: 'door', hostId: a.id, side: south ? 'S' : 'N' } as OpeningEntity; es['two'] = { ...base, id: 'two', type: 'cutout', hostId: b.id, side: south ? 'N' : 'S' } as OpeningEntity; }],
   'access.no-exit': [(es) => drop(es, (e) => e.kind === 'opening' && /door/i.test(e.type) && !!e.hostId && es[e.hostId]?.kind === 'container')],
   'access.drop': [(es, d) => { const c = list(es).find((e) => e.kind === 'container' && e.levelId === d.levels[1]!.id)!; es['out'] = { ...door(es), id: 'out', levelId: c.levelId, hostId: c.id, side: 'N', offsetMm: 9000 } as Entity; }, 'townhouse'],
   'access.step': [(_, d) => { d.conditions = { floorFt: { value: 13, source: 'own' }, gradeFt: { value: 10, source: 'own' } }; }],

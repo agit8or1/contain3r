@@ -1310,6 +1310,21 @@ function takenOut(c: Ctx, o: HostedOpening): Candidate[] {
   delete entities[o.id];
   return [{ next: { ...c.d, entities }, label: `Take the ${OPENING_DEFS[o.type].label.toLowerCase()} out: the steel it was in is removed`, score: 1e6, affects: ['Nothing takes its place. A window or door elsewhere is yours to add.'] }];
 }
+/** Of two openings in one place of a shared wall, one goes: the plain cut-out; between two doors or windows the owner says. */
+function onceOnly(c: Ctx): { found: Candidate[] } {
+  const two = openingsOf(c);
+  return {
+    found: two.flatMap((o) => {
+      const stays = two.find((q) => q.id !== o.id);
+      if (o.locked || !stays) return [];
+      const entities = { ...c.d.entities };
+      delete entities[o.id];
+      const [gone, left] = [o, stays].map((q) => OPENING_DEFS[q.type].label.toLowerCase());
+      const plain = o.type === 'cutout';
+      return [{ next: { ...c.d, entities }, label: `Take the ${gone} out: the ${left} in the same place goes through both walls`, score: plain ? 0 : c.w.swap, asks: !plain && stays.type !== o.type }];
+    }),
+  };
+}
 /** a point just inside both places lies in one room */
 function sameRoom(c: Ctx, o: HostedOpening, a: Pt, b: Pt, n: Pt): boolean {
   const inn = (p: Pt) => c.f.rooms.find((r) => r.room.levelId === o.levelId && r.room.rects.some((q) => p.x - n.x * 350 > q.minX && p.x - n.x * 350 < q.maxX && p.y - n.y * 350 > q.minY && p.y - n.y * 350 < q.maxY));
@@ -1575,6 +1590,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['layout.opening-in-removal', (c) => ({ found: openingsOf(c).flatMap((o) => [...slide(c, o, true), ...takenOut(c, o)]) })],
   ['openings.wall-end', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
   ['openings.overlap', (c) => ({ found: openingsOf(c).flatMap((o) => slide(c, o, false)) })],
+  ['openings.twice', onceOnly],
   ['openings.too-high', tooHigh],
   ['items.through', orElsewhere(outOfTheWall)],
   ['items.outside', (c) => ({ found: broughtIn(c.f, c.x.ids.flatMap((id) => { const e = c.d.entities[id]; return e?.kind === 'furniture' ? [e] : []; })).map((w) => ({ ...w, next: Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && e.circuit) ? laidOut(w.next, false) : w.next })), why: 'The room it belongs to has no free wall for it.' })],

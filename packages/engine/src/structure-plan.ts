@@ -5,7 +5,7 @@
  * section, never spliced; a piece longer than every stock length is listed, not supplied.
  */
 import { cutStock, KERF_MM, type StockResult } from './linear.js';
-import type { ContainerEntity, Design } from '@contain3r/model/v4';
+import type { ContainerEntity, Design, OpeningEntity } from '@contain3r/model/v4';
 import { openingNeighbour, openingPieces, removalPieces, type SteelCut } from '@contain3r/geometry';
 import { interiorSize, type TakeoffV2 } from './takeoff2/engine.js';
 import { steelSchedule, structureChecks, structuralElements, type ScheduleSection, type StructuralElement, type StructureFlag } from './structure.js';
@@ -55,6 +55,27 @@ export function designSteelCuts(doc: Design): SteelCut[] {
       if (a?.kind === 'container' && b?.kind === 'container') out.push({ ownerId: e.id, kind: 'removal', pieces: removalPieces(a, b, e, heightOf) });
     }
   }
+  return out;
+}
+
+/** less than this of both is a touch, not a place cut twice */
+const TWICE_MM = 5;
+/**
+ * Openings drawn twice in a wall that two containers share, one in each container (brief of 2026-12-31, section 20).
+ * One opening there already cuts both walls: the second is another entry in the steel schedule, with its own frame.
+ * Two openings in the same container's wall are not meant: those overlap, which is another fault.
+ */
+export function openingsTwice(d: Design): [OpeningEntity, OpeningEntity][] {
+  const through = designSteelCuts(d).filter((c) => c.kind === 'opening' && c.pieces.length > 1);
+  const out: [OpeningEntity, OpeningEntity][] = [];
+  through.forEach((a, i) => {
+    for (const b of through.slice(i + 1)) {
+      const [p, q] = [d.entities[a.ownerId] as OpeningEntity, d.entities[b.ownerId] as OpeningEntity];
+      if (p.hostId === q.hostId) continue;
+      const same = a.pieces.some((x) => b.pieces.some((y) => x.wall === y.wall && Math.min(x.rect.to, y.rect.to) - Math.max(x.rect.from, y.rect.from) > TWICE_MM && Math.min(x.rect.h1, y.rect.h1) - Math.max(x.rect.h0, y.rect.h0) > TWICE_MM));
+      if (same) out.push([p, q]);
+    }
+  });
   return out;
 }
 

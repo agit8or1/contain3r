@@ -3,7 +3,7 @@ import { outsideItems } from './missing-parts.js';
 import { isStorageRoom } from './storage-room.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { inTheWay, SpatialIndex, containerRect, containsPt, entityRect, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
-import { HVAC_PLAN, designWarnings, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
+import { HVAC_PLAN, designWarnings, openingsTwice, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
 import { coveredWindows, dividedOpenings, overNothing, wallsAtStairs } from './in-the-way.js';
 import { bedsWithoutWindow, furnitureClashes, homeProblems, indoorParts, indoorPartsFine, unreachable } from '@contain3r/render3d';
@@ -69,6 +69,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     if (loose.length) say('fix', 'openings.loose', `${plural(loose.length, 'door or window is', 'doors or windows are')} not in any wall. Drag each onto a wall.`, loose.map((e) => e.id));
     for (const { window, wall } of coveredWindows(d)) say('fix', 'openings.covered', `An interior wall stands against the ${label(window.id)}: no light comes in and it cannot be opened.`, [window.id, wall.id], window.levelId);
     for (const { opening, wall } of dividedOpenings(d)) say('fix', 'openings.divided', `An interior wall ends in the middle of the ${label(opening.id)}: each room would have a part of it.`, [opening.id, wall.id], opening.levelId);
+    for (const [p, q] of openingsTwice(d)) say('look', 'openings.twice', `The ${label(p.id)} and the ${label(q.id)} are in the same place of a wall that two containers share. One opening there goes through both walls; the second is counted as another opening in the steel.`, [p.id, q.id], p.levelId);
     const byWall = new Map<string, { o: OpeningEntity; from: number; to: number }[]>();
     for (const o of es) {
       if (o.kind !== 'opening' || o.hostId === null) continue;

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Checks: a door or cut-out drawn twice in the wall two containers share, once in each container, is pointed out, and Auto-Correct takes the spare cut-out away. One opening there already goes through both walls; the second was another entry in the steel schedule.
 - Sheet sizes under Quantities: the narrowest piece of board to cut and the shortest offcut to keep can be set for a project. The cutting diagrams, the number of sheets to buy and the build plans follow them, and the plans say which limits were used.
 - Build plans: the first page says what kind of document it is and what is open before building, by trade: foundation, steel around the openings, roof, waterproofing, insulation, electrical, plumbing, heating and cooling, and the drainage of a closed courtyard. The summary names the first open point of each.
 - Checks and build plans: narrow places on the ways through a home, and doors that swing into something, are listed one by one with their room, their width and what stands there. Before, they were only in the drawing of the ways. This is advice, and it can be put aside.

@@ -135,7 +135,7 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 20 | Narrowest piece and shortest offcut to keep can be entered; diagrams, sheets to buy and plans follow them | Tested | `board-cutting.ts`, `sheets.ts`, `board-cutting.test.ts`, `takeoff.spec.ts` |
 | 20 | Stock at hand, offcuts used on other walls | Not started | |
 | 20 | No sample cuts the same steel twice | Tested | `steel-cut-once.test.ts` (all samples) |
-| 20 | The same in designs people draw: two openings in one place, one in each container, are pointed out | Not started | they are counted twice until then |
+| 20 | The same in designs people draw: two openings in one place, one in each container, are pointed out, and one can be taken out | Tested | `openingsTwice()`, `steel-cut-once.test.ts`, `each-correction.test.ts` |
 | 1 | No part of a home shows a pass while notes on it are open; “Unverified” and “Advice open” are states of their own | Tested | `health.ts`, `health.test.ts` (all samples) |
 | 1 | In the plans, what is not confirmed and what is advice are two lists; neither is called settled | Tested | `export-state.ts`, `export-state.test.ts` |
 | 1 | Narrow and low places, door swings and faults of the measured geometry are findings with a name, a room, a place and a size | Tested | `measured.ts`, `measured.test.ts` (all samples) |

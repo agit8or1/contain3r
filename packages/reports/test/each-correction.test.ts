@@ -28,6 +28,8 @@ const FAULTS: Record<string, [(es: Es, d: Design) => void, string?]> = {
   'layout.opening-in-removal': [(es) => { const j = join(es); const w = hosted(es, /window/i, 'container')[0]!; delete j.removal; es.in = { ...w, id: 'in', hostId: j.a, side: (es[j.b] as ContainerEntity).cy > (es[j.a] as ContainerEntity).cy ? 'S' : 'N', offsetMm: 6000 }; }],
   'openings.wall-end': [(es) => { hosted(es, /window/i, 'container')[0]!.offsetMm = 100; }],
   'openings.overlap': [(es) => { const w = hosted(es, /window/i, 'container')[0]!; es.two = { ...w, id: 'two', offsetMm: w.offsetMm + 100 }; }],
+  // a door in one container and a cut-out behind it in the other
+  'openings.twice': [(es) => { const j = join(es); const [a, b] = [es[j.a] as ContainerEntity, es[j.b] as ContainerEntity]; const south = b.cy > a.cy; j.removal = { offsetMm: 300, widthMm: 3000, sillMm: 0, headMm: 2100 }; const base = { kind: 'opening', levelId: a.levelId, offsetMm: 6000, widthMm: 762, heightMm: 2032, sillMm: 0 }; es.one = { ...base, id: 'one', type: 'door', hostId: a.id, side: south ? 'S' : 'N' } as OpeningEntity; es.two = { ...base, id: 'two', type: 'cutout', hostId: b.id, side: south ? 'N' : 'S' } as OpeningEntity; }],
   'openings.too-high': [(es) => { hosted(es, /window/i, 'container')[0]!.sillMm = 2300; }],
   'items.through': [(es) => { const w = all(es).find((e): e is WallEntity => e.kind === 'wall' && Math.abs(e.x1 - e.x2) < 1)!; item(es, /^sofa/).cx = w.x1; }],
   'items.before-opening': [(es) => { const o = hosted(es, /door/i, 'container')[0]!; const c = es[o.hostId] as ContainerEntity; const r = containerRect(c); const s = item(es, /^sofa/); [s.cx, s.cy] = [r.minX + o.offsetMm, o.side === 'N' ? r.minY + 600 : r.maxY - 600]; }],
