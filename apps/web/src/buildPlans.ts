@@ -2,14 +2,15 @@
  * Build plans and the automatic electrical layout. Their builders are in the on-demand report
  * script (reportsLoader.ts); this file gives them the open design and hands the result on.
  */
-import { setAutoDevices } from '@contain3r/editor-core';
+import { setAutoDevices, type Mutation } from '@contain3r/editor-core';
+import { computeTakeoffV2 } from '@contain3r/engine';
 import { entityRect, unionRect } from '@contain3r/geometry';
 import { fitRect } from '@contain3r/render2d';
 import type { PlanInteraction } from './plan/interaction';
 import type { DesignCheckActions } from './ui/DesignCheckContent';
 import type { Viewport3D } from './view3d/Viewport3D';
-import type { BuildPlanPart, CheckItem, CodeRow, ExportState, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
-import type { DrawingPrecision } from '@contain3r/model/v4';
+import type { AnswerEffect, BuildPlanPart, CheckItem, CodeRow, ExportState, PlanChecks, Readiness, RulePack, RuleReviews } from '@contain3r/reports';
+import type { Design, DrawingPrecision } from '@contain3r/model/v4';
 import { inBackground } from './background';
 import { getMatching } from './matchingStore';
 import { priceBook } from './priceBook';
@@ -171,6 +172,15 @@ export async function designReadiness(ed: Editor, reviews: RuleReviews): Promise
 export async function planState(ed: Editor, checks: PlanChecks = {}): Promise<ExportState> {
   const { exportState } = await loadReports();
   return exportState(ed.store.doc, { takeoff: ed.derived.takeoff2, ...(checks.code ? { permitDate: checks.code.permitDate, reviews: checks.code.reviews } : {}) });
+}
+
+/** What a choice would change in the checks. The design itself stays as it is. */
+export async function planAnswer(ed: Editor, m: Mutation, checks: PlanChecks = {}): Promise<AnswerEffect> {
+  const { answerEffect } = await loadReports();
+  const then = structuredClone(ed.store.doc) as Design;
+  m.recipe(then);
+  const code = checks.code ? { permitDate: checks.code.permitDate, reviews: checks.code.reviews } : {};
+  return answerEffect(ed.store.doc, then, { now: { takeoff: ed.derived.takeoff2, ...code }, then: { takeoff: computeTakeoffV2(then), ...code } });
 }
 
 /** larger than what the plans choose by themselves: tried once when the lettering of a set does not fit */

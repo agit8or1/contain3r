@@ -2558,6 +2558,13 @@ input[type='range']:disabled {
 .site-row label i { min-width: 24px; font-style: normal; opacity: 0.75; }
 .site-row input, .site-row select { width: 100%; min-width: 0; box-sizing: border-box; color: inherit; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: 4px; padding: 3px 6px; }
 .site-source { display: grid; gap: 4px; margin: 4px 0 6px 126px; }
+#export-precheck .answer { margin: 4px 0 12px; }
+#export-precheck .site-row label i { min-width: 32px; }
+#export-precheck .answer > label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#export-precheck .answer select { min-width: 0; max-width: 100%; }
+#export-precheck .site-row { padding-right: 8px; }
+#export-precheck .site-row label { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; }
+@media (max-width: 480px) { #export-precheck .site-row label { grid-template-columns: minmax(0, 1fr) auto; } #export-precheck .site-row label > span { grid-column: 1 / -1; } #export-precheck .site-source { margin-left: 0; } }
 
 /* checking and correcting a design, in the Checks tab */
 #design-check .wrap {

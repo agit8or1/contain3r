@@ -203,7 +203,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'electrical.no-smoke-alarm': { category: 'electrical', correction: 'auto', why: 'People asleep do not smell smoke.' },
   'electrical.appliance': { category: 'electrical', correction: 'auto', why: 'The appliance could not be plugged in or connected.' },
   'electrical.no-circuit': { category: 'electrical', correction: 'information', action: ENERGY, why: 'Equipment without its supply does not work, and its circuit can decide the size of the panel and the service.' },
-  'electrical.energy': { category: 'electrical', correction: 'information', action: ENERGY, why: 'The panel would be made larger than it has to be. Lay out electrical again, or change the choice.' },
+  'electrical.energy': { category: 'electrical', correction: 'auto', action: ENERGY, why: 'The panel would be made larger than it has to be. Lay out electrical again, or change the choice.' },
   'electrical.undecided': { category: 'electrical', correction: 'note', action: ENERGY, why: 'The plans draw the 240 V outlet an electric one needs. A gas one needs a gas pipe instead.' },
   'plumbing.outdoors': { category: 'plumbing', correction: 'engineer', why: 'A pipe in the open freezes or is damaged, and one in the ground cannot be seen or reached.' },
   'plumbing.fall': { category: 'plumbing', correction: 'note', why: 'A drain works by its fall. The longer it is, the deeper it leaves the home.' },
@@ -328,7 +328,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
 export const CORRECTABLE = ['items.outside', 'access.no-exit', 'access.container', 'rooms.toilet-without-a-room-of-its-own', 'rooms.reached-only-through-another-bedroom-or-a-bathroom', 'rooms.tv-without-a-seat-in-front-of-it', 'rooms.kitchen-without-stove', 'rooms.kitchen-without-fridge', 'rooms.kitchen-without-sink', 'intent.bathrooms', 'intent.bedrooms', 'openings.divided', 'trades.pocket-door-and-device', 'access.outdoors', 'access.no-door', 'rooms.no-toilet-without-going-outdoors', 'rooms.toilet-without-a-basin', 'livable.toilet-far', 'livable.backs', 'livable.worktop', 'livable.split-floor', 'rooms.bed-standing-in-the-open', 'access.room', 'access.split', 'access.stair-door', 'layout.overlap', 'layout.opening-blocked', 'layout.opening-in-removal', 'openings.wall-end', 'openings.overlap', 'openings.too-high', 'items.through', 'items.no-room', 'items.before-opening', 'access.item', 'fixture', 'trades.panel-and-furniture', 'trades.pocket-door-and-plumbing', 'trades.pipes-and-stair-opening', 'trades.duct-and-beam-line', 'trades.duct-and-stair-opening', 'trades.air-conditioning-and-corner-post', 'trades.ceiling-fixture-and-beam-line', 'electrical.in-opening', 'electrical.hidden', 'electrical.off-surface', 'electrical', 'hvac', 'hvac.airless', 'hvac.no-fan', 'plumbing.no-heater', 'accessible.door', 'body.door', 'accessible.entry', 'accessible.ramp-length', 'accessible.reach-low', 'accessible.reach-high'] as const;
 /** the wall of a container with steel cut away: other openings can be tried for it, though an engineer decides */
 export const CUT_WALL = 'structure.cuts.wall';
-export const canCorrect = (rule: string) => CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
+/** never what only the owner can say: electric or gas is chosen, not corrected */
+export const canCorrect = (rule: string) => ruleInfo(rule)?.correction !== 'information' && CORRECTABLE.some((r) => rule === r || rule.startsWith(`${r}.`));
 /** the longest name in the table that a rule starts with */
 export function ruleInfo(rule: string): RuleInfo | null {
   for (let r = rule; r; r = r.includes('.') ? r.slice(0, r.lastIndexOf('.')) : '') if (FINDING_RULES[r]) return FINDING_RULES[r]!;
