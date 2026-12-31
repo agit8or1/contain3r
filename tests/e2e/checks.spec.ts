@@ -135,7 +135,8 @@ test('what do I need to finish: areas, a way to each open point, approval kept a
   await page.click('#menu-readiness');
   await expect(page.locator('#readiness-counts')).toContainText('Missing information');
   await expect(page.locator('#readiness [data-area]')).toHaveCount(16);
-  await expect(page.locator('[data-area=professional] .ready-pct')).toHaveText('0%');
+  await expect(page.locator('[data-area=professional] .ready-pct')).toHaveText(/^\s*0 of \d+\s*$/);
+  await expect(page.locator('#document-class')).toContainText('design');
   // straight to where the foundation is entered
   await page.click('[data-area=foundation] .ready-row');
   await page.locator('[data-area=foundation] button', { hasText: 'Open' }).first().click();

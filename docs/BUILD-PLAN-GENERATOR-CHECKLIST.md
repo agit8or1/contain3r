@@ -104,6 +104,12 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | --- | --- | --- | --- |
 | 1, 25 | Nothing is called correctable that only the owner can choose | Tested | `findings.ts`, `export-state.test.ts` |
 | 1, 63 | Missing information is answered where it is listed, with what each choice settles and brings | Tested | `MissingAnswer.tsx`, `build-plans.spec.ts` |
+| 1 | No part of a home shows a pass while notes on it are open; “Unverified” and “Advice open” are states of their own | Tested | `health.ts`, `health.test.ts` (all samples) |
+| 1 | In the plans, what is not confirmed and what is advice are two lists; neither is called settled | Tested | `export-state.ts`, `export-state.test.ts` |
+| 1 | Narrow and low places are findings with a name and a place of their own | Not started | they count in `health.ts` and `readiness.ts` so far |
+| 2 | One table of settled and applicable points for the screen and the plans, without a percentage | Tested | `readiness.ts`, `readiness.test.ts`, `checks.spec.ts` |
+| 2 | Five kinds of document, and what is open before the next one | Tested | `documentClass()`, `readiness.test.ts` |
+| 2 | Unresolved points on the cover, with the drainage of the courtyard and the steel by name | In progress | they are on the summary page |
 | 20 | No strip of board thinner than 6 in where the piece before it can share its width | In progress | `shares.ts` |
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | In progress | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | In progress | `wall-segments.ts` |

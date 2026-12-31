@@ -1,6 +1,6 @@
 /**
  * What a design still needs (blueprint directive §19). Every area is a list of requirements that
- * apply to this design; its percentage is the share that is met. What is missing counts as not met,
+ * apply to this design, counted as “16 of 38”: a percentage would say that they weigh the same. What is missing counts as not met,
  * and stays in the count. A person's approval is an area of its own: no amount of finished drawing
  * moves it, and nothing here says that a design is safe, engineered or permitted.
  */
@@ -11,6 +11,7 @@ import { conflicts, type Conflict } from './conflicts.js';
 import { designFacts } from './facts.js';
 import { planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
+import type { Section } from '../doc.js';
 import type { CheckItem } from './types.js';
 
 export const NEED_STATES = {
@@ -45,7 +46,7 @@ export const READY_AREAS = {
   hvac: 'Heating, cooling and air',
   code: 'Code screening',
   takeoff: 'Material takeoff',
-  cost: 'Cost estimate',
+  cost: 'Product prices',
   drawings: 'Drawings',
   professional: 'Professional review',
 } as const;
@@ -56,8 +57,6 @@ export interface ReadyArea {
   needs: Need[];
   met: number;
   total: number;
-  /** whole percent, rounded down: 100 only when every requirement is met */
-  percent: number;
 }
 export interface Readiness {
   areas: ReadyArea[];
@@ -75,6 +74,61 @@ export interface ReadinessInput {
   /** ISO date of the permit application, for the code edition */
   permitDate?: string;
   reviews?: RuleReviews;
+}
+
+export const DOCUMENT_CLASSES = {
+  concept: 'Concept design',
+  preliminary: 'Preliminary design',
+  coordinated: 'Coordinated preliminary plans',
+  review: 'Professional review package',
+  pending: 'Construction documentation pending professional approval',
+} as const;
+export type DocumentClassId = keyof typeof DOCUMENT_CLASSES;
+/** what each class needs beyond the one before it: areas in which none of these states is left */
+const CLASS_NEEDS: readonly (readonly [Exclude<DocumentClassId, 'concept'>, readonly ReadyAreaId[], readonly NeedState[]])[] = [
+  ['preliminary', ['geometry', 'architecture'], ['error']],
+  ['coordinated', ['geometry', 'architecture', 'electrical', 'plumbing', 'hvac'], ['error', 'warning', 'missing', 'assumed']],
+  ['review', ['site', 'foundation', 'roofing', 'weatherproofing', 'insulation', 'takeoff'], ['error', 'warning', 'missing', 'assumed']],
+  ['pending', ['structure', 'code', 'drawings'], ['error', 'warning', 'missing', 'assumed', 'review']],
+];
+export interface DocumentClass {
+  id: DocumentClassId;
+  label: string;
+  /** the next class and what stands before it, by area; null at the last one, which people approve */
+  next: { label: string; open: { label: string; count: number }[] } | null;
+}
+/** What a set of plans of this design may be called. Counted from what is open; no class is an approval. */
+export function documentClass(r: Readiness): DocumentClass {
+  let id: DocumentClassId = 'concept';
+  for (const [to, areas, states] of CLASS_NEEDS) {
+    const open = areas.flatMap((a) => {
+      const area = r.areas.find((x) => x.id === a)!;
+      // an area in which nothing is settled yet has nothing drawn: without a home there is no preliminary design
+      const count = area.needs.filter((n) => states.includes(n.state) || (to === 'preliminary' && !area.met)).length;
+      return count ? [{ label: area.label, count }] : [];
+    });
+    if (open.length) return { id, label: DOCUMENT_CLASSES[id], next: { label: DOCUMENT_CLASSES[to], open } };
+    id = to;
+  }
+  return { id, label: DOCUMENT_CLASSES[id], next: null };
+}
+/** One sentence on the class, for the screen and the plans. */
+export function classText(c: DocumentClass): string {
+  return c.next ? `${c.label}. Before it is “${c.next.label}” these are open: ${c.next.open.map((o) => `${o.label.toLowerCase()} ${o.count}`).join(', ')}.` : `${c.label}. Only licensed professionals and the building department can approve it.`;
+}
+/** The same table the screen shows, for the plans. */
+export function readySection(r: Readiness): Section {
+  const c = documentClass(r);
+  const states = (Object.keys(NEED_STATES) as NeedState[]).filter((s) => s !== 'met');
+  return {
+    heading: 'What is known and what is open',
+    level: 2,
+    paragraphs: [`Kind of document: ${classText(c)}`, READINESS_NOTICE],
+    table: {
+      columns: [{ key: 'a', label: 'Part', kind: 'text', width: 26 }, { key: 'm', label: 'Settled', kind: 'text', width: 14 }, { key: 'o', label: 'Open', kind: 'text', width: 80 }],
+      rows: r.areas.map((a) => [a.label, `${a.met} of ${a.total}`, states.flatMap((s) => { const k = a.needs.filter((n) => n.state === s).length; return k ? [`${NEED_STATES[s].toLowerCase()} ${k}`] : []; }).join(', ') || 'nothing']),
+    },
+  };
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -215,7 +269,7 @@ function finish(needs: Record<ReadyAreaId, Need[]>, found: Conflict[]): Readines
     const list = needs[id].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
     for (const n of list) counts[n.state]++;
     const met = list.filter((n) => n.state === 'met').length;
-    return { id, label: READY_AREAS[id], needs: list, met, total: list.length, percent: list.length ? Math.floor((met / list.length) * 100) : 0 };
+    return { id, label: READY_AREAS[id], needs: list, met, total: list.length };
   });
   return { areas, counts, conflicts: found };
 }

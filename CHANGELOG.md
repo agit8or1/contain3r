@@ -327,6 +327,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
+### Changed
+- “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
+
 ### Fixed
 - Design health no longer shows “Passed” for a part that still has open notes. It says “Advice open” or “Unverified” instead, in the Checks tab, the wizard and the plans, and places too narrow or too low count for “Geometry”.
 - Build plans: what the program could not confirm and what is only advice are two lists of their own, also on the summary page. Before, both were called notes for which nothing has to be decided.

@@ -170,7 +170,7 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
 
 /** “2 failed, 1 warning”: every state of an area in words. */
 export const healthCounts = (a: Pick<HealthArea, 'counts'>): string =>
-  ORDER.filter((s) => a.counts[s]).map((s) => `${a.counts[s]} ${{ failed: 'failed', warning: a.counts[s] === 1 ? 'warning' : 'warnings', missing: 'missing', unverified: 'unverified', professional: 'for a professional', advisory: 'advice', passed: 'passed', none: '' }[s]}`).join(', ');
+  ORDER.filter((s) => a.counts[s]).map((s) => `${a.counts[s]} ${{ failed: 'failed', warning: a.counts[s] === 1 ? 'warning' : 'warnings', missing: 'missing', unverified: 'unverified', professional: 'for a professional', advisory: a.counts[s] === 1 ? 'piece of advice' : 'pieces of advice', passed: 'passed', none: '' }[s]}`).join(', ');
 
 export interface HealthChange {
   id: HealthAreaId;

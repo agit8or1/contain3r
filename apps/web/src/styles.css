@@ -2360,7 +2360,7 @@ ul.ready {
 }
 .ready-row {
   display: grid;
-  grid-template-columns: minmax(130px, 1.4fr) 2fr 48px 92px;
+  grid-template-columns: minmax(130px, 1.4fr) 2fr max-content;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -2385,6 +2385,8 @@ ul.ready {
   background: var(--accent);
 }
 .ready-pct {
+  min-width: 72px;
+  white-space: nowrap;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
