@@ -17,6 +17,10 @@
  * - The last strip is ripped from a full-width sheet; the rip is not reused.
  * - A last strip or end piece thinner than MIN_PIECE_MM is not cut: it shares its width with the
  *   piece before it. That takes a sheet more only where the thin piece would have come from an offcut.
+ * - Where the framing is known (interior walls), every joint along the run is on the middle of a stud.
+ *   Elsewhere it is not, and joints are to be shifted to the framing on site.
+ * - End joints of neighbouring strips keep STAGGER_MM apart: every other strip begins with its short
+ *   piece, or with half a sheet where that is not enough.
  * - Openings are boarded over and cut out (common practice), so they do not reduce the count.
  *
  * Every result carries the area lower bound (surface area ÷ sheet area, rounded up). When the
@@ -27,8 +31,9 @@
 import type { Design } from '@contain3r/model/v4';
 import { floorTreatmentOf } from './foundation.js';
 import { KERF_MM } from './linear.js';
-import { MIN_PIECE_MM, shares } from './shares.js';
-import { interiorSize, type QuantityRecord, type TakeoffV2 } from './takeoff2/engine.js';
+import { MIN_PIECE_MM, apart, jointsOf, shares, sharesAt, type Division } from './shares.js';
+import { STUD_MM } from './framing.js';
+import { interiorSize, wallFrame, type QuantityRecord, type TakeoffV2 } from './takeoff2/engine.js';
 import { containerSegments, partName } from './wall-segments.js';
 
 export interface SheetSize {
@@ -53,6 +58,8 @@ export const SHEET_SIZES: readonly SheetSize[] = [
 
 /** Offcuts shorter than this are scrap (about 12 in). */
 export const MIN_OFFCUT_MM = 12 * IN;
+/** End joints of neighbouring strips are at least this far apart: one stud spacing of 16 in. A planning value of this program. */
+export const STAGGER_MM = 16 * IN;
 /** Lengths within this of each other count as equal (saw kerf and rounding). */
 const TOL_MM = 1;
 
@@ -68,6 +75,8 @@ export interface BoardSurface {
   acrossMm: number;
   /** where the size comes from */
   from: string;
+  /** places along the run where both boards of a joint can be fastened: middles of studs; without it nothing is known */
+  studsMm?: readonly number[];
 }
 
 export type Orientation = 'vertical' | 'horizontal';
@@ -79,6 +88,10 @@ export interface SurfaceLayout {
   /** joints where two sheet ends meet inside a strip */
   buttJoints: number;
   strips: number;
+  /** joints with no stud behind them, where the studs are known: backing is needed */
+  loose: number;
+  /** end joints nearer than STAGGER_MM to one in the strip beside it */
+  aligned: number;
 }
 
 export interface SizeResult {
@@ -89,6 +102,9 @@ export interface SizeResult {
   /** 1 − surface ÷ board, 0…1 */
   waste: number;
   buttJoints: number;
+  /** joints that need backing, and end joints in line, over all surfaces */
+  loose: number;
+  aligned: number;
   /** ⌈surface area ÷ sheet area⌉: no layout can use fewer sheets */
   lowerBound: number;
   /** the layout reached the lower bound */
@@ -131,24 +147,42 @@ interface StripCut {
   cut: BoardPiece['cut'];
 }
 
+/** How a strip is divided, and the one beside it: from its other end, or beginning with half a sheet, so that their joints keep apart. */
+function stripParts(need: number, stock: number, least: number, at?: readonly number[]): [Division, Division] {
+  const cut = (span: number, places: readonly number[] | undefined, first?: number): Division => {
+    if (places) return sharesAt(span, stock, places, least, first);
+    return { parts: first === undefined || span <= stock ? shares(span, stock, least) : [first, ...shares(span - first, stock, least)], loose: 0 };
+  };
+  const plain = cut(need, at);
+  if (plain.parts.length < 2) return [plain, plain];
+  const mirrored = cut(need, at?.map((p) => need - p));
+  const back = { parts: [...mirrored.parts].reverse(), loose: mirrored.loose };
+  const tries = [back, cut(need, at, stock / 2)];
+  const far = (d: Division) => apart(jointsOf(plain.parts), jointsOf(d.parts));
+  return [plain, tries.find((d) => far(d) >= STAGGER_MM - 1 && d.loose <= plain.loose) ?? tries.reduce((a, b) => (far(b) > far(a) && b.loose <= a.loose ? b : a))];
+}
+
 /**
  * Fills `strips` strips of `need` mm from stock of `stock` mm: whole sheets first, then one cut
  * piece per strip, from the shortest offcut that is long enough (≥ MIN_OFFCUT_MM kept), else
  * from a new sheet. The one place sheets are counted: the counts and the cutting diagram agree.
  */
-function fillStrips(strips: number, need: number, stock: number, kerf = 0, least = MIN_PIECE_MM): { sheets: number; joints: number; cuts: StripCut[]; offcutsMm: number[] } {
+function fillStrips(strips: number, need: number, stock: number, kerf = 0, least = MIN_PIECE_MM, at?: readonly number[]): { sheets: number; joints: number; loose: number; aligned: number; cuts: StripCut[]; offcutsMm: number[] } {
+  const [plain, other] = stripParts(need, stock, least, at);
+  let loose = 0;
   let sheets = 0;
   let joints = 0;
   const offcuts: { len: number; sheet: number }[] = [];
   const cuts: StripCut[] = [];
   for (let s = 0; s < strips; s++) {
-    let at = 0;
-    const parts = shares(need, stock, least);
+    let y = 0;
+    const { parts, loose: n } = s % 2 ? other : plain;
+    loose += n;
     for (const left of parts) {
       if (left >= stock - TOL_MM) {
         sheets++;
-        cuts.push({ strip: s, at, length: left, sheet: sheets, cut: 'whole' });
-        at += left;
+        cuts.push({ strip: s, at: y, length: left, sheet: sheets, cut: 'whole' });
+        y += left;
         continue;
       }
       // best fit: the shortest offcut that is long enough
@@ -156,27 +190,28 @@ function fillStrips(strips: number, need: number, stock: number, kerf = 0, least
       for (let i = 0; i < offcuts.length; i++) if (offcuts[i]!.len + TOL_MM >= left && (best < 0 || offcuts[i]!.len < offcuts[best]!.len)) best = i;
       if (best >= 0) {
         const o = offcuts[best]!;
-        cuts.push({ strip: s, at, length: left, sheet: o.sheet, cut: 'offcut' });
+        cuts.push({ strip: s, at: y, length: left, sheet: o.sheet, cut: 'offcut' });
         const rest = o.len - left - kerf;
         if (rest >= MIN_OFFCUT_MM) o.len = rest;
         else offcuts.splice(best, 1);
       } else {
         sheets++;
-        cuts.push({ strip: s, at, length: left, sheet: sheets, cut: 'new' });
+        cuts.push({ strip: s, at: y, length: left, sheet: sheets, cut: 'new' });
         const rest = stock - left - kerf;
         if (rest >= MIN_OFFCUT_MM) offcuts.push({ len: rest, sheet: sheets });
       }
-      at += left;
+      y += left;
     }
     joints += Math.max(0, parts.length - 1);
   }
-  return { sheets, joints, cuts, offcutsMm: offcuts.map((o) => o.len) };
+  const aligned = strips > 1 && apart(jointsOf(plain.parts), jointsOf(other.parts)) < STAGGER_MM - 1 ? strips - 1 : 0;
+  return { sheets, joints, loose, aligned, cuts, offcutsMm: offcuts.map((o) => o.len) };
 }
 
 /** Sheets for one surface in one orientation. */
 export function layoutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation, kerfMm = 0): SurfaceLayout {
   const c = cutSurface(s, size, orientation, kerfMm);
-  return { surfaceId: c.surfaceId, orientation: c.orientation, sheets: c.sheets, buttJoints: c.buttJoints, strips: c.strips };
+  return { surfaceId: c.surfaceId, orientation: c.orientation, sheets: c.sheets, buttJoints: c.buttJoints, strips: c.strips, loose: c.loose, aligned: c.aligned };
 }
 
 export interface SurfaceCuts extends SurfaceLayout {
@@ -191,22 +226,24 @@ export interface SurfaceCuts extends SurfaceLayout {
  * Surface coordinates: x along the run (walls) or length (ceilings), y up the wall or across.
  */
 export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation, kerfMm = 0, leastMm = MIN_PIECE_MM): SurfaceCuts {
-  if (!(s.runMm > TOL_MM) || !(s.acrossMm > TOL_MM)) return { surfaceId: s.id, orientation, sheets: 0, buttJoints: 0, strips: 0, pieces: [], offcutsMm: [] };
+  if (!(s.runMm > TOL_MM) || !(s.acrossMm > TOL_MM)) return { surfaceId: s.id, orientation, sheets: 0, buttJoints: 0, strips: 0, loose: 0, aligned: 0, pieces: [], offcutsMm: [] };
   // vertical: strips across the run, each as long as the surface is high (or wide, for ceilings)
   const [span, need] = orientation === 'vertical' ? [s.runMm, s.acrossMm] : [s.acrossMm, s.runMm];
-  const widths = shares(span, size.widthMm, leastMm);
+  // along the run the joints meet on studs: those between the strips of a wall hung upright, the ends of boards hung lying
+  const across = orientation === 'vertical' && s.studsMm ? sharesAt(span, size.widthMm, s.studsMm, leastMm) : { parts: shares(span, size.widthMm, leastMm), loose: 0 };
+  const widths = across.parts;
   const strips = widths.length;
   const from = widths.map((_, i) => widths.slice(0, i).reduce((t, w) => t + w, 0));
-  const f = fillStrips(strips, need, size.lengthMm, kerfMm, leastMm);
+  const f = fillStrips(strips, need, size.lengthMm, kerfMm, leastMm, orientation === 'horizontal' ? s.studsMm : undefined);
   const pieces = f.cuts.map((c): BoardPiece => {
-    const across = widths[c.strip]!;
+    const wide = widths[c.strip]!;
     const a = from[c.strip]!;
-    const ripped = across < size.widthMm - TOL_MM;
+    const ripped = wide < size.widthMm - TOL_MM;
     return orientation === 'vertical'
-      ? { strip: c.strip, x: a, y: c.at, w: across, h: c.length, sheet: c.sheet, cut: c.cut, ripped }
-      : { strip: c.strip, x: c.at, y: a, w: c.length, h: across, sheet: c.sheet, cut: c.cut, ripped };
+      ? { strip: c.strip, x: a, y: c.at, w: wide, h: c.length, sheet: c.sheet, cut: c.cut, ripped }
+      : { strip: c.strip, x: c.at, y: a, w: c.length, h: wide, sheet: c.sheet, cut: c.cut, ripped };
   });
-  return { surfaceId: s.id, orientation, sheets: f.sheets, buttJoints: f.joints, strips, pieces, offcutsMm: f.offcutsMm };
+  return { surfaceId: s.id, orientation, sheets: f.sheets, buttJoints: f.joints, strips, loose: across.loose + f.loose, aligned: f.aligned, pieces, offcutsMm: f.offcutsMm };
 }
 
 /** The cutting diagram in the orientation `bestLayout` chooses. */
@@ -214,17 +251,20 @@ export function bestCuts(s: BoardSurface, size: SheetSize, kerfMm = 0): SurfaceC
   return cutSurface(s, size, bestLayout(s, size, kerfMm).orientation, kerfMm);
 }
 
-/** The better orientation for a surface: fewer sheets, then fewer butt joints, then vertical. */
+/** The better orientation for a surface: no joint without a stud behind it, fewer sheets, then fewer butt joints, then vertical. */
 export function bestLayout(s: BoardSurface, size: SheetSize, kerfMm = 0): SurfaceLayout {
   const v = layoutSurface(s, size, 'vertical', kerfMm);
   const h = layoutSurface(s, size, 'horizontal', kerfMm);
+  if (h.loose !== v.loose) return h.loose < v.loose ? h : v;
   if (h.sheets !== v.sheets) return h.sheets < v.sheets ? h : v;
   return h.buttJoints < v.buttJoints ? h : v;
 }
 
 export const SHEET_ASSUMPTIONS: readonly string[] = [
   'Heuristic layout: sheets in vertical or horizontal strips per surface, whichever needs fewer; cut pieces come from offcuts of the same surface first. Labelled proven optimal only where it reaches the area lower bound.',
-  'No piece is cut narrower than 6 in where the piece before it can share its width: the two are cut to the same size. Where joints have to land on studs, shift them by the framing.',
+  'No piece is cut narrower than 6 in where the piece before it can share its width: the two are cut to the same size. The two sides of a joint are never thinner than that.',
+  'On interior walls every joint is on the middle of a stud of the framing drawn here. The studs behind the lining of a container, and what the ceiling is fastened to, are not in the design: shift those joints to them on site, or add backing.',
+  'Boards that lie side by side do not end in line: their joints are 16 in or more apart where the surface is long enough for it. The maker’s instructions for hanging the board come first.',
   'Openings are boarded over and cut out, so they do not reduce the sheet count.',
   'Container interiors use typical published interior sizes (unverified); each piece of wall that is left beside a removed one is covered by itself.',
   'Gypsum board is scored and snapped, so no width is lost to a blade; sheets that are sawn, such as plywood, lose about 1/8 in at each cut.',
@@ -249,6 +289,8 @@ export function planSheets(surfaces: readonly BoardSurface[], sizes: readonly Sh
       boardAreaM2: (sheets * sheetMm2) / 1e6,
       waste: sheets ? Math.max(0, 1 - areaMm2 / (sheets * sheetMm2)) : 0,
       buttJoints: layouts.reduce((t, l) => t + l.buttJoints, 0),
+      loose: layouts.reduce((t, l) => t + l.loose, 0),
+      aligned: layouts.reduce((t, l) => t + l.aligned, 0),
       lowerBound,
       proven: sheets === lowerBound,
       layouts,
@@ -314,7 +356,10 @@ export function boardSurfaces(doc: Design, takeoff: Pick<TakeoffV2, 'records'>):
         skipped.push(label);
         continue;
       }
-      for (let n = 0; n < faces; n++) surfaces.push({ id: `${key}:face${n + 1}`, label: `${label} — face ${n + 1}`, kind: 'wall', runMm: L, acrossMm: H, from: `${label}: ${inputs.L!.from}; ${inputs.H!.from}` });
+      const framed = e?.kind === 'wall' ? wallFrame(doc, e)?.frame : undefined;
+      // the middle of every stud; over a door the short ones hold the joint, and the door itself is cut out
+      const studsMm = framed && Math.abs(framed.lengthMm - L) < 2 ? [...new Set(framed.studs.map((q) => q.x + STUD_MM / 2))] : undefined;
+      for (let n = 0; n < faces; n++) surfaces.push({ id: `${key}:face${n + 1}`, label: `${label} — face ${n + 1}`, kind: 'wall', runMm: L, acrossMm: H, from: `${label}: ${inputs.L!.from}; ${inputs.H!.from}`, ...(studsMm ? { studsMm } : {}) });
     } else {
       const long = toMm(inputs.long);
       const short = toMm(inputs.short);

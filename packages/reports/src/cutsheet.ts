@@ -64,7 +64,7 @@ export function stickParts(id: string, label: string, r: StockResult, len: Len):
 export function boardParts(id: string, surfaces: readonly BoardSurface[], size: SheetSize, len: Len, kerfMm = 0): Part[] {
   const alike = new Map<string, { s: BoardSurface; n: number }>();
   for (const s of surfaces) {
-    const k = `${s.kind}:${Math.round(s.runMm)}x${Math.round(s.acrossMm)}`;
+    const k = `${s.kind}:${Math.round(s.runMm)}x${Math.round(s.acrossMm)}:${bestCuts(s, size, kerfMm).pieces.map((p) => Math.round(p.x)).join()}`;
     const had = alike.get(k);
     if (had) had.n++;
     else alike.set(k, { s, n: 1 });
