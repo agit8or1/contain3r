@@ -537,7 +537,7 @@ function measure(d: Design): Snapshot {
     // and a small one with nothing but doors, one of them to the outside
     const entry = !landing && guess === 'unassigned' && !fs.length && room.areaMm2 < ENTRY_MM2 && (entries.get(room.levelId) ?? []).some((q) => room.rects.some((r) => q.x > r.minX && q.x < r.maxX && q.y > r.minY && q.y < r.maxY));
     const use = landing || entry ? 'circulation' : guess;
-    const sort: RoomSort | null = room.tag.sort ?? (said ? null : entry ? 'entry' : use === 'living' && fs.some((x) => /^theater/.test(x.type)) ? 'theater' : null);
+    const sort: RoomSort | null = room.tag.sort ?? (said ? null : entry ? 'entry' : use === 'living' && fs.some((x) => /^theater/.test(x.type)) ? 'theater' : use === 'living' && worksIn(fs) ? 'study' : null);
     const zones = members.length < 2 ? [] : members.map((id): SnapZone => {
       const box = byId.get(id)!;
       const here = fs.filter((x) => x.cx >= box.rect.minX && x.cx <= box.rect.maxX && x.cy >= box.rect.minY && x.cy <= box.rect.maxY);
@@ -781,6 +781,8 @@ export function floorClasses(r: Pick<SnapRoom, 'use' | 'usableMm2' | 'floor'>): 
 }
 
 /** Names for rooms nobody named: “Primary bedroom”, “Bathroom 2”. A person's own names are kept as they are. */
+const worksIn = (fs: readonly { type: string }[]): boolean => fs.some((x) => /^desk/.test(x.type)) && !fs.some((x) => /^(sofa|sectional|tv|theater)/.test(x.type));
+
 function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, floors: boolean) {
   // what a person chose from the list comes before what the furniture says
   for (const sort of Object.keys(ROOM_SORTS) as RoomSort[]) {
@@ -790,6 +792,9 @@ function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, fl
   // a room for watching films is a living space with a name of its own
   const theater = rooms.filter((r) => !r.name && r.use === 'living' && r.furniture.some((f) => /^theater/.test(f.type)));
   theater.forEach((r, i) => (r.name = theater.length > 1 ? `Theater ${i + 1}` : 'Theater'));
+  // a room with desks and no television or sofa is where people work, when they have another room to live in
+  const study = rooms.filter((r) => !r.name && r.use === 'living' && worksIn(r.furniture) && rooms.some((o) => o !== r && (o.use === 'great' || o.use === 'living') && !worksIn(o.furniture)));
+  study.forEach((r, i) => (r.name = study.length > 1 ? `${ROOM_SORTS.study.label} ${i + 1}` : ROOM_SORTS.study.label));
   // the only room people live in, with their bed in it: a studio
   const lived = rooms.filter((r) => HABITABLE.has(r.use) || r.use === 'unassigned');
   if (lived.length === 1 && !lived[0]!.name && lived[0]!.use === 'great' && roomMix(lived[0]!.furniture, lived[0]!.rawMm2).openBeds) lived[0]!.name = 'Studio';
