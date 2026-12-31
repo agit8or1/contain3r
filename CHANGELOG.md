@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The space map shows the room to use toilets, showers, tubs, shelves, counters, stools, filing cabinets and safes as well.
 - “Room you want to use things” has four more values you can set: the way from sink to stove to refrigerator, the room between kitchen cabinets, behind a dining chair, and between two rows of theater seats.
 - Advice when two rows of theater seats stand closer than 2'-6", and when the trash and recycling bins stand at the front door.
 - Three new versions of the pinwheel home, in the samples beside the first one: A, easier to live in; B, less steel cut; C, less energy and upkeep. Each has over 3 ft between the rows of the theater, room behind every chair, a short way between refrigerator, sink and stove, a guest toilet out of sight, desks without glare and twice the window in the main bedroom. docs/PINWHEEL-VERSIONS.md compares the four.
@@ -335,6 +336,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Foundation plan: where two containers that meet have a support each, both marks can be read. They were printed over each other.
 - Drawings: every printed dimension, and every string of them against its total, is compared with what was measured. The title block says to what fraction each size is rounded, for strings can differ from their total by that.
 - A second living room with desks and without a sofa or a television is called a study.
 - Cutting lists: on interior walls every joint between two boards is on the middle of a stud, and boards that lie side by side no longer end in line. The plans say where the framing is not known: behind the lining of a container and over a ceiling.

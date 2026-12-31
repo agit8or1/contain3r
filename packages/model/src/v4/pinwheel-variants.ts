@@ -134,7 +134,7 @@ function pinwheelAgain(way: Way): Design {
   d.insulation = presetDesign('A');
   d.roofing = way === 'energy' ? { ...starterRoofing(), system: 'standing-seam', config: 'shed', pitchIn12: 1, overhangIn: 18 } : { ...starterRoofing(), pitchIn12: 0.25 };
   d.weatherproofing = { ...starterWeatherproofing(), drainage: { roof: true, courtyards: true } };
-  d.foundation = { ...starterFoundation(), moisture: { groundCover: true } };
+  d.foundation = { ...starterFoundation(), shareCorners: true, moisture: { groundCover: true } };
   return d;
 }
 

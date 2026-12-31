@@ -19,6 +19,23 @@ const FRIDGE_DOOR_MM = 800;
 export const CABINET = /^(closet|pantry|dresser|vanity\w*)$/;
 export const LEAF_MM = 610;
 const DRAWER_MM = 406;
+/**
+ * What has no comfort value to enter, and still is used from in front: before a toilet; to step out of a shower or tub
+ * and dry off; before shelves and a filing drawer; a safe with its door open; at a counter; behind a bar stool.
+ */
+const PLAIN: readonly { of: RegExp; what: Operation; mm: number }[] = [
+  { of: /^toilet/, what: 'seat', mm: 533 },
+  { of: /^(shower|bathtub|tubFreestanding|sauna)/, what: 'wash', mm: 610 },
+  { of: /^(bookshelf|storageShelves|counter|sink)/, what: 'stand', mm: 610 },
+  { of: /^filingCab/, what: 'drawers', mm: 610 },
+  { of: /^gunSafe/, what: 'doors', mm: 610 },
+];
+const STOOL_MM = 457;
+/**
+ * What needs no floor of its own to be used: it is reached from the bed, the sofa or the table beside it, is looked
+ * at, hangs on the wall, or is moved.
+ */
+export const NEEDS_NO_FLOOR = /^(nightstand|coffeeTable|sideTable|tvStand|theaterScreen|diningChair|officeChair|trashBins|rug|plant|lamp)/;
 /** a person who opens a window stands on this, and reaches over things no deeper than a counter */
 const STAND_MM = 450;
 const WINDOW_REACH_MM = 660;
@@ -35,6 +52,7 @@ export const OPERATIONS = {
   chairs: { label: 'Room for the chairs', about: 'Chairs are pulled back here, and people sit down and get up.' },
   seat: { label: 'Room to sit down', about: 'People come and go here, with their feet before the seat.' },
   bed: { label: 'Room to get into bed', about: 'At the sides and the foot of the bed.' },
+  wash: { label: 'Room to step out', about: 'One steps out of the shower or tub here and dries off.' },
   service: { label: 'Room for service', about: 'Equipment is looked after and one day replaced from here; the manual of the product says how much it needs.' },
   swing: { label: 'Door swing', about: 'The leaf of the door moves over this floor.' },
   window: { label: 'Reach to the window', about: 'One stands here to open the window.' },
@@ -80,6 +98,10 @@ function wantedBy(d: Design, e: FurnitureEntity, r: Rect): { what: Operation; re
   if (TABLE.test(e.type)) return [{ what: 'chairs', rects: need?.round ? [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => strip(r, x!, y!, need.round![1])) : front(good) }];
   if (SEAT.test(e.type)) return [{ what: 'seat', rects: front(d.useDistances?.seatMm ?? need?.front[0] ?? 457) }];
   if (SERVICED.test(e.type)) return [{ what: 'service', rects: front(SERVICE_MM) }];
+  const plain = need || CABINET.test(e.type) ? undefined : PLAIN.find((p) => p.of.test(e.type));
+  if (plain) return [{ what: plain.what, rects: front(plain.mm) }];
+  // a stool is pulled back from the counter it faces
+  if (/^barStool/.test(e.type)) return [{ what: 'chairs', rects: [strip(r, -g.x, -g.y, STOOL_MM)] }];
   return [
     ...(flap ? [{ what: 'appliance' as const, rects: front(flap) }] : []),
     ...(CABINET.test(e.type) ? [e.type === 'dresser' ? { what: 'drawers' as const, rects: front(reach.drawerMm) } : { what: 'doors' as const, rects: front(Math.min(LEAF_MM, frontSize(e.type).acrossMm / 2)) }] : []),

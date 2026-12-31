@@ -115,6 +115,7 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 8 | An escape window into a closed courtyard is not taken for a way out; whole-unit sizes stay unproven until a data sheet is entered | Tested | `checks/code.ts`, `room-types.test.ts` |
 | 6 | A way between furniture is an aisle, not a hallway, before a code rule is applied; seat rows have a target | Tested | `checks/code.ts`, `livability.ts`, `room-types.test.ts` |
 | 6, 7 | Targets for the kitchen triangle (27 ft unless you enter another), kitchen aisles, dining chairs and seat rows can be set; they are comfort values, apart from code rules | Tested | `use-distances.ts`, `use-distances.test.ts` |
+| 6 | Every kind of furniture has the floor it is used from, or is named as one that needs none; shown as “Room to use things” in the space map | In progress | `operate.ts`, `operate.test.ts` |
 | 7 | Bins at the front door are remarked on | Tested | `livability.ts` |
 | 21 | A removed wall is priced by its length, from its two sources; the lengths they are taken at are stated as an assumption | Tested | `cost-averages.ts`, `costs.test.ts` |
 | 21 | The total says it is incomplete, and work no source prices is named with its quantity, never as nothing | Tested | `costs.ts`, `costs.test.ts` |

@@ -1,10 +1,11 @@
 /** The floor things need to be used, apart from the floor they stand on (owner's directive 2026-12-29, section 15). */
 import { describe, expect, it } from 'vitest';
-import { SampleBuilder, sampleDesign, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, SampleBuilder, sampleDesign, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
 import { entityRect, openingHost, openingPlacement } from '@contain3r/geometry';
 import { findings, floorAccount, operatingAreas, windowReach } from '../src/index.js';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { designFacts } from '../src/checks/facts.js';
+import { NEEDS_NO_FLOOR } from '../src/space/operate.js';
 import { templates } from './templates.js';
 
 const NOW = new Date(0);
@@ -83,5 +84,18 @@ describe('the floor things need to be used', () => {
     const list = windowReach(designFacts(d));
     expect(list.length).toBeGreaterThan(0);
     expect(list.every((w) => w.stand !== null || w.ids.length > 0)).toBe(true);
+  });
+});
+
+describe('every kind of furniture', () => {
+  it('has the floor it is used from, or is named as one that needs none', () => {
+    const base = sampleDesign('one-bedroom', new Date(0))!;
+    const box = Object.values(base.entities).find((e) => e.kind === 'container')!;
+    const any = Object.values(base.entities).find((e) => e.kind === 'furniture')!;
+    const at = box.kind === 'container' ? { cx: box.cx, cy: box.cy } : { cx: 0, cy: 0 };
+    const one = (type: FurnitureType) => ({ ...base, entities: { ...Object.fromEntries(Object.entries(base.entities).filter(([, e]) => e.kind === 'container')), thing: { ...any, id: 'thing', type, rot: 0, ...at } } }) as Design;
+    const without = (Object.keys(FURNITURE_DEFS) as FurnitureType[]).filter((t) => !operatingAreas(designFacts(one(t))).some((a) => a.id === 'thing'));
+    expect(without.filter((t) => !NEEDS_NO_FLOOR.test(t))).toEqual([]);
+    expect((Object.keys(FURNITURE_DEFS) as FurnitureType[]).filter((t) => NEEDS_NO_FLOOR.test(t) && !without.includes(t))).toEqual([]);
   });
 });

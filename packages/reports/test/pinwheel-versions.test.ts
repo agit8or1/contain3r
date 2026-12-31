@@ -4,8 +4,10 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { computeTakeoffV2, designSnapshot, type Snapshot } from '@contain3r/engine';
+import { computeTakeoffV2, designSnapshot, supportPlan, type Snapshot } from '@contain3r/engine';
+import { drawingFaults } from '@contain3r/render2d';
 import { formatArea, sampleDesign, type Design } from '@contain3r/model/v4';
+import { buildPlans } from '../src/index.js';
 import { planCost } from '../src/costs.js';
 import { findings } from '../src/checks/findings.js';
 
@@ -89,5 +91,18 @@ describe('the pinwheel home and its versions', () => {
     const file = new URL('../../../docs/PINWHEEL-VERSIONS.md', import.meta.url);
     if (process.env.UPDATE_PINWHEEL) writeFileSync(file, text);
     expect(readFileSync(file, 'utf8')).toBe(text);
+  });
+});
+
+describe('supports of containers that meet', () => {
+  const sheet = (d: Design) => buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['foundation'] }).sheets.get('foundation-0')!;
+  it('the new versions share them; where they are not shared, both marks can be read', () => {
+    const d = sampleDesign('pinwheel-eight-a', new Date(0))!;
+    expect(supportPlan(d).points.length).toBe(supportPlan(sampleDesign('pinwheel-eight', new Date(0))!).points.length);
+    const apart: Design = { ...d, foundation: { ...d.foundation!, shareCorners: false } };
+    expect(supportPlan(apart).points).toHaveLength(32);
+    for (const x of [d, apart]) expect(drawingFaults('foundation', sheet(x))).toEqual([]);
+    const said = sheet(apart).prims.flatMap((p) => (p.t === 'text' && /^F\d/.test(p.text) ? p.text.split(', ') : []));
+    expect(said.sort()).toEqual(supportPlan(apart).points.map((p) => p.mark).sort());
   });
 });
