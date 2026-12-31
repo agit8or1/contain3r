@@ -406,6 +406,38 @@ export function costByWork(c: PlanCost): WorkCost[] {
   return list;
 }
 
+/** What the money is for. The published prices of work have materials and labor in one figure, so these two are not parted. */
+const SORTS: readonly { label: string; rows: RegExp; what: string }[] = [
+  { label: 'Things bought, without fitting them', rows: /^(container\.|plan\.(fridge|range|dishwasher|washer|dryer)$)/, what: 'materials only' },
+  { label: 'Delivery and crane', rows: /^plan\.(delivery|crane)$/, what: 'transport and equipment' },
+  { label: 'Foundation and site work', rows: /^plan\.(pier|slab|sumSite|sumDrainage)$/, what: 'materials and labor in one price' },
+  { label: 'Utility connections', rows: /^plan\.\w+Service$/, what: 'charges and work in one price' },
+  { label: 'Engineer, permits and impact fees', rows: /^plan\.(engineer|permits|sumFees)$/, what: 'fees' },
+  { label: 'Sales tax', rows: /^plan\.sumTax$/, what: 'your own sum' },
+];
+export interface CostSort {
+  label: string;
+  what: string;
+  /** null: not known, never nothing */
+  lowCents: number | null;
+  cents: number | null;
+  highCents: number | null;
+}
+/** The total by what the money is for; the known sums come to the total, and what is not known has no figure. */
+export function costBySort(c: PlanCost): CostSort[] {
+  const of = (rows: readonly CostRow[]) => ({ lowCents: sum(rows.map((r) => r.lowCents)), cents: sum(rows.map((r) => r.cents)), highCents: sum(rows.map((r) => r.highCents)) });
+  const none = { lowCents: null, cents: null, highCents: null };
+  const work = c.rows.filter((r) => !SORTS.some((s) => s.rows.test(r.key)));
+  return [
+    ...(work.length ? [{ label: 'Building work', what: 'materials and labor in one price: the published prices do not part them', ...of(work) }] : []),
+    ...SORTS.map((s): CostSort => {
+      const rows = c.rows.filter((r) => s.rows.test(r.key));
+      return rows.length ? { label: s.label, what: s.what, ...of(rows) } : { label: s.label, what: 'not known: not in the total', ...none };
+    }),
+    ...(missing(c).length ? [{ label: 'Work and costs without a price', what: `${count(missing(c).length, 'kind')}, listed below: not in the total`, ...none }] : []),
+  ];
+}
+
 /** what is not in the total and belongs to the building: land and furniture do not */
 const missing = (c: PlanCost) => c.excluded.filter((x) => x.label !== 'Land' && x.label !== 'Furniture');
 
@@ -448,6 +480,17 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
         }
       : {}),
   });
+  if (c.rows.length)
+    out.push({
+      heading: 'What the money is for',
+      level: 2,
+      paragraphs: [`The same total by the kind of cost, with a low, an expected and a high figure. A dash is a cost that is not known, not one of nothing.${c.added.length ? '' : ' The contractor’s overhead and profit and a reserve are not in any of these.'} What the finished home will cost is not known until the ones with a dash are.`],
+      table: {
+        columns: [col('k', 'Kind of cost', 34), col('w', 'What the figure has in it', 52), col('l', 'Low', 14, 'money', '—'), col('t', 'Expected', 14, 'money', '—'), col('h', 'High', 14, 'money', '—')],
+        rows: costBySort(c).map((x): Cell[] => [x.label, x.what, x.lowCents, x.cents, x.highCents]),
+        total: [missing(c).length ? 'Total of what has a price' : 'Total estimated cost', '', c.lowCents, c.totalCents, c.highCents],
+      },
+    });
   if (c.rows.length)
     out.push({
       heading: 'Counted, provisional and added',

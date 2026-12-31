@@ -3,7 +3,7 @@ import { MARKET_AVERAGES, SAMPLE_DESIGNS, defaultAllowances, emptyDesign, sample
 import { computeTakeoffV2, plumbingPlan, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, wallRemovedRate } from '../src/cost-averages.js';
-import { costByWork, costConfidence, costSections, planCost } from '../src/costs.js';
+import { costBySort, costByWork, costConfidence, costSections, planCost } from '../src/costs.js';
 import { buildPlans } from '../src/index.js';
 
 const home = (): Design => withHvac(withElectrical(sampleDesign('demonstration-home')!));
@@ -172,7 +172,7 @@ describe('estimated cost in the build plans', () => {
     const takeoff = computeTakeoffV2(d);
     const r = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date('2026-12-23'), doc: d, takeoff, rooms: [], parts: ['costs'] });
     expect(r.doc.meta.find((m) => m[0] === 'Estimated cost')![1]).toMatch(/^\$[\d,]+, range \$[\d,]+ to \$[\d,]+\. Published averages, not a quote/);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'Counted, provisional and added', 'Each kind of work', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes')).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'What the money is for', 'Counted, provisional and added', 'Each kind of work', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources']);
     for (const s of r.doc.sections.filter((x) => x.table)) for (const row of [...s.table!.rows, ...(s.table!.total ? [s.table!.total] : [])]) expect(row.length, s.heading).toBe(s.table!.columns.length);
     const e = projectEstimate({ doc: d, takeoff, prices: null, now: new Date('2026-12-23') });
     const entered = { ...e, totals: { ...e.totals, contractCents: 500000, totalCents: 500000 } };
@@ -261,6 +261,19 @@ it('says that the total is incomplete, and names work that no source prices (bri
   expect(one).toMatch(/rust repair/);
   expect(one).not.toMatch(/sealing the containers|while it is cut|courtyard/);
 });
+
+it('the total by kind of cost: known sums come to it, and an unknown one is never nothing (section 21)', () => {
+  for (const s of SAMPLE_DESIGNS) {
+    const c = planCost(sampleDesign(s.id)!);
+    const xs = costBySort(c);
+    for (const k of ['lowCents', 'cents', 'highCents'] as const) expect(xs.reduce((n, x) => n + (x[k] ?? 0), 0), `${s.id} ${k}`).toBe(k === 'cents' ? c.totalCents : c[k]);
+    for (const x of xs) expect(x.cents === null || x.cents > 0, `${s.id} ${x.label}`).toBe(true);
+    expect(xs.find((x) => x.label === 'Sales tax'), s.id).toMatchObject({ cents: null, what: 'not known: not in the total' });
+    expect(xs.at(-1)!.what, s.id).toMatch(/^\d+ kinds, listed below/);
+  }
+  const taxed = planCost({ ...two(), allowances: { ...two().allowances, 'plan.sumTax': { rateCents: 500000, source: 'own' } as never } });
+  expect(costBySort(taxed).find((x) => x.label === 'Sales tax')!.cents).toBe(500000);
+}, 60_000);
 
 describe('prices of a region (directive 2026-12-27 part 2, section 16.10)', () => {
   const at = (value: number, reference?: string): Design => ({ ...two(), conditions: { costIndexPct: { value, source: 'own', ...(reference ? { reference } : {}) } } });

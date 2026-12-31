@@ -120,3 +120,6 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 14 | The pocket of a pocket door is kept free of studs, has a header over it, and is checked for its length; walls that end against it are named | Tested | `framing.ts`, `buildplans.ts`, `buildplans.test.ts` |
 | 14 | Corner and intersection studs, blocking and backing for cabinets and fixtures, stud cutting list | Not started | |
 | 14 | Rough opening of the pocket kit chosen | Requires external information | product data |
+| 21 | Separate low, expected and high totals for building work, things bought, delivery and crane, site, utilities, fees and tax; unknown ones have no figure | Tested | `costs.ts`, `costs.test.ts` |
+| 21 | Materials and labor apart | Requires external information | the published prices have both in one figure |
+| 21 | Owner-builder, subcontracted and general-contractor scenarios; optional improvements apart | Not started | |
