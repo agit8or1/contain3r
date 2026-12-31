@@ -72,7 +72,7 @@ function* followed(cur: Design, x: Finding, now: readonly Finding[], miss: Miss,
   const f = designFacts(cur);
   const { only: _o, category: _c, exclude: _e, accept: _a, misses: _m, ...rest } = o;
   void [_o, _c, _e, _a, _m];
-  const at = findings(miss.next, { ...rest, facts: undefined });
+  const at = findings(miss.next, { ...rest, facts: undefined, trial: true });
   const bad = newProblems(now, at);
   const plan = yield* correcting(miss.next, { ...rest, only: new Set(bad.map((b) => b.id)), together: false, walls: false });
   const { next, after, steps } = plan;

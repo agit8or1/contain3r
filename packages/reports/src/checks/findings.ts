@@ -374,6 +374,8 @@ export interface FindingOptions {
   facts?: Facts;
   /** without walking through the home: a first look that leaves out findings, and adds none */
   still?: boolean;
+  /** a design only tried, to see what gets worse: without the advice on its ways, which decides nothing and takes a search of its own */
+  trial?: boolean;
 }
 
 /** Every problem found in a design, worst first; what was looked at and found in order is not in the list. */
@@ -505,7 +507,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order
-    for (const x of [...envelopeRemarks(d), ...wallRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f), ...wayRemarks(d, f)]) add(x);
+    for (const x of [...envelopeRemarks(d), ...wallRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f), ...(o.trial ? [] : wayRemarks(d, f))]) add(x);
   }
   const roots = rootCauses([...out.values()]);
   for (const [id, root] of roots) out.set(id, { ...out.get(id)!, follows: root });

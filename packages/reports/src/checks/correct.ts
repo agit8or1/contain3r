@@ -161,10 +161,10 @@ function findingsOnce(next: Design, o: CorrectionOptions): readonly Finding[] {
   const { tried, ...rest } = o;
   delete rest.facts;
   delete rest.misses;
-  if (!tried) return findings(next, rest);
+  if (!tried) return findings(next, { ...rest, trial: true });
   const key = JSON.stringify(next.entities);
   let out = tried.get(key);
-  if (!out) tried.set(key, (out = findings(next, rest)));
+  if (!out) tried.set(key, (out = findings(next, { ...rest, trial: true })));
   return out;
 }
 
@@ -455,7 +455,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
       const next = follow(d, c.next);
       // most candidates fail on something that shows without walking through the home
       if (!c.trims && !o.tried?.has(JSON.stringify(next.entities))) {
-        const seen0 = findings(next, { ...o, facts: undefined, still: true });
+        const seen0 = findings(next, { ...o, facts: undefined, still: true, trial: true });
         if (stays(seen0, next)) continue;
         const bad = newProblems(list0, seen0);
         if (bad.length) {
@@ -1093,7 +1093,7 @@ function clearWay(c: Ctx): Solved {
     const shut = after.filter((a) => a.rule === 'access.item');
     if (!shut.length) return null;
     const ids = new Set(blockers.map((e) => e.id));
-    without ??= new Set(findings({ ...c.d, entities: Object.fromEntries(Object.entries(c.d.entities).filter(([id]) => !ids.has(id))) }, { ...c.o, facts: undefined }).filter((a) => a.rule === 'access.item').flatMap((a) => a.ids));
+    without ??= new Set(findings({ ...c.d, entities: Object.fromEntries(Object.entries(c.d.entities).filter(([id]) => !ids.has(id))) }, { ...c.o, facts: undefined, trial: true }).filter((a) => a.rule === 'access.item').flatMap((a) => a.ids));
     return shut.find((a) => a.ids.some((id) => !ids.has(id) && !without!.has(id)))?.text ?? null;
   };
   // with no better place, the way in alone is worth it

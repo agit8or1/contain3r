@@ -61,6 +61,16 @@ describe('narrow places on the ways', () => {
   });
 });
 
+describe('a design only tried by a correction', () => {
+  it('is judged by the same problems; only the advice on its ways is left out', () => {
+    const d = home({}, 700);
+    const takeoff = computeTakeoffV2(d);
+    const [whole, trial] = [findings(d, { takeoff }), findings(d, { takeoff, trial: true })];
+    expect(whole.filter((x) => !/^livable\.(narrow-way|door-swing)$/.test(x.rule))).toEqual(trial);
+    expect(whole.length).toBeGreaterThan(trial.length);
+  });
+});
+
 describe('faults of the measured geometry', () => {
   it('a small gap between containers is a finding of both, and fails to pass the geometry', () => {
     const d = home({ c2: { kind: 'container', spec: '40hc', cx: 0, cy: 2438 + 30, rot: 0 } });

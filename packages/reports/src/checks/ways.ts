@@ -70,6 +70,9 @@ const grounds = (f: Facts) =>
  * things for a few inches saved, and which of two equal ones it is depends on how the home is turned.
  */
 export function easyRoutes(f: Facts, from?: readonly string[], ends?: readonly RouteEnd[], beside?: RegExp): Route[] {
+  // nothing tight on the shortest ways: they are the easy ones, and looking for others would only take time
+  const shortest = walkingRoutes(f.d, from, ends, beside);
+  if (!narrowPlaces(f, shortest).length) return shortest;
   const on = grounds(f);
   const doors = f.openings.filter((o) => o.passage && o.o.widthMm < NARROW_WAY_MM && !o.outside);
   return walkingRoutes(f.d, from, ends, beside, (levelId, p) => {

@@ -425,8 +425,8 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
           yield `${r.name}, ${REDESIGN_AIMS[aim]}`;
           const next = put(cur, l.items);
           const judged = follow(d, next);
-          if (newProblems(list0, findings(judged, { ...o, facts: undefined, still: true })).length) continue;
-          const after = findings(judged, { ...o, facts: undefined });
+          if (newProblems(list0, findings(judged, { ...o, facts: undefined, still: true, trial: true })).length) continue;
+          const after = findings(judged, { ...o, facts: undefined, trial: true });
           if (newProblems(list0, after).length) continue;
           [cur, now, held] = [next, after, true];
           done.push(...l.items);
