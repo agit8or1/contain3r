@@ -20,13 +20,13 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 8 | Bedroom egress, light and ventilation | P1 | Not compared yet |
 | 9 | Structural container modifications | P1 | In progress |
 | 10 | Foundation and site system | P1 | Not compared yet |
-| 11 | Courtyard drainage and water management | P1 | Not compared yet |
+| 11 | Courtyard drainage and water management | P1 | In progress |
 | 12 | Roof design and weather protection | P1 | Not compared yet |
 | 13 | Insulation and non-penetrating interior walls | P1 | Not compared yet |
 | 14 | Interior framing and pocket doors | P1 | In progress |
 | 15 | Electrical system corrections | P1 | Not compared yet |
 | 16 | Plumbing system corrections | P1 | Not compared yet |
-| 17 | Hvac and ventilation corrections | P1 | Not compared yet |
+| 17 | Hvac and ventilation corrections | P1 | In progress |
 | 18 | Multi-trade collision detection | P1 | Not compared yet |
 | 19 | Florida building code screening | P1 | Not compared yet |
 | 20 | Material takeoff and cutting optimizer | P0 | In progress |
@@ -126,3 +126,9 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 11 | Courtyard: surface, step below the sills, fall, drains, overflow, cleaning opening and who sized it can be entered; gallons per inch of rain, roof water and doors onto it are worked out; what is missing or cannot work is a finding and on the roof plan | Tested | `courtyard-water.ts`, `courtyard-water.test.ts`, `weatherproofing.test.ts` |
 | 11 | Sizes of drains and pipes | Requires external information | needs the rainfall of the place and the height of the outlet |
 | 11 | Price of the courtyard's drainage | Requires external information | no published rate on record; named in the estimate as not in the total |
+| 11 | Courtyard section detail, waterproofing at the walls, low point and direction of the fall, rainfall as a figure of its own, 576 against 575.8 sq ft explained | Not started | |
+| 17 | Outdoor units and what each serves are chosen for the shortest longest line set; the Pinwheel's goes from 72 to under 55 ft | Tested | `hvac.ts`, `line-sets.test.ts` |
+| 17 | Each line set with its length and rise, the longest named, and what one more outdoor unit would change; no limit of equipment is claimed | Tested | `buildplans.ts`, `line-sets.test.ts` |
+| 17 | Floor area beside each unit is that of the room schedule | Tested | `hvac.ts`, `line-sets.test.ts` |
+| 17 | Limits of length and height, pairing and capacity | Requires external information | equipment data |
+| 17 | Fall of condensate lines, humidity control, whole-house ventilation rate | Not started | |

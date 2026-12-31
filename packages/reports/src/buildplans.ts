@@ -36,6 +36,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   circuitProtection,
   loadInventory,
   hvacPlan,
+  longestLineSet,
   hvacSummary,
   loadInputs,
   isHvac,
@@ -1040,11 +1041,26 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       pageBreak: true,
       paragraphs: [HVAC_NOTICE, ...hvacSummary(h), ...(open.length ? [`Open: ${open.join(' ')}`] : [])],
       table: {
-        columns: [col('m', 'Mark', 7), col('u', 'Unit', 34), col('l', 'Floor', 12), col('r', 'Room', 22), col('a', 'Room area', 12), col('o', 'Joined to', 10), col('n', 'Run', 12), col('s', 'Size', 20)],
+        columns: [col('m', 'Mark', 7), col('u', 'Unit', 34), col('l', 'Floor', 12), col('r', 'Room', 22), col('a', 'Floor area of the room', 12), col('o', 'Joined to', 10), col('n', 'Run', 12), col('s', 'Size', 20)],
         rows: h.units.map((u) => [u.mark, u.label, levelName.get(u.levelId) ?? '', u.room, u.areaMm2 === null ? '—' : formatArea(u.areaMm2, d.units), u.outdoor ?? '—', u.runMm ? len(u.runMm) : '—', 'By the contractor']),
       },
       figures: floors('hvac', 'M', levels.filter((l) => h.units.some((u) => u.levelId === l.id)), 'Heating, cooling and ventilation plan', (l) => ({ openingDims: false, clear: 9, key, notice: HVAC_NOTICE, furniture: 'outline', devices: (e) => isHvac(e) || e.type === 'exhaustFan' || e.type === 'thermostat', overlay: air(l.id) }), { enlarged: 'Enlarged heating, cooling and ventilation plan' }),
     });
+    const lines = h.units.filter((u) => u.type === 'miniSplit' && u.outdoor && u.runMm);
+    const top = longestLineSet(d, h);
+    if (top)
+      sections.push({
+        heading: 'Line sets, one by one',
+        level: 2,
+        paragraphs: [
+          `The longest is ${top.mark} to ${top.outdoor}, about ${len(top.lengthMm)}. Whether that is allowed depends on the equipment: its papers give the longest line, all lines of one outdoor unit together, the greatest difference in height, the refrigerant to add, and which indoor units it takes. No equipment is chosen here, so none of these is checked.${top.oneMoreMm ? ` With one more outdoor unit the longest would be about ${len(top.oneMoreMm)}.` : ''}`,
+        ],
+        table: {
+          columns: [col('m', 'Indoor unit', 12), col('r', 'Room', 26), col('o', 'Outdoor unit', 14), col('l', 'Length with 10% for bends', 20), col('h', 'Up or down', 14), col('p', 'Limit of the equipment', 24)],
+          rows: lines.map((u) => [u.mark, u.room, u.outdoor!, len(u.runMm!), u.liftMm ? len(u.liftMm) : '—', 'Not known: none chosen']),
+          total: ['All lines', '', '', len(lines.reduce((n, u) => n + u.runMm!, 0)), '', ''],
+        },
+      });
     hvacDetails(h);
     if (h.totals.length) sections.push({ heading: 'Line set, drain, duct and exhaust lengths', level: 2, paragraphs: ['Measured on the schematic runs, with 10% added for bends. Sizes, insulation and fittings are not designed.'], table: { columns: [col('s', 'Run', 56), col('n', 'Number', 10, 'number'), col('l', 'Length', 16)], rows: h.totals.map((t) => [AIR_LABELS[t.system], h.runs.filter((r) => r.system === t.system).length, len(t.lengthMm)]) } });
   }
