@@ -153,8 +153,10 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
       ink();
       pdf.text(pdfSafe(k), M + 20, y);
       pdf.setFont(PDF_FONT, 'normal');
-      pdf.text(pdfSafe(v), M + 190, y);
-      y += 16;
+      // a long list goes on below, inside the line above it
+      const lines: string[] = pdf.splitTextToSize(pdfSafe(v), W - 2 * M - 210);
+      lines.forEach((l, i) => pdf.text(l, M + 190, y + i * 13));
+      y += 16 + (lines.length - 1) * 13;
     }
     pagesAt = y;
     y += 36;
@@ -206,12 +208,19 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   const contentsStart = page();
   for (let i = 0; i < contentsPages; i++) newPage();
 
+  /** about the height of a table's headings and first three rows, as drawTable keeps them together: a tall row would leave the heading behind */
+  const beginning = (t: Table) => {
+    const weights = t.columns.map((c) => Math.max(5, c.width ?? c.label.length + 2));
+    const sum = weights.reduce((a, w) => a + w, 0);
+    const lines = (r: Cell[]) => Math.max(1, ...t.columns.map((c, i) => (c.kind === 'check' || c.kind === 'link' ? 1 : pdf.splitTextToSize(pdfSafe(cellText(r[i] ?? null, c)), (weights[i]! / sum) * (W - 2 * M) - 6).length)));
+    return 28 + t.rows.slice(0, 3).reduce((a, r) => a + lines(r) * 10.8 + 6, 0);
+  };
   /** the height a section needs to begin: its heading, its paragraphs and the first rows of its table */
   const opening = (s: ReportDoc['sections'][number]) => {
     pdf.setFont(PDF_FONT, 'normal');
     pdf.setFontSize(9);
     const text = (s.paragraphs ?? []).reduce((a, p) => a + pdf.splitTextToSize(pdfSafe(p), W - 2 * M).length * 11.5 + 4, 0);
-    return Math.min(20 + text + (s.table?.rows.length ? 84 : s.table ? 14 : 0), BOTTOM - M);
+    return Math.min(20 + text + (s.table?.rows.length ? Math.max(84, beginning(s.table)) : s.table ? 14 : 0), BOTTOM - M);
   };
   let entry = 0;
   let first = true;

@@ -344,6 +344,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Build plans: a long line on the first page goes on in the next line instead of running off the paper, and a heading no longer stands alone at the foot of a page when the first row of its table is tall.
 - Pinwheel home B: two doors between containers were drawn twice, as a door and as a cut-out in the same place, so their steel was counted and priced twice.
 - Checks: the ways through a home go around a squeeze where a wider way is about as long, so a narrow place is named only where it cannot well be avoided.
 - Foundation plan: where two containers that meet have a support each, both marks can be read. They were printed over each other.
