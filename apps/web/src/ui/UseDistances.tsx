@@ -1,6 +1,6 @@
 /** The owner's own distances to use furniture and appliances (directive 2026-12-29, section 15). */
 import { setUseDistances } from '@contain3r/editor-core';
-import { USE_DISTANCES, USE_DISTANCE_LIMITS, formatLength, type UseDistance, type UseDistances } from '@contain3r/model/v4';
+import { USE_DISTANCES, formatLength, useDistanceLimits, type UseDistance, type UseDistances } from '@contain3r/model/v4';
 import { LengthInput } from './Inspector';
 import { useEditor, useStore } from './hooks';
 
@@ -30,7 +30,7 @@ export function UseDistancesSection({ disabled }: { disabled: boolean }) {
             <label className="line">
               <input id={`distance-${k}-on`} type="checkbox" checked={own?.[k] !== undefined} disabled={disabled} onChange={(e) => ed.run(setUseDistances(put(k, e.target.checked ? usual : undefined)))} /> {label} <span className="fine">{hint}</span>
             </label>
-            {own?.[k] !== undefined && <LengthInput id={`distance-${k}`} label="Your own" mm={own[k]!} units={units} min={USE_DISTANCE_LIMITS[0]} max={USE_DISTANCE_LIMITS[1]} onCommit={(v) => ed.run(setUseDistances(put(k, v))).ok} />}
+            {own?.[k] !== undefined && <LengthInput id={`distance-${k}`} label="Your own" mm={own[k]!} units={units} min={useDistanceLimits(k)[0]} max={useDistanceLimits(k)[1]} onCommit={(v) => ed.run(setUseDistances(put(k, v))).ok} />}
           </div>
         );
       })}

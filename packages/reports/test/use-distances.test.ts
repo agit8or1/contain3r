@@ -1,8 +1,9 @@
 /** The owner's own distances to use things (owner's directive 2026-12-29, section 15). */
 import { describe, expect, it } from 'vitest';
-import { USE_DISTANCES, sampleDesign, validateDesign, type Design, type FurnitureType, type UseDistances } from '@contain3r/model/v4';
+import { USE_DISTANCES, parseUseDistances, sampleDesign, validateDesign, type Design, type FurnitureType, type UseDistances } from '@contain3r/model/v4';
 import { EditorStore, setUseDistances } from '@contain3r/editor-core';
 import { designFacts } from '../src/checks/facts.js';
+import { livabilityRemarks } from '../src/checks/livability.js';
 import { FIT_NEEDS, furnitureFit, needsOf } from '../src/space/fit.js';
 import { operatingAreas } from '../src/space/operate.js';
 import { spaceReport } from '../src/space/score.js';
@@ -59,5 +60,23 @@ describe('the owner’s own distances', () => {
     expect(odd.ok && odd.design.useDistances).toEqual({ deskMm: 800 });
     const none = validateDesign(JSON.parse(JSON.stringify(home)));
     expect(none.ok && 'useDistances' in none.design).toBe(false);
+  });
+});
+
+describe('targets for the kitchen, the table and the theater', () => {
+  const said = (d: Design, rule: string) => livabilityRemarks(d, designFacts(d)).find((x) => JSON.stringify(x).includes(rule));
+  const pinwheel = sampleDesign('pinwheel-eight', new Date(0))!;
+  const better = sampleDesign('pinwheel-eight-a', new Date(0))!;
+  it('the advice goes by the owner’s own value, stricter or looser', () => {
+    expect(said(pinwheel, 'kitchen-way')).toBeDefined();
+    expect(said({ ...pinwheel, useDistances: { triangleMm: 12_000 } }, 'kitchen-way')).toBeUndefined();
+    expect(said(better, 'kitchen-way')).toBeUndefined();
+    expect(said({ ...better, useDistances: { triangleMm: 4000 } }, 'kitchen-way')).toBeDefined();
+    expect(said(better, 'seat-rows')).toBeUndefined();
+    expect(said({ ...better, useDistances: { seatRowMm: 1500 } }, 'seat-rows')).toBeDefined();
+
+  });
+  it('a way through the kitchen has limits of its own', () => {
+    expect(parseUseDistances({ triangleMm: 9000, chairMm: 9000, aisleMm: 1200 })).toEqual({ distances: { triangleMm: 9000, aisleMm: 1200 }, bad: ['useDistances.chairMm'] });
   });
 });

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- “Room you want to use things” has four more values you can set: the way from sink to stove to refrigerator, the room between kitchen cabinets, behind a dining chair, and between two rows of theater seats.
 - Advice when two rows of theater seats stand closer than 2'-6", and when the trash and recycling bins stand at the front door.
 - Three new versions of the pinwheel home, in the samples beside the first one: A, easier to live in; B, less steel cut; C, less energy and upkeep. Each has over 3 ft between the rows of the theater, room behind every chair, a short way between refrigerator, sink and stove, a guest toilet out of sight, desks without glare and twice the window in the main bedroom. docs/PINWHEEL-VERSIONS.md compares the four.
 - Rooms: primary bedroom, half bathroom, family room, theater, study, entry and garage can be chosen, and “Keep these room types” writes down what the rooms are taken for, so that moving furniture no longer changes them. Areas now also show halls, bathrooms, storage, equipment, floor under furniture and free floor; the parts add up to the finished floor.

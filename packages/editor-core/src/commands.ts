@@ -1221,7 +1221,7 @@ export function setUseDistances(own: UseDistances | null): Mutation {
     label: own ? 'Room to use things' : 'Room to use things: values of the program',
     recipe: (d) => {
       const r = own && Object.keys(own).length ? parseUseDistances(own) : { distances: null, bad: [] };
-      if (r.bad.length) throw new CommandError('enter lengths from 6 in to 8 ft 2 in');
+      if (r.bad.length) throw new CommandError('enter lengths from 6 in to 8 ft 2 in, and for the way through the kitchen from 9 ft 11 in to 49 ft');
       if (r.distances) d.useDistances = r.distances;
       else delete d.useDistances;
     },

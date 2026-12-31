@@ -6,7 +6,7 @@
 import { behind, forMachines } from '../space/near.js';
 import { CABINET, LEAF_MM, reachOf, windowReach } from '../space/operate.js';
 import { peopleOf } from '../space/targets.js';
-import { FURNITURE_DEFS, OPENING_DEFS, formatArea, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, formatArea, formatLength, frontSize, furnitureFront, useDistance, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
@@ -32,18 +32,10 @@ const DINING_FAR_MM = 7925;
 /** free counter for a home with more than one bed, and for a small one */
 export const WORKTOP_MM = 1219;
 export const WORKTOP_SMALL_MM = 610;
-/** sink to stove to refrigerator and back, between the middles of their fronts; a few inches more are not worth a word */
-const TRIANGLE_MM = 8230;
-/** between two runs of cabinets that face each other, for one who cooks */
-const AISLE_MM = 1067;
 /** a full bag or a hot dish is put down within this of the refrigerator */
 const PUT_DOWN_MM = 1219;
 /** floor of the cook, before the stove and the sink */
 const COOK_MM = 762;
-/** behind a chair, to sit down */
-const CHAIR_MM = 457;
-/** between two rows of theater seats: past knees, with a seat laid back a little; how far one reclines is on its data sheet */
-const SEAT_ROW_MM = 762;
 /** as near the front door as this, the bins are what a guest meets first */
 const BINS_DOOR_MM = 1219;
 /** floor of one who prepares food, and room between two of them */
@@ -172,6 +164,8 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     if (!quiet.has(`livable.${rule}`)) out.push({ rule: `livable.${rule}`, severity: 'info', area: 'Living in it', text, rooms: rooms.map((r) => r.room.key), ids: [...ids], key: rule, ...(rooms[0] ? { levelId: rooms[0].room.levelId } : {}) });
   };
   const len = (mm: number) => formatLength(mm, d.units);
+  // the owner's own targets, or the program's
+  const [TRIANGLE_MM, AISLE_MM, CHAIR_MM, SEAT_ROW_MM] = (['triangleMm', 'aisleMm', 'chairMm', 'seatRowMm'] as const).map((k) => useDistance(d, k)) as [number, number, number, number];
   const box = (e: FurnitureEntity) => entityRect(d, e)!;
   const all = f.rooms.flatMap((r) => r.furniture.map((e) => ({ r, e })));
   const of = (t: RegExp) => all.filter((q) => t.test(q.e.type));
