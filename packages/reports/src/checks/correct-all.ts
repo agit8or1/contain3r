@@ -179,7 +179,7 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
     states.add(state);
     steps.push({ finding: x, proposal: p });
     cur = p.next;
-    now = findings(cur, opts);
+    now = findings(cur, { ...opts, trial: true });
     joined.clear();
     return true;
   }
@@ -226,8 +226,10 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
     states.add(state);
     steps.push({ finding: next, proposal: p });
     cur = p.next;
-    now = findings(cur, opts);
+    now = findings(cur, { ...opts, trial: true });
   }
+  // the advice on ways, left out between the steps, belongs to the result
+  if (steps.length) now = findings(cur, opts);
   // the whole against the start once more: steps are checked one by one, the result as one edit
   if (newProblems(before, now).length) return { base: d, next: d, before, after: before, steps: [], excluded, offers: [], ended, stays: before.map((finding) => ({ finding, reason: 'The corrections together would cause another problem. Correct them one at a time.' })) };
   const stays = now.map((finding) => ({ finding, reason: failed.get(finding.id) ?? (isOut(finding) ? 'Left out by you.' : (corrections(cur, finding, { ...opts, max: 0 }, now).reason ?? 'Not looked at in this run.')) }));

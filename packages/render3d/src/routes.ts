@@ -56,25 +56,37 @@ export function walkingRoutes(d: Design, from?: readonly string[], ends: readonl
     return s?.points && (!r.points || !s.outdoors) ? s : r;
   });
 }
+/** kept by the spots, which are made anew when anything one can bump into moves: the ways of one home are looked for more than once */
+const graphs = new WeakMap<readonly WalkSpot[], number[][]>();
+/** The spots one step away from each spot, in the order right, left, down, up. */
+function beside4(spots: readonly WalkSpot[], GRID: number): number[][] {
+  const known = graphs.get(spots);
+  if (known) return known;
+  const [x0, z0] = [spots[0]!.x, spots[0]!.z];
+  // one number for each cell; no home is a million steps wide
+  const ROW = 2 ** 21;
+  const cells = spots.map((s) => Math.round((s.x - x0) / GRID) * ROW + Math.round((s.z - z0) / GRID));
+  const at = new Map<number, number[]>();
+  cells.forEach((k, n) => {
+    const l = at.get(k);
+    if (l) l.push(n);
+    else at.set(k, [n]);
+  });
+  const next = spots.map((s, k) => {
+    const out: number[] = [];
+    for (const by of [ROW, -ROW, 1, -1]) for (const n of at.get(cells[k]! + by) ?? []) if (Math.abs(spots[n]!.feet - s.feet) <= DEFAULT_WALK.stepMm) out.push(n);
+    return out;
+  });
+  graphs.set(spots, next);
+  return next;
+}
 function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: readonly string[] | undefined, ends: readonly RouteEnd[], beside: RegExp, slow?: SlowPlace): Route[] {
   if (!spots.length) return [];
   const rooms = detectRooms(d, detectSpaces(d)).rooms;
   const items = Object.values(d.entities).flatMap((e) => (e.kind === 'furniture' ? [e] : []));
   const inRoom = (r: Room) => items.filter((e) => roomOf(rooms, e.levelId, { x: e.cx, y: e.cy }) === r);
   const starts = rooms.filter((r) => (from ? from.includes(r.key) : roomMix(inRoom(r), r.areaMm2).beds));
-  const [x0, z0] = [spots[0]!.x, spots[0]!.z];
-  const cell = (s: WalkSpot) => [Math.round((s.x - x0) / GRID), Math.round((s.z - z0) / GRID)] as const;
-  const at = new Map<string, number[]>();
-  spots.forEach((s, n) => {
-    const k = cell(s).join();
-    const l = at.get(k);
-    if (l) l.push(n);
-    else at.set(k, [n]);
-  });
-  const next = spots.map((s) => {
-    const [i, j] = cell(s);
-    return [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([a, b]) => (at.get(`${i + a!},${j + b!}`) ?? []).filter((n) => Math.abs(spots[n]!.feet - s.feet) <= DEFAULT_WALK.stepMm));
-  });
+  const next = beside4(spots, GRID);
   const room = spots.map((s) => (s.levelId ? (roomOf(rooms, s.levelId, { x: s.x, y: s.z }) ?? null) : null));
   const goals = new Map<RouteEnd, Set<number>>();
   for (const end of ends) {
@@ -92,6 +104,13 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
   }
 
   const step = spots.map((s) => (s.levelId ? 1 + (slow?.(s.levelId, { x: s.x, y: s.z }) ?? 0) : OUTDOORS));
+  // which goals each spot is one of, a bit for each goal that has a spot at all
+  const goal = new Uint8Array(spots.length);
+  let every = 0;
+  [...goals.values()].forEach((hit, g) => {
+    if (hit.size) every |= 1 << g;
+    for (const n of hit) goal[n]! |= 1 << g;
+  });
   return starts.flatMap((r) => {
     // the cheapest way to every spot, in whole steps: a list of spots for each cost
     const cost = new Int32Array(spots.length).fill(-1);
@@ -108,7 +127,9 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
       lists.get(0)!.push(n);
     }
     const keys = [0];
-    while (keys.length) {
+    let open = every;
+    // whatever is reached later costs more: no need to walk on once there is a way to each goal
+    while (keys.length && open) {
       let low = 0;
       for (let i = 1; i < keys.length; i++) if (keys[i]! < keys[low]!) low = i;
       const c = keys.splice(low, 1)[0]!;
@@ -117,6 +138,7 @@ function routesOver(d: Design, spots: readonly WalkSpot[], GRID: number, from: r
       for (const n of list) {
         if (done[n] || cost[n] !== c) continue;
         done[n] = 1;
+        open &= ~goal[n]!;
         for (const m of next[n]!) {
           const to = c + step[m]!;
           if (done[m] || (cost[m]! >= 0 && cost[m]! <= to)) continue;

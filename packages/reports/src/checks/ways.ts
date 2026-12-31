@@ -70,6 +70,14 @@ const grounds = (f: Facts) =>
  * things for a few inches saved, and which of two equal ones it is depends on how the home is turned.
  */
 export function easyRoutes(f: Facts, from?: readonly string[], ends?: readonly RouteEnd[], beside?: RegExp): Route[] {
+  if (from || ends || beside) return easyRoutesOf(f, from, ends, beside);
+  let r = USUAL.get(f);
+  if (!r) USUAL.set(f, (r = easyRoutesOf(f)));
+  return r;
+}
+/** the ways from the beds, asked for by the findings and by the check of the same design */
+const USUAL = new WeakMap<Facts, Route[]>();
+function easyRoutesOf(f: Facts, from?: readonly string[], ends?: readonly RouteEnd[], beside?: RegExp): Route[] {
   // nothing tight on the shortest ways: they are the easy ones, and looking for others would only take time
   const shortest = walkingRoutes(f.d, from, ends, beside);
   if (!narrowPlaces(f, shortest).length) return shortest;

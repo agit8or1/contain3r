@@ -112,7 +112,7 @@ export interface Proposal {
   measured: { what: string; beforeMm: number; afterMm: number; requiredMm: number } | null;
   /** what follows from it on site or in the design */
   affects: string[];
-  /** what the checks find in `next` */
+  /** what the checks find in `next`, without the advice on its ways: to compare with, not to show as a full list */
   after: readonly Finding[];
   /** needs the owner's yes: it replaces or resizes something a person chose, or cuts steel elsewhere */
   asks: boolean;
