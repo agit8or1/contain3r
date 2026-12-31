@@ -15,6 +15,8 @@
  * - A strip longer than a sheet is filled with whole sheets and one cut piece; cut pieces come
  *   first from offcuts of the same surface (at least MIN_OFFCUT_MM long), else from a new sheet.
  * - The last strip is ripped from a full-width sheet; the rip is not reused.
+ * - A last strip or end piece thinner than MIN_PIECE_MM is not cut: it shares its width with the
+ *   piece before it. That takes a sheet more only where the thin piece would have come from an offcut.
  * - Openings are boarded over and cut out (common practice), so they do not reduce the count.
  *
  * Every result carries the area lower bound (surface area ÷ sheet area, rounded up). When the
@@ -25,7 +27,9 @@
 import type { Design } from '@contain3r/model/v4';
 import { floorTreatmentOf } from './foundation.js';
 import { KERF_MM } from './linear.js';
+import { MIN_PIECE_MM, shares } from './shares.js';
 import { interiorSize, type QuantityRecord, type TakeoffV2 } from './takeoff2/engine.js';
+import { containerSegments, partName } from './wall-segments.js';
 
 export interface SheetSize {
   id: string;
@@ -132,24 +136,21 @@ interface StripCut {
  * piece per strip, from the shortest offcut that is long enough (≥ MIN_OFFCUT_MM kept), else
  * from a new sheet. The one place sheets are counted: the counts and the cutting diagram agree.
  */
-function fillStrips(strips: number, need: number, stock: number, kerf = 0): { sheets: number; joints: number; cuts: StripCut[]; offcutsMm: number[] } {
+function fillStrips(strips: number, need: number, stock: number, kerf = 0, least = MIN_PIECE_MM): { sheets: number; joints: number; cuts: StripCut[]; offcutsMm: number[] } {
   let sheets = 0;
   let joints = 0;
   const offcuts: { len: number; sheet: number }[] = [];
   const cuts: StripCut[] = [];
   for (let s = 0; s < strips; s++) {
-    let left = need;
     let at = 0;
-    let pieces = 0;
-    while (left > stock + TOL_MM) {
-      sheets++;
-      pieces++;
-      cuts.push({ strip: s, at, length: stock, sheet: sheets, cut: 'whole' });
-      at += stock;
-      left -= stock;
-    }
-    if (left > TOL_MM) {
-      pieces++;
+    const parts = shares(need, stock, least);
+    for (const left of parts) {
+      if (left >= stock - TOL_MM) {
+        sheets++;
+        cuts.push({ strip: s, at, length: left, sheet: sheets, cut: 'whole' });
+        at += left;
+        continue;
+      }
       // best fit: the shortest offcut that is long enough
       let best = -1;
       for (let i = 0; i < offcuts.length; i++) if (offcuts[i]!.len + TOL_MM >= left && (best < 0 || offcuts[i]!.len < offcuts[best]!.len)) best = i;
@@ -161,12 +162,13 @@ function fillStrips(strips: number, need: number, stock: number, kerf = 0): { sh
         else offcuts.splice(best, 1);
       } else {
         sheets++;
-        cuts.push({ strip: s, at, length: left, sheet: sheets, cut: Math.abs(left - stock) <= TOL_MM ? 'whole' : 'new' });
+        cuts.push({ strip: s, at, length: left, sheet: sheets, cut: 'new' });
         const rest = stock - left - kerf;
         if (rest >= MIN_OFFCUT_MM) offcuts.push({ len: rest, sheet: sheets });
       }
+      at += left;
     }
-    joints += Math.max(0, pieces - 1);
+    joints += Math.max(0, parts.length - 1);
   }
   return { sheets, joints, cuts, offcutsMm: offcuts.map((o) => o.len) };
 }
@@ -188,15 +190,17 @@ export interface SurfaceCuts extends SurfaceLayout {
  * The cutting diagram of one surface: where each piece goes and which sheet it is cut from.
  * Surface coordinates: x along the run (walls) or length (ceilings), y up the wall or across.
  */
-export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation, kerfMm = 0): SurfaceCuts {
+export function cutSurface(s: BoardSurface, size: SheetSize, orientation: Orientation, kerfMm = 0, leastMm = MIN_PIECE_MM): SurfaceCuts {
   if (!(s.runMm > TOL_MM) || !(s.acrossMm > TOL_MM)) return { surfaceId: s.id, orientation, sheets: 0, buttJoints: 0, strips: 0, pieces: [], offcutsMm: [] };
   // vertical: strips across the run, each as long as the surface is high (or wide, for ceilings)
   const [span, need] = orientation === 'vertical' ? [s.runMm, s.acrossMm] : [s.acrossMm, s.runMm];
-  const strips = Math.ceil((span - TOL_MM) / size.widthMm);
-  const f = fillStrips(strips, need, size.lengthMm, kerfMm);
+  const widths = shares(span, size.widthMm, leastMm);
+  const strips = widths.length;
+  const from = widths.map((_, i) => widths.slice(0, i).reduce((t, w) => t + w, 0));
+  const f = fillStrips(strips, need, size.lengthMm, kerfMm, leastMm);
   const pieces = f.cuts.map((c): BoardPiece => {
-    const across = Math.min(size.widthMm, span - c.strip * size.widthMm);
-    const a = c.strip * size.widthMm;
+    const across = widths[c.strip]!;
+    const a = from[c.strip]!;
     const ripped = across < size.widthMm - TOL_MM;
     return orientation === 'vertical'
       ? { strip: c.strip, x: a, y: c.at, w: across, h: c.length, sheet: c.sheet, cut: c.cut, ripped }
@@ -220,8 +224,9 @@ export function bestLayout(s: BoardSurface, size: SheetSize, kerfMm = 0): Surfac
 
 export const SHEET_ASSUMPTIONS: readonly string[] = [
   'Heuristic layout: sheets in vertical or horizontal strips per surface, whichever needs fewer; cut pieces come from offcuts of the same surface first. Labelled proven optimal only where it reaches the area lower bound.',
+  'No piece is cut narrower than 6 in where the piece before it can share its width: the two are cut to the same size. Where joints have to land on studs, shift them by the framing.',
   'Openings are boarded over and cut out, so they do not reduce the sheet count.',
-  'Container interiors use typical published interior sizes (unverified); removed walls shorten the side walls.',
+  'Container interiors use typical published interior sizes (unverified); each piece of wall that is left beside a removed one is covered by itself.',
   'Gypsum board is scored and snapped, so no width is lost to a blade; sheets that are sawn, such as plywood, lose about 1/8 in at each cut.',
   'Board only: compares sheets and board bought, not prices. Waste here replaces the takeoff’s flat drywall waste allowance for this comparison.',
 ];
@@ -271,7 +276,7 @@ const toMm = (f: { value: number; unit: string } | undefined) => (f && f.unit ==
 
 /**
  * The boarded surfaces of a design, with their sizes: every subject whose takeoff has gypsum
- * board. Containers: two side walls (shortened by removed walls), two end walls and the ceiling,
+ * board. Containers: what is left of the side and end walls beside removed ones, and the ceiling,
  * at the interior size; interior walls: length × height on each boarded face; framed rooms:
  * their ceiling. Subjects whose sizes are unknown are listed in `skipped`, never guessed.
  */
@@ -292,19 +297,14 @@ export function boardSurfaces(doc: Design, takeoff: Pick<TakeoffV2, 'records'>):
     const e = doc.entities[id];
     if (kind === 'container' && e?.kind === 'container') {
       const i = interiorSize(e);
-      const per = toMm(inputs.perimeterNet);
-      let removed = per === null ? 0 : Math.max(0, 2 * (i.L + i.W) - per);
-      const take = (len: number) => {
-        const t = Math.min(len, removed);
-        removed -= t;
-        return len - t;
-      };
       const from = `${label} interior (${i.status})`;
-      const sides = [take(i.L), take(i.L)];
-      const ends = [take(i.W), take(i.W)];
-      // a wall removed along its whole length has nothing left to board
-      sides.forEach((run, n) => run > TOL_MM && surfaces.push({ id: `${key}:side${n + 1}`, label: `${label} — side wall ${n + 1}`, kind: 'wall', runMm: run, acrossMm: i.H, from }));
-      ends.forEach((run, n) => run > TOL_MM && surfaces.push({ id: `${key}:end${n + 1}`, label: `${label} — end wall ${n + 1}`, kind: 'wall', runMm: run, acrossMm: i.H, from }));
+      // what is left of each wall beside the walls taken out: every piece is covered by itself
+      const left = containerSegments(doc, e, false);
+      for (const x of left) {
+        const same = left.filter((y) => y.wall === x.wall);
+        const k = same.indexOf(x);
+        surfaces.push({ id: `${key}:${x.wall.replace(/ wall /, '')}${same.length > 1 ? `:${k + 1}` : ''}`, label: `${label} — ${x.wall}${partName(k, same.length)}`, kind: 'wall', runMm: x.to - x.from, acrossMm: i.H, from });
+      }
       surfaces.push({ id: `${key}:ceiling`, label: `${label} — ceiling`, kind: 'ceiling', runMm: i.L, acrossMm: i.W, from });
     } else if (kind === 'wall') {
       const L = toMm(inputs.L);
