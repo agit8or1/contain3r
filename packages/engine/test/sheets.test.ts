@@ -22,9 +22,9 @@ describe('sheet layout', () => {
     expect(bestLayout(side, size('4x8')).orientation).toBe('vertical'); // same sheets, fewer joints
   });
 
-  it('4 × 10 ft: vertical wastes 655 mm a sheet (5 sheets); horizontal is 1 + 2850 per strip, offcut 198 mm is scrap → 4 sheets', () => {
+  it('4 × 10 ft: vertical wastes 655 mm a sheet (5 sheets); horizontal is 1 + 2850 in the first strip; 198 mm from its joint is too near for the next, which begins with half a sheet: 1524 + 3048 + 1326, the last from the other half → 4 sheets', () => {
     expect(layoutSurface(side, size('4x10'), 'vertical').sheets).toBe(5);
-    expect(layoutSurface(side, size('4x10'), 'horizontal')).toMatchObject({ sheets: 4, buttJoints: 2 });
+    expect(layoutSurface(side, size('4x10'), 'horizontal')).toMatchObject({ sheets: 4, buttJoints: 3 });
     expect(bestLayout(side, size('4x10'))).toMatchObject({ orientation: 'horizontal', sheets: 4 });
   });
 
@@ -115,25 +115,26 @@ describe('surfaces from a design', () => {
 });
 
 describe('cutting diagram', () => {
-  it('a 20 ft side wall in 4 × 10 ft, horizontal: per strip one whole sheet and a 2,850 mm cut; the 198 mm offcut is scrap, so the second strip takes new sheets', () => {
+  it('a 20 ft side wall in 4 × 10 ft, horizontal: one whole sheet and a 2,850 mm cut; the second strip begins with half a sheet, so that no two ends meet in line, and ends with a piece of the other half', () => {
     const c = cutSurface(wall(5898, 2393), size('4x10'), 'horizontal');
     // strip 0 at the floor (y 0, 1,219.2 high), strip 1 above it ripped to 2,393 − 1,219.2 = 1,173.8
     expect(c.pieces.map((p) => [p.strip, p.sheet, p.cut, Math.round(p.x), Math.round(p.w), Math.round(p.y), Math.round(p.h), p.ripped])).toEqual([
       [0, 1, 'whole', 0, 3048, 0, 1219, false],
       [0, 2, 'new', 3048, 2850, 0, 1219, false],
-      [1, 3, 'whole', 0, 3048, 1219, 1174, true],
-      [1, 4, 'new', 3048, 2850, 1219, 1174, true],
+      [1, 3, 'new', 0, 1524, 1219, 1174, true],
+      [1, 4, 'whole', 1524, 3048, 1219, 1174, true],
+      [1, 3, 'offcut', 4572, 1326, 1219, 1174, true],
     ]);
     expect(c.offcutsMm).toEqual([]);
   });
 
-  it('an offcut is reused: 2 strips of 3,000 mm from 4 × 8 vertical; strip 2 takes its 561.6 mm piece from sheet 2', () => {
+  it('an offcut is reused: 2 strips of 3,000 mm from 4 × 8 vertical; strip 2 begins with its 561.6 mm piece, from sheet 2', () => {
     const c = cutSurface(wall(2438.4, 3000), size('4x8'), 'vertical');
     expect(c.pieces.map((p) => [p.strip, p.sheet, p.cut])).toEqual([
       [0, 1, 'whole'],
       [0, 2, 'new'],
-      [1, 3, 'whole'],
       [1, 2, 'offcut'],
+      [1, 3, 'whole'],
     ]);
   });
 

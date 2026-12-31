@@ -334,6 +334,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Cutting lists: on interior walls every joint between two boards is on the middle of a stud, and boards that lie side by side no longer end in line. The plans say where the framing is not known: behind the lining of a container and over a ceiling.
 - Code screening: a bedroom window or door that opens into a courtyard closed by containers is no longer taken for a proven way out; the plans say that the way on from there is not shown.
 - Code screening: a way between furniture in a room is shown as an aisle, with the width of the room beside it, and is no longer called a hallway that is too narrow. Halls and landings are judged as before.
 - Geometry: a recess or the end of an L no longer makes a wide room “narrow”; the part it is used as decides, and the code screening shows both widths.

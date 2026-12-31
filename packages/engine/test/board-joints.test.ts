@@ -30,10 +30,13 @@ describe('joints of boards', () => {
   it.each(SAMPLE_DESIGNS.map((s) => s.id))('%s: everything is covered once, no piece is larger than its sheet, no strip is thin, and joints of interior walls are on studs', (id) => {
     const d = sampleDesign(id, new Date(0))!;
     const { surfaces } = boardSurfaces(d, computeTakeoffV2(d));
+    // the framing is known for every interior wall, so this looks at something
+    expect(surfaces.filter((s) => s.id.startsWith('wall:')).every((s) => s.studsMm?.length)).toBe(true);
     for (const s of surfaces) for (const z of [size('4x9'), size('4x12')]) {
       const c = bestCuts(s, z);
       const area = c.pieces.reduce((n, p) => n + p.w * p.h, 0);
-      expect(area, s.label).toBeCloseTo(s.runMm * s.acrossMm, -1);
+      // a board may be a millimetre short of its size
+      expect(Math.abs(area - s.runMm * s.acrossMm), s.label).toBeLessThanOrEqual(s.runMm + s.acrossMm);
       for (const p of c.pieces) {
         expect(Math.min(p.w, p.h), s.label).toBeLessThanOrEqual(z.widthMm + 1);
         expect(Math.max(p.w, p.h), s.label).toBeLessThanOrEqual(z.lengthMm + 1);
@@ -42,6 +45,7 @@ describe('joints of boards', () => {
       if (s.studsMm) {
         const joints = new Set(c.pieces.map((p) => p.x + p.w).filter((x) => x < s.runMm - 1));
         expect([...joints].filter((x) => !s.studsMm!.some((q) => Math.abs(q - x) < 1)).length, s.label).toBeLessThanOrEqual(c.loose);
+        if (z.id === '4x9') expect(c.loose, s.label).toBe(0);
       }
     }
   });

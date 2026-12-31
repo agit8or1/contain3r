@@ -125,7 +125,9 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |
 | 20 | Pieces in the cutting lists carry the number of their wall; measured area, waste and sheets are explained | Tested | `buildplans.ts`, `cutting-lists.test.ts` |
-| 20 | Joints on studs, staggered joints, edge support, stock at hand, offcuts across walls | Not started | |
+| 20 | On interior walls every joint of the board is on the middle of a stud; boards side by side end 16 in or more apart | Tested | `shares.ts`, `sheets.ts`, `board-joints.test.ts` (all samples) |
+| 20 | Joints of a container's lining and of ceilings on what they are fastened to | Not started | the design has no studs there; the plans say so |
+| 20 | Stock at hand, offcuts used on other walls, least width to be entered | Not started | |
 | 1 | No part of a home shows a pass while notes on it are open; “Unverified” and “Advice open” are states of their own | Tested | `health.ts`, `health.test.ts` (all samples) |
 | 1 | In the plans, what is not confirmed and what is advice are two lists; neither is called settled | Tested | `export-state.ts`, `export-state.test.ts` |
 | 1 | Narrow and low places are findings with a name and a place of their own | Not started | they count in `health.ts` and `readiness.ts` so far |
