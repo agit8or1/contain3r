@@ -71,4 +71,4 @@ export function wallSegments(d: Design, w: WallEntity): Span[] {
   return without(len, doorsIn(d, w.id).flatMap((o): Span[] => (o.hostId === null ? [] : [[Math.max(0, o.offsetMm - o.widthMm / 2), Math.max(0, o.offsetMm + o.widthMm / 2)]])));
 }
 /** How the parts of one face are told apart: nothing where it is whole. */
-export const partName = (n: number, of: number): string => (of > 1 ? `, part ${n + 1} of ${of}` : '');
+export const partName = (n: number, of: number): string => (of > 1 ? `, stretch ${n + 1} of ${of}` : '');

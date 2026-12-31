@@ -104,6 +104,8 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | --- | --- | --- | --- |
 | 1, 25 | Nothing is called correctable that only the owner can choose | Tested | `findings.ts`, `export-state.test.ts` |
 | 1, 63 | Missing information is answered where it is listed, with what each choice settles and brings | Tested | `MissingAnswer.tsx`, `build-plans.spec.ts` |
-| 20 | No strip of board thinner than 6 in where the piece before it can share its width | In progress | `shares.ts` |
-| 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | In progress | `takeoff2/engine.ts` |
-| 20 | Board and baseboard follow the wall pieces between doors and removed walls | In progress | `wall-segments.ts` |
+| 20 | No strip of board thinner than 6 in where the piece before it can share its width | Tested | `shares.ts` |
+| 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
+| 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |
+| 20 | Pieces in the cutting lists carry the number of their wall; measured area, waste and sheets are explained | Tested | `buildplans.ts`, `cutting-lists.test.ts` |
+| 20 | Joints on studs, staggered joints, edge support, stock at hand, offcuts across walls | Not started | |

@@ -328,6 +328,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Cutting lists: no strip of gypsum board narrower than 6 in where the piece before it can share its width. Before, a wall a little longer than its sheets got a strip of a quarter inch.
+- Quantities: an interior wall that goes from one container into the next is as high as the container it stands in. It was taken as 8 ft, so its studs, board and paint were too few.
+- Baseboard and board are cut for the stretches of wall that are there, between doors and removed walls, and each piece names its wall by its number on the plans. The plans explain why measured area, area with waste and sheets are three figures.
+- “The program can propose a correction” no longer counts what only you can choose, such as electric or gas; gas chosen after a 240 V circuit was drawn is corrected by laying out electrical again.
 - Plans: trash and recycling bins are named “Bins” where the whole name would be too small to read.
 - A landing with a linen closet is still called a landing.
 - Auto-correct: a fan that had to move away from a beam stays in its new place when the ducts are laid out again. Before, that refused other corrections.

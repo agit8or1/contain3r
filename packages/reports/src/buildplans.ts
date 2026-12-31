@@ -13,12 +13,14 @@ import { drainSpace } from './checks/drain-space.js';
 import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_LABELS,
   ELECTRICAL_NOTICE,
+  GYPSUM_ITEM,
   ELECTRICAL_PLAN,
   FITTING_LABELS,
   HVAC_NOTICE,
   LINEAR_ASSUMPTIONS,
   PLUMBING_NOTICE,
   SHEET_SIZES,
+  type SizeResult,
   bestCuts,
   boardSurfaces,
   floorSheetPlan,
@@ -403,13 +405,20 @@ const NOT_COUNTED: readonly (readonly [string, string])[] = [
 ];
 const cutTable = (d: Design, r: StockResult) => ({
   columns: [col('n', 'Piece', 7), col('c', 'Cut from it, in order', 88), col('l', 'Left over', 12)],
-  // equal sticks on one line
-  rows: [...r.cutList.reduce((m, s) => {
+  // pieces used as they come are one line, with how many each place takes; then equal sticks on one line
+  rows: [...wholePieces(d, r), ...[...r.cutList.filter((s) => !uncut(s, r)).reduce((m, s) => {
     const k = s.cuts.map((c) => `${formatLength(c.lengthMm, d.units)} (${c.label}${c.part ? `, part ${c.part[0]} of ${c.part[1]}` : ''})`).join(' + ');
     m.set(k, { n: (m.get(k)?.n ?? 0) + 1, left: s.leftoverMm });
     return m;
-  }, new Map<string, { n: number; left: number }>())].map(([k, v]) => [`${v.n} ×`, k, formatLength(v.left, d.units)]),
+  }, new Map<string, { n: number; left: number }>())].map(([k, v]) => [`${v.n} ×`, k, formatLength(v.left, d.units)])],
 });
+const uncut = (s: StockResult['cutList'][number], r: StockResult) => s.cuts.length === 1 && Math.abs(s.cuts[0]!.lengthMm - r.stock.lengthMm) <= 1;
+function wholePieces(d: Design, r: StockResult): string[][] {
+  const by = new Map<string, number>();
+  for (const s of r.cutList) if (uncut(s, r)) by.set(s.cuts[0]!.label, (by.get(s.cuts[0]!.label) ?? 0) + 1);
+  const n = [...by.values()].reduce((a, x) => a + x, 0);
+  return n ? [[`${n} ×`, `${formatLength(r.stock.lengthMm, d.units)}, no cut: ${[...by].map(([k, m]) => (m > 1 ? `${k} (${m})` : k)).join('; ')}`, formatLength(0, d.units)]] : [];
+}
 
 const FINISH_NOTE = {
   'insulation-design': 'Finished sizes are between the finished faces: inside the steel, less the layers of the insulation design.',
@@ -525,6 +534,18 @@ function steelSections(s: Snapshot, levelName: ReadonlyMap<string, string>, len:
 }
 
 /** Surfaces of one name, size and way to hang are one line with their number; sheets are those of all of them. */
+/** Why the takeoff, its waste and the sheets of the cutting list are three figures, each from this design. */
+function boardFigures(d: Design, t: BuildPlansInput['takeoff'], best: SizeResult): string[] {
+  const rs = t.records.filter((r) => r.itemKey === GYPSUM_ITEM && r.required !== null);
+  const sum = (f: (r: (typeof rs)[number]) => number) => rs.reduce((n, r) => n + f(r), 0) * 92903.04;
+  const [net, waste] = [sum((r) => r.required ?? 0), sum((r) => r.withWaste ?? 0)];
+  const area = (mm2: number) => formatArea(mm2, d.units);
+  const [covered, bought] = [best.surfaceAreaM2 * 1e6, best.boardAreaM2 * 1e6];
+  return [
+    `${area(net)} of wall and ceiling is measured with the openings taken off. The sheets are laid over doors and windows and cut out there, so the cutting list covers ${area(covered)}. ${best.sheets} sheets are ${area(bought)}: ${area(Math.max(0, bought - covered))} of them is cut off or left over, and nothing more is added for waste.`,
+    `The takeoff shows ${area(waste)}: the measured area with a flat share for waste. Use one or the other for buying, not both. These sheets are what the cutting list needs; a few more for breakage are for you to decide.`,
+  ];
+}
 function alike(rows: Cell[][]): Cell[][] {
   const by = new Map<string, { row: Cell[]; n: number }>();
   for (const r of rows) {
@@ -1049,13 +1070,16 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
   if (parts.has('cuts')) {
     const system = d.units === 'metric' ? 'metric' : 'imperial';
     sections.push({ heading: BUILD_PLAN_PARTS.cuts, pageBreak: true, paragraphs: ['Cut the longest pieces first and measure on site before cutting. The number before each line is how many pieces of stock are cut that way.', ...LINEAR_ASSUMPTIONS] });
+    // every piece by the number its wall, door or window has on the plans, not “interior wall”
+    const place = (id: string) => wNo.get(id) ?? marks.get(id);
+    const takeoff = { records: i.takeoff.records.map((r) => (place(r.subject.id) ? { ...r, subject: { ...r.subject, label: `${place(r.subject.id)} ${r.subject.label}` } } : r)) };
     const drawn: Part[] = [];
-    for (const item of planLinear(d, i.takeoff, system).items) {
+    for (const item of planLinear(d, takeoff, system).items) {
       const r = item.results.find((x) => x.stock.id === item.recommended);
       if (r) drawn.push(...stickParts(item.itemKey, item.label, r, len));
       if (r) sections.push({ heading: `${item.label}: ${r.sticks} pieces of ${r.stock.label}`, level: 2, table: cutTable(d, r) });
     }
-    const { surfaces } = boardSurfaces(d, i.takeoff);
+    const { surfaces } = boardSurfaces(d, takeoff);
     if (surfaces.length) {
       const plan = planSheets(surfaces, SHEET_SIZES.filter((z) => z.system === system));
       const best = plan.results.find((r) => r.size.id === plan.recommended);
@@ -1064,7 +1088,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
         sections.push({
           heading: `Gypsum board: ${best.sheets} sheets of ${best.size.label}`,
           level: 2,
-          paragraphs: plan.assumptions,
+          paragraphs: [...boardFigures(d, i.takeoff, best), ...plan.assumptions],
           table: {
             columns: [col('s', 'Surface', 34), col('z', 'Size', 20), col('n', 'Sheets', 8, 'number'), col('o', 'Hang', 12), col('c', 'Pieces to cut (width × length)', 60)],
             rows: alike(surfaces.map((x) => {
