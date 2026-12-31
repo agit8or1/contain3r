@@ -23,7 +23,7 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 11 | Courtyard drainage and water management | P1 | Not compared yet |
 | 12 | Roof design and weather protection | P1 | Not compared yet |
 | 13 | Insulation and non-penetrating interior walls | P1 | Not compared yet |
-| 14 | Interior framing and pocket doors | P1 | Not compared yet |
+| 14 | Interior framing and pocket doors | P1 | In progress |
 | 15 | Electrical system corrections | P1 | Not compared yet |
 | 16 | Plumbing system corrections | P1 | Not compared yet |
 | 17 | Hvac and ventilation corrections | P1 | Not compared yet |
@@ -116,3 +116,7 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |
 | 20 | Pieces in the cutting lists carry the number of their wall; measured area, waste and sheets are explained | Tested | `buildplans.ts`, `cutting-lists.test.ts` |
 | 20 | Joints on studs, staggered joints, edge support, stock at hand, offcuts across walls | Not started | |
+| 14 | One framing model for the drawing, the stud schedule and the takeoff: height of the container, spacing and plates of the chosen assembly | Tested | `framing.ts`, `buildplans.test.ts`, `takeoff-v2.golden.test.ts` |
+| 14 | The pocket of a pocket door is kept free of studs, has a header over it, and is checked for its length; walls that end against it are named | Tested | `framing.ts`, `buildplans.ts`, `buildplans.test.ts` |
+| 14 | Corner and intersection studs, blocking and backing for cabinets and fixtures, stud cutting list | Not started | |
+| 14 | Rough opening of the pocket kit chosen | Requires external information | product data |

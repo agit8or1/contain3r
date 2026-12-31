@@ -28,6 +28,9 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   circuits,
   designSnapshot,
   designSteelCuts,
+  HEADER_MM,
+  STUD_MM,
+  wallFrame,
   electricalMaterials,
   PROTECTION_PLACES,
   circuitProtection,
@@ -39,7 +42,6 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   energyLabel,
   equipment,
   openCircuits,
-  interiorSize,
   planLinear,
   planLabels,
   planSheets,
@@ -60,7 +62,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   wiringRuns,
 } from '@contain3r/engine';
 import { type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
-import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, wallLength, type Pt, type Room, type Rect } from '@contain3r/geometry';
+import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, pocketCavity, rectsIntersect, unionRect, wallKey, wallObstacle, type Pt, type Room, type Rect } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
@@ -291,57 +293,55 @@ interface Framing {
   studs: number;
   cripples: number;
   jacks: number;
+  /** whole studs to buy for it, as the quantities count them before waste */
+  buy: number;
+  /** pockets that doors slide into, and whether the wall is long enough for each */
+  pockets: { id: string; from: number; to: number; fits: boolean }[];
 }
-const STUD_MM = 38.1;
-/** The typical framing of an interior wall: studs at the spacing of its assembly, plates, and a framed opening at each door. */
-export function wallFraming(d: Design, wall: WallEntity, mark: string): Framing & { draw: (X: (v: number) => number, Y: (h: number) => number, marks: ReadonlyMap<string, string>) => Prim[]; stops: number[] } {
-  const len = wallLength(wall);
-  const host = Object.values(d.entities).find((e): e is ContainerEntity => {
-    if (e.kind !== 'container' || e.levelId !== wall.levelId) return false;
-    const r = containerRect(e);
-    const x = (wall.x1 + wall.x2) / 2;
-    const y = (wall.y1 + wall.y2) / 2;
-    return x >= r.minX - 1 && x <= r.maxX + 1 && y >= r.minY - 1 && y <= r.maxY + 1;
-  });
-  const H = host ? interiorSize(host).H : 2400;
-  const wood = wall.type === 'interior';
-  const spacingMm = (wood ? 16 : 24) * 25.4;
-  const top = wood ? 2 * STUD_MM : STUD_MM;
-  const holes = Object.values(d.entities)
-    .flatMap((e) => (e.kind === 'opening' && e.hostId !== null && e.hostId === wall.id ? [e] : []))
-    .map((o) => ({ o, a: Math.max(0, o.offsetMm - o.widthMm / 2), b: Math.min(len, o.offsetMm + o.widthMm / 2), low: o.sillMm, high: Math.min(H - top, o.sillMm + o.heightMm) }));
-  const full: number[] = [];
-  const short: { x: number; h0: number; h1: number }[] = [];
-  for (let x = 0; x < len - STUD_MM; x += spacingMm) {
-    const h = holes.find((q) => x + STUD_MM > q.a - 2 * STUD_MM && x < q.b + 2 * STUD_MM);
-    if (!h) full.push(x);
-    else if (x >= h.a && x + STUD_MM <= h.b) {
-      if (H - top - h.high > 200) short.push({ x, h0: h.high + 90, h1: H - top });
-      if (h.low > 100) short.push({ x, h0: STUD_MM, h1: h.low - STUD_MM });
-    }
-  }
-  full.push(len - STUD_MM);
-  const kings = holes.flatMap((h) => [h.a - 2 * STUD_MM, h.b + STUD_MM]).filter((x) => x >= 0 && x <= len - STUD_MM);
-  const jacks = holes.flatMap((h) => [{ x: h.a - STUD_MM, h: h.high }, { x: h.b, h: h.high }]).filter((j) => j.x >= 0 && j.x <= len - STUD_MM);
+/** The typical framing of an interior wall, from the same framing the quantities are counted on. Null where the wall has no framing in the takeoff. */
+export function wallFraming(d: Design, wall: WallEntity, mark: string): (Framing & { draw: (X: (v: number) => number, Y: (h: number) => number, marks: ReadonlyMap<string, string>) => Prim[]; stops: number[] }) | null {
+  const found = wallFrame(d, wall);
+  if (!found) return null;
+  const f = found.frame;
+  const { lengthMm: len, heightMm: H } = f;
+  const wood = found.assembly.lines.some((l) => l.item.startsWith('framing.stud-2x'));
+  const of = (role: (typeof f.studs)[number]['role']) => f.studs.filter((x) => x.role === role).length;
   const draw = (X: (v: number) => number, Y: (h: number) => number, marks: ReadonlyMap<string, string>): Prim[] => {
     const out: Prim[] = [box(X(0), Y(0), X(len), Y(H), 0.13)];
-    out.push(box(X(0), Y(0), X(len), Y(STUD_MM), 0.18), box(X(0), Y(H - STUD_MM), X(len), Y(H), 0.18));
-    if (wood) out.push(box(X(0), Y(H - 2 * STUD_MM), X(len), Y(H - STUD_MM), 0.18));
-    for (const x of [...full, ...kings]) out.push(box(X(x), Y(STUD_MM), X(x + STUD_MM), Y(H - top), 0.18));
-    for (const j of jacks) out.push(box(X(j.x), Y(STUD_MM), X(j.x + STUD_MM), Y(j.h), 0.18));
-    for (const q of short) out.push(box(X(q.x), Y(q.h0), X(q.x + STUD_MM), Y(q.h1), 0.18));
-    for (const h of holes) {
+    out.push(box(X(0), Y(0), X(len), Y(STUD_MM), 0.18));
+    for (let n = 1; n < f.plates; n++) out.push(box(X(0), Y(H - n * STUD_MM), X(len), Y(H - (n - 1) * STUD_MM), 0.18));
+    for (const x of f.studs) out.push(box(X(x.x), Y(x.h0), X(x.x + STUD_MM), Y(x.h1), 0.18));
+    for (const h of f.openings) {
       if (h.low < 100) out.push(box(X(h.a), Y(0) + 0.2, X(h.b), Y(STUD_MM), 0, CUT)); // the plate is cut out at the door
-      if (H - top - h.high > 60) out.push(box(X(h.a - STUD_MM), Y(h.high), X(h.b + STUD_MM), Y(h.high + 90), 0.25, STEEL));
-      out.push(text((X(h.a) + X(h.b)) / 2, (Y(h.low) + Y(h.high)) / 2, marks.get(h.o.id) ?? '', 2, 'middle', true));
+      if (H - (f.plates - 1) * STUD_MM - h.high > 60) out.push(box(X(Math.max(0, h.from - STUD_MM)), Y(h.high), X(Math.min(len, h.to + STUD_MM)), Y(h.high + HEADER_MM), 0.25, STEEL));
+      out.push(text((X(h.a) + X(h.b)) / 2, (Y(h.low) + Y(h.high)) / 2, marks.get(h.id) ?? '', 2, 'middle', true));
+      if (h.pocket) {
+        const [a, b] = [X(h.pocket.from), X(h.pocket.to)];
+        out.push({ t: 'poly', pts: [{ x: a, y: Y(STUD_MM) }, { x: b, y: Y(STUD_MM) }, { x: b, y: Y(h.high) }, { x: a, y: Y(h.high) }], closed: true, w: 0.25, stroke: h.pocket.fits ? INK : '#b91c1c', dash: [1.6, 1] });
+        out.push(text((a + b) / 2, (Y(h.low) + Y(h.high)) / 2, h.pocket.fits ? 'pocket' : 'pocket does not fit', 1.6));
+      }
     }
     return out;
   };
-  return { wall, mark, lengthMm: len, heightMm: H, spacingMm, wood, studs: full.length + kings.length, cripples: short.length, jacks: jacks.length, draw, stops: [0, ...holes.flatMap((h) => [h.a, h.b]), len] };
+  const pockets = f.openings.flatMap((h) => (h.pocket ? [{ id: h.id, ...h.pocket }] : []));
+  return { wall, mark, lengthMm: len, heightMm: H, spacingMm: f.spacingMm, wood, studs: of('field') + of('king'), cripples: of('short'), jacks: of('jack'), buy: f.buy, pockets, draw, stops: [...new Set([0, ...f.openings.flatMap((h) => [h.a, h.b, ...(h.pocket ? [h.pocket.from, h.pocket.to] : [])]), len])].sort((p, q) => p - q) };
+}
+
+/** Walls that end against the pocket of a pocket door: no stud stands there to fasten them to. */
+export function wallsAtPockets(d: Design): { door: string; wall: string }[] {
+  const es = Object.values(d.entities);
+  const walls = es.filter((e): e is WallEntity => e.kind === 'wall');
+  const lies = (w: WallEntity) => Math.abs(w.x2 - w.x1) > Math.abs(w.y2 - w.y1);
+  return es.flatMap((o) => {
+    const host = o.kind === 'opening' && o.hostId !== null ? d.entities[o.hostId] : undefined;
+    const cavity = o.kind === 'opening' && host?.kind === 'wall' ? pocketCavity(d, o) : null;
+    if (!cavity || host?.kind !== 'wall') return [];
+    return walls.filter((w) => w.id !== host.id && w.levelId === host.levelId && lies(w) !== lies(host) && rectsIntersect(cavity.rect, wallObstacle(w, 0))).map((w) => ({ door: o.id, wall: w.id }));
+  });
 }
 
 /** The elevation of an interior wall. */
-const framedWall = (d: Design, w: ReturnType<typeof wallFraming>, marks: ReadonlyMap<string, string>): Part => ({
+const framedWall = (d: Design, w: NonNullable<ReturnType<typeof wallFraming>>, marks: ReadonlyMap<string, string>): Part => ({
   id: w.wall.id,
   draw: atOne((k) => {
     const X = (v: number) => v * k;
@@ -877,7 +877,7 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
       ],
       figures: figuresOf('elevation', compose(elevationSet(d, marks, i.rooms))),
     });
-  const framed = parts.has('framing') ? walls.map((w) => wallFraming(d, w, wNo.get(w.id)!)) : [];
+  const framed = parts.has('framing') ? walls.flatMap((w) => wallFraming(d, w, wNo.get(w.id)!) ?? []) : [];
   const frames = framed.map((f) => framedWall(d, f, marks));
   // the framing of a few walls has no sheet of its own where the sheets of the containers have room for it
   let framedOn: string[] = [];
@@ -922,10 +922,10 @@ export function buildPlans(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: BUILD_PLAN_PARTS.framing,
       pageBreak: true,
-      paragraphs: ['Typical framing of walls that carry no load. Header and fixing sizes are not designed here. The takeoff counts studs by its own assembly, so its total can differ from these drawings.', ...(framedOn.length ? [`Drawn beside the sides of the containers, on sheet ${framedOn.join(' and ')}.`] : [])],
+      paragraphs: ['Typical framing of walls that carry no load. Header and fixing sizes are not designed here. The takeoff counts the studs drawn here. Studs to buy: the whole ones, with those the short pieces are cut from; the takeoff adds waste to them.', ...(framed.some((f) => f.pockets.length) ? ['Nothing stands in a pocket a door slides into: no stud, box, pipe or cable, and no screw longer than the board. Its size is the width of the door again; take the rough opening from the kit ordered.'] : []), ...framed.flatMap((f) => f.pockets.filter((p) => !p.fits).map((p) => `The pocket of ${marks.get(p.id) ?? 'a door'} is longer than what is left of wall ${f.mark}: another door or side is needed.`)), ...(framed.some((f) => f.pockets.length) ? wallsAtPockets(d) : []).map((x) => `Wall ${wNo.get(x.wall) ?? ''} ends against the pocket of ${marks.get(x.door) ?? 'a door'}: no stud stands there. Fasten it to the plates and the header, or slide the door the other way.`), ...(framedOn.length ? [`Drawn beside the sides of the containers, on sheet ${framedOn.join(' and ')}.`] : [])],
       table: {
-        columns: [col('m', 'Wall', 7), col('l', 'Floor', 12), col('t', 'Type', 24), col('at', 'Centre line, from the building datum', 34), col('len', 'Length', 12), col('h', 'Height', 12), col('s', 'Full studs', 9, 'number'), col('j', 'Studs beside openings', 11, 'number'), col('c', 'Short studs', 9, 'number')],
-        rows: framed.map((f) => [f.mark, levelName.get(f.wall.levelId) ?? '', WALL_DEFS[f.wall.type].label, wallAt(f.wall), len(f.lengthMm), len(f.heightMm), f.studs, f.jacks, f.cripples]),
+        columns: [col('m', 'Wall', 7), col('l', 'Floor', 12), col('t', 'Type', 24), col('at', 'Centre line, from the building datum', 34), col('len', 'Length', 12), col('h', 'Height', 12), col('s', 'Full studs', 9, 'number'), col('j', 'Studs beside openings', 11, 'number'), col('c', 'Short studs', 9, 'number'), col('n', 'Studs to buy', 9, 'number')],
+        rows: framed.map((f) => [f.mark, levelName.get(f.wall.levelId) ?? '', WALL_DEFS[f.wall.type].label, wallAt(f.wall), len(f.lengthMm), len(f.heightMm), f.studs, f.jacks, f.cripples, f.buy]),
       },
       ...(framedOn.length ? {} : { figures: figuresOf('framing', compose({ parts: frames, readable: EASY, number: (n) => `A-${401 + n}`, title: (ids) => `Interior wall framing, ${listed(ids.map((id) => wNo.get(id)!))}` })) }),
     });

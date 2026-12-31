@@ -173,7 +173,7 @@ describe('golden: interior walls', () => {
     expect(r.required).toBeCloseTo(177.0341, 3);
     expect(r.withWaste).toBe(195);
   });
-  it('G14 the same wall with a 3 ft door: studs 9 + 2 = 11 → 13; header 3 + 3/12 = 3.25 lf; drywall 2 × (88.517 − 20) = 137.03 → 151 sf', () => {
+  it('G14 the same wall with a 3 ft door: studs: 0, 16, 32, 96, 112 in and the end, 2 + 2 beside it, two short ones out of one more = 11 → 13; header 3 + 3/12 = 3.25 lf; drywall 2 × (88.517 − 20) = 137.03 → 151 sf', () => {
     const { s, k } = wallIn40hc('interior', 'door');
     const t = computeTakeoffV2(s.doc);
     expect(rec(t, 'wall.interior.wood-2x4-16oc', k, 'framing.stud-2x4').withWaste).toBe(13);
@@ -190,11 +190,11 @@ describe('golden: interior walls', () => {
     expect(has(t, 'opening.door.install', o, 'flashing.sill-pan')).toBe(false);
     expect(has(t, 'opening.container-cut', o, 'steel.opening-frame')).toBe(false);
   });
-  it('G16 a 6 ft double door counts as a wide opening: studs 9 + 2 + 2 = 13, ×1.1 = 14.3 → 15', () => {
+  it('G16 a 6 ft double door: full studs at 0, 16, 112 in and the end, 2 + 2 beside it, four short ones of 20 in out of one more: 9, ×1.1 = 9.9 → 10', () => {
     const { s, k } = wallIn40hc('interior', 'doubleDoor');
     const t = computeTakeoffV2(s.doc);
-    expect(rec(t, 'wall.interior.wood-2x4-16oc', k, 'framing.stud-2x4').required).toBe(13);
-    expect(rec(t, 'wall.interior.wood-2x4-16oc', k, 'framing.stud-2x4').withWaste).toBe(15);
+    expect(rec(t, 'wall.interior.wood-2x4-16oc', k, 'framing.stud-2x4').required).toBe(9);
+    expect(rec(t, 'wall.interior.wood-2x4-16oc', k, 'framing.stud-2x4').withWaste).toBe(10);
   });
   it('G17 10 ft steel partition at 24 in: studs ⌈120/24⌉ + 1 = 6 → 7; track 2 × 10 = 20 → 22 lf', () => {
     const { s, k } = wallIn40hc('partition');

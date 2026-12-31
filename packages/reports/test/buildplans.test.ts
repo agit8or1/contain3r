@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, containerDims, emptyDesign, levelElevationsMm, sampleDesign, starterFoundation, wizardDesign, type Design } from '@contain3r/model/v4';
-import { computeTakeoffV2, plumbingPlan, wiringRuns, withElectrical, withHvac } from '@contain3r/engine';
+import { STUD_MM, computeTakeoffV2, wallFrame, plumbingPlan, wiringRuns, withElectrical, withHvac } from '@contain3r/engine';
 import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength } from '@contain3r/geometry';
 import { IMPERIAL_SCALES, PAPER, composeSheets, planSheet, type Part, type Prim, type Sheet } from '@contain3r/render2d';
 import { CUT, STEEL } from '../src/sheetparts.js';
@@ -113,12 +113,40 @@ describe('build plans', () => {
     if (door.kind !== 'opening' || door.hostId === null) throw new Error('no door');
     const wall = d.entities[door.hostId]!;
     if (wall.kind !== 'wall') throw new Error('no wall');
-    const f = wallFraming(d, wall, 'IW1');
+    const f = wallFraming(d, wall, 'IW1')!;
     expect(f.lengthMm).toBeCloseTo(wallLength(wall));
     expect(f.stops[0]).toBe(0);
     expect(f.stops).toContain(door.offsetMm - door.widthMm / 2);
     expect(f.studs).toBeLessThanOrEqual(Math.ceil(f.lengthMm / f.spacingMm) + 3);
     expect(f.jacks).toBeGreaterThan(0);
+  });
+
+  it('the framing drawn and the studs of the takeoff are one count, in every sample, and no stud stands in a pocket (brief of 2026-12-31, section 14)', () => {
+    let pockets = 0;
+    for (const s of SAMPLE_DESIGNS) {
+      const d = sampleDesign(s.id)!;
+      const t = computeTakeoffV2(d);
+      for (const w of Object.values(d.entities)) {
+        if (w.kind !== 'wall') continue;
+        const rec = t.records.filter((r) => r.itemKey.startsWith('framing.stud') && r.sources.some((q) => q.entityId === w.id));
+        const f = wallFrame(d, w)!.frame;
+        expect(rec.map((r) => r.required), `${s.id} ${w.id}`).toEqual([f.buy]);
+        expect(wallFraming(d, w, 'IW1')!.heightMm).toBe(f.heightMm);
+        for (const o of f.openings) {
+          if (!o.pocket) continue;
+          pockets++;
+          for (const x of f.studs) if (x.h0 < o.high - 1) expect(x.x + STUD_MM <= o.pocket.from + 0.5 || x.x >= o.pocket.to - 0.5, `${s.id} ${o.id}`).toBe(true);
+        }
+      }
+    }
+    expect(pockets).toBeGreaterThan(20);
+  }, 120_000);
+
+  it('says where a wall ends against a pocket, by both marks', () => {
+    const r = plans(sampleDesign('pinwheel-eight')!, ['framing']);
+    const said = r.doc.sections.flatMap((s) => s.paragraphs ?? []).filter((x) => /ends against the pocket/.test(x));
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/^Wall IW\d+ ends against the pocket of D14: no stud/);
   });
 
   it('3D views: outside with the roof on, roof off, ceilings off, and each floor on its own', () => {
