@@ -22,12 +22,16 @@
  * skipped, never guessed. Material only: no prices.
  */
 import type { Design } from '@contain3r/model/v4';
-import { interiorSize, type QuantityRecord, type TakeoffV2 } from './takeoff2/engine.js';
+import type { QuantityRecord, TakeoffV2 } from './takeoff2/engine.js';
+import { shares } from './shares.js';
+import { containerSegments, partName, wallSegments } from './wall-segments.js';
 
 const IN = 25.4;
 const FT = 304.8;
 /** Lengths within this of each other count as equal (rounding), mm. */
 const TOL_MM = 1;
+/** the shortest end piece of a spliced run (12 in): a planning value of this program */
+const MIN_END_MM = 12 * IN;
 /** A rest shorter than this is waste: 1 ft, as for board offcuts. */
 export const MIN_REST_MM = 304.8;
 /** Saw kerf per cut: 1/8 in. */
@@ -133,36 +137,25 @@ export interface LinearPlan {
 export const LINEAR_ASSUMPTIONS: readonly string[] = [
   'Heuristic cut list (first-fit decreasing): longest pieces first, each into the stick whose leftover fits it most tightly. Labelled proven only where it reaches the length lower bound.',
   `Every cut takes a ${KERF_MM.toFixed(1)} mm (1/8 in) saw kerf. Offcuts are shared across the whole design.`,
-  'A run longer than the stock is spliced: whole sticks, then one piece for the rest (scarf or butt joint).',
+  'A run longer than the stock is spliced: whole sticks, then one piece for the rest (scarf or butt joint). Where the rest would be shorter than 12 in, the last two pieces are cut to the same length.',
   'Casing and exterior trim are mitred: each mitred end is cut one casing face (2¼ in) longer. Windows are picture-framed (four mitred pieces); doors have a head and two legs to the floor.',
-  'A wall run interrupted by doors is one run less the door widths (where each door sits is not used); container runs lose removed walls and doors from the side walls first.',
+  'Every run goes from one door, removed wall or corner to the next, where they are in the design. Where one interior wall meets another, nothing is taken off.',
   'Material only: compares sticks and length bought, not prices. The cut list replaces the takeoff’s flat waste allowance for this comparison.',
 ];
 
 const toMm = (f: { value: number; unit: string } | undefined) => (f && f.unit === 'ft' && Number.isFinite(f.value) ? f.value * FT : null);
 const num = (f: { value: number } | undefined) => (f && Number.isFinite(f.value) ? f.value : null);
 
-/** Runs of a container's interior: side walls then end walls, less removed walls and doors (side walls first). */
+/** Runs of a container's interior: what is left of each wall between its doors and the walls taken out. */
 function containerRuns(doc: Design, r: QuantityRecord): { label: string; mm: number }[] | string {
   const e = doc.entities[r.subject.id];
   if (e?.kind !== 'container') return 'container not found';
-  const i = interiorSize(e);
-  const per = toMm(r.inputs.perimeterNet);
-  const door = toMm(r.inputs.doorWidth) ?? 0;
-  if (per === null) return 'no interior perimeter';
-  let take = Math.max(0, 2 * (i.L + i.W) - per) + door;
-  const runs = [
-    { label: 'side wall 1', mm: i.L },
-    { label: 'side wall 2', mm: i.L },
-    { label: 'end wall 1', mm: i.W },
-    { label: 'end wall 2', mm: i.W },
-  ];
-  for (const x of runs) {
-    const t = Math.min(x.mm, take);
-    x.mm -= t;
-    take -= t;
-  }
-  return runs.filter((x) => x.mm > TOL_MM);
+  if (toMm(r.inputs.perimeterNet) === null) return 'no interior perimeter';
+  const all = containerSegments(doc, e, true);
+  return all.map((x) => {
+    const same = all.filter((y) => y.wall === x.wall);
+    return { label: `${x.wall}${partName(same.indexOf(x), same.length)}`, mm: x.to - x.from };
+  });
 }
 
 /** The pieces one takeoff line stands for, or why they cannot be derived. */
@@ -179,8 +172,10 @@ function piecesOf(doc: Design, r: QuantityRecord): LinearPiece[] | string {
       const L = toMm(inp.L);
       const faces = num(inp.drywallSides);
       if (L === null || faces === null) return 'wall length or boarded faces unknown';
-      const run = L - (toMm(inp.doorWidth) ?? 0);
-      return run > TOL_MM ? Array.from({ length: Math.round(faces) }, (_, n) => piece(`face ${n + 1}`, run)) : [];
+      const e = doc.entities[r.subject.id];
+      if (e?.kind !== 'wall') return 'wall not found';
+      const runs = wallSegments(doc, e);
+      return Array.from({ length: Math.round(faces) }, (_, n) => runs.map(([from, to], k) => piece(`face ${n + 1}${partName(k, runs.length)}`, to - from))).flat();
     }
     const long = toMm(inp.long);
     const short = toMm(inp.short);
@@ -250,16 +245,17 @@ export function cutStock(pieces: readonly Pick<LinearPiece, 'label' | 'lengthMm'
       continue;
     }
     requiredMm += p.lengthMm;
-    const whole = Math.floor((p.lengthMm + TOL_MM) / L);
-    const rest = p.lengthMm - whole * L;
-    const n = whole + (rest > TOL_MM ? 1 : 0);
+    const lengths = shares(p.lengthMm, L, MIN_END_MM);
+    const n = lengths.length;
     if (n > 1) splices += n - 1;
     if (n === 1) {
       parts.push({ label: p.label, lengthMm: p.lengthMm });
       continue;
     }
-    for (let k = 0; k < whole; k++) sticks.push({ cuts: [{ label: p.label, lengthMm: L, part: [k + 1, n] }], leftoverMm: 0 });
-    if (rest > TOL_MM) parts.push({ label: p.label, lengthMm: rest, part: [n, n] });
+    lengths.forEach((mm, k) => {
+      if (mm >= L - TOL_MM) sticks.push({ cuts: [{ label: p.label, lengthMm: L, part: [k + 1, n] }], leftoverMm: 0 });
+      else parts.push({ label: p.label, lengthMm: mm, part: [k + 1, n] });
+    });
   }
   parts.sort((a, b) => b.lengthMm - a.lengthMm);
   const open: Stick[] = [];

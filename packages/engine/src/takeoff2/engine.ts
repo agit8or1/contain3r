@@ -605,12 +605,14 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   /* ---------------------------------------------------------------- interior walls */
   for (const w of walls) {
     const slot = w.type === 'partition' ? 'wall.partition' : 'wall.interior';
-    const mx = (w.x1 + w.x2) / 2;
-    const my = (w.y1 + w.y2) / 2;
-    const host = (grids.get(w.levelId)?.near({ minX: mx, minY: my, maxX: mx, maxY: my }) ?? []).find((c) => {
-      const ir = interiorRect(c);
-      return mx >= ir.minX && mx <= ir.maxX && my >= ir.minY && my <= ir.maxY;
-    });
+    // the container most of it stands in: the middle of a wall that goes from one into the next lies in the seam
+    const wr: Rect = { minX: Math.min(w.x1, w.x2), maxX: Math.max(w.x1, w.x2), minY: Math.min(w.y1, w.y2), maxY: Math.max(w.y1, w.y2) };
+    const inside = (c: ContainerEntity) => {
+      const q = containerRect(c);
+      const [dx, dy] = [Math.min(wr.maxX, q.maxX) - Math.max(wr.minX, q.minX), Math.min(wr.maxY, q.maxY) - Math.max(wr.minY, q.minY)];
+      return dx < 0 || dy < 0 ? 0 : Math.hypot(dx, dy);
+    };
+    const host = (grids.get(w.levelId)?.near(wr) ?? []).map((c) => ({ c, mm: inside(c) })).filter((x) => x.mm > 1).sort((p, q) => q.mm - p.mm || p.c.id.localeCompare(q.c.id))[0]?.c;
     const hostH = host ? interiorSize(host).H : null;
     const ops = hosted.get(w.id) ?? [];
     const { rs, deps } = use(w.id, [slot]);
