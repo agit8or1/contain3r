@@ -1,6 +1,6 @@
-# Checklist: build plan generator, sections 1 to 65
+# Checklist: build plan generator, sections 1 to 85
 
-From the briefs of the owner of 2026-12-31: [sections 1 to 28](requirements/BUILD-PLAN-GENERATOR-DIRECTIVE-2026-12-31.md) and [29 to 65](requirements/BUILD-PLAN-GENERATOR-DIRECTIVE-2026-12-31-ADDENDUM.md).
+From the briefs of the owner of 2026-12-31: [sections 1 to 28](requirements/BUILD-PLAN-GENERATOR-DIRECTIVE-2026-12-31.md), [29 to 65](requirements/BUILD-PLAN-GENERATOR-DIRECTIVE-2026-12-31-ADDENDUM.md) and [66 to 85, Design My Home](requirements/DESIGN-MY-HOME-DIRECTIVE-2026-12-31.md).
 
 States: Not started, In progress, Implemented, Tested, Verified, Blocked, Requires external information. A section is only as far as its least finished requirement. That a related feature exists already is not a reason to call a requirement done: “Not compared yet” means that nobody has held the section against the program.
 
@@ -75,6 +75,28 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 63 | Usability, guided design and explanations | P2 | Not compared yet |
 | 64 | Software quality, data integrity and security | P0 | Not compared yet |
 | 65 | Implementation, testing and completion requirements | All | Not compared yet |
+| 66 | Intelligent design wizard | P1 | Not compared yet |
+| 67 | Automatic five-design generation engine | P1 | Not compared yet |
+| 68 | Budget-aware generation and feasibility | P1 | Not compared yet |
+| 69 | Five-design comparison dashboard | P1 | Not compared yet |
+| 70 | Interactive design refinement | P2 | Not compared yet |
+| 71 | Design generation progress | P1 | Not compared yet |
+| 72 | Reverse budget design | P2 | Not compared yet |
+| 73 | Interactive what-if simulator | P2 | Not compared yet |
+| 74 | Inspiration photo and floor plan import | P3 | Not compared yet |
+| 75 | Existing container and material inventory mode | P2 | Not compared yet |
+| 76 | Automatic property placement and orientation | P2 | Not compared yet |
+| 77 | Room relationship and privacy intelligence | P2 | Not compared yet |
+| 78 | Design scoring and explainability | P1 | Not compared yet |
+| 79 | Hybrid and alternative construction generation | P2 | Not compared yet |
+| 80 | Phased construction and future expansion | P3 | Not compared yet |
+| 81 | User preference learning and design discovery | P3 | Not compared yet |
+| 82 | Design search depth and optimization modes | P2 | Not compared yet |
+| 83 | Complete generated design package | P1 | Not compared yet |
+| 84 | Required end-to-end acceptance tests | All | Not compared yet |
+| 85 | Implementation and completion requirements | All | Not compared yet |
+
+Sections 66 to 85 have their own priority groups (section 85); their P0 is the P0 above.
 
 ## Requirements worked on
 
@@ -82,9 +104,6 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | --- | --- | --- | --- |
 | 1, 25 | Nothing is called correctable that only the owner can choose | Tested | `findings.ts`, `export-state.test.ts` |
 | 1, 63 | Missing information is answered where it is listed, with what each choice settles and brings | Tested | `MissingAnswer.tsx`, `build-plans.spec.ts` |
-| 20 | No strip of board thinner than 6 in where the piece before it can share its width | In progress | `shares.ts` |
-| 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | In progress | `takeoff2/engine.ts` |
-| 20 | Board and baseboard follow the wall pieces between doors and removed walls | In progress | `wall-segments.ts` |
 | 21 | A removed wall is priced by its length, from its two sources; the lengths they are taken at are stated as an assumption | Tested | `cost-averages.ts`, `costs.test.ts` |
 | 21 | The total says it is incomplete, and work no source prices is named with its quantity, never as nothing | Tested | `costs.ts`, `costs.test.ts` |
 | 21 | Cost per gross, finished, heated and habitable square foot, each with its area | Tested | `costs.ts`, `costs.test.ts` |
@@ -92,3 +111,8 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 9 | S5 to S7: the size drawn, each cut and what is open through both walls are printed apart | Tested | `buildplans.ts`, `snapshot.test.ts` |
 | 9 | Rough and finished size of each opening, temporary support, corrugation, engineer's reference for each cut | Not started | |
 | 64 | A deploy from another checkout puts the server program where the service runs it | Implemented | `scripts/deploy.mjs`; no deploy has used it yet |
+| 20 | No strip of board thinner than 6 in where the piece before it can share its width | Tested | `shares.ts` |
+| 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
+| 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |
+| 20 | Pieces in the cutting lists carry the number of their wall; measured area, waste and sheets are explained | Tested | `buildplans.ts`, `cutting-lists.test.ts` |
+| 20 | Joints on studs, staggered joints, edge support, stock at hand, offcuts across walls | Not started | |

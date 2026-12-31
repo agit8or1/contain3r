@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Build plans: missing information can be answered in the list before the plans are made. A choice such as the roof, the foundation or an electric or gas water heater says what it settles and what it brings before you use it, and the list is worked out again after every answer. The questions for the engineer can be saved there, and prices from quotes entered.
 - 3D view of a home with several floors: a button for each upper floor hides it and shows it again, so that you can look into the floor below, and “From above” looks straight down. Before, this was only in the menu “More 3D tools”.
 - Wall details: two more, a window at its top and sill, and the steel rails at roof and floor. They name what is still open there for water, air and warmth.
 - Insulation panel: what else touches the container is listed too: a roof covering fastened into it, gutters, things hung on its walls, holes for pipes and cables, and bracing. A hole counts as failed until its place, reason, seal, rust protection and reviewer are entered.
@@ -327,6 +328,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Cutting lists: no strip of gypsum board narrower than 6 in where the piece before it can share its width. Before, a wall a little longer than its sheets got a strip of a quarter inch.
+- Quantities: an interior wall that goes from one container into the next is as high as the container it stands in. It was taken as 8 ft, so its studs, board and paint were too few.
+- Baseboard and board are cut for the stretches of wall that are there, between doors and removed walls, and each piece names its wall by its number on the plans. The plans explain why measured area, area with waste and sheets are three figures.
+- “The program can propose a correction” no longer counts what only you can choose, such as electric or gas; gas chosen after a 240 V circuit was drawn is corrected by laying out electrical again.
 - Plans: trash and recycling bins are named “Bins” where the whole name would be too small to read.
 - A landing with a linen closet is still called a landing.
 - Auto-correct: a fan that had to move away from a beam stays in its new place when the ducts are laid out again. Before, that refused other corrections.

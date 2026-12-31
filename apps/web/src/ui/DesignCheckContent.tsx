@@ -991,7 +991,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
   }
 }
 /** where a next step is taken, in the Quantities tab */
-const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard' | 'product' | 'opening' | 'engineer'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
+export const SECTIONS: Readonly<Record<Exclude<NonNullable<Finding['action']>['open'], 'code' | 'wizard' | 'product' | 'opening' | 'engineer'>, string>> = { foundation: 'foundation', structure: 'structure', site: 'site-conditions', insulation: 'insulation', roofing: 'roofing', weatherproofing: 'weatherproofing' };
 
 /** the problems in each part of the design, before and after the corrections being tried */
 function Difference({ plan }: { plan: CorrectionPlan }) {

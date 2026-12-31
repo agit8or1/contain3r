@@ -3,13 +3,16 @@
  * design (owner request 2026-12-23): will it work as drawn, a structural check and a code check.
  * In the on-demand dialogs script; the checks themselves run in the reports script.
  */
-import { useState } from 'react';
-import { BUILD_PLAN_PARTS, EXTRA_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, RULE_METHOD, limitsOf, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
+import { useEffect, useRef, useState } from 'react';
+import { BUILD_PLAN_PARTS, EXTRA_PLAN_PARTS, BUILD_PLAN_PROFILES, PLAN_PAPERS, CHECK_STATUS, CODE_CHECK_NOTICE, CODE_RESULTS, SCREENING, PLAN_CHECK_NOTICE, READ_LABELS, RULE_METHOD, engineerQuestions, limitsOf, STATUS_ORDER, STRUCTURE_CHECK_NOTICE, packTitle, ruleKey, ruleStamp, type BuildPlanPart, type CheckItem, type CheckStatus, type CodeResult, type CodeRow, type ExportState, type PlanChecks, type RulePack, type RuleReview } from '@contain3r/reports';
 import type { DrawingPrecision } from '@contain3r/model/v4';
+import type { Mutation } from '@contain3r/editor-core';
+import type { AnswerEffect } from '@contain3r/reports';
 import type { CheckResults } from '../buildPlans';
 import { openDesignCheck } from './DesignCheckContent';
+import { MissingAnswer } from './MissingAnswer';
 import { useEditor, useStore } from './hooks';
-import { download } from '../export';
+import { download, safeFileName } from '../export';
 import type { PdfInspection } from '@contain3r/reports';
 import { LastPlansNote } from './LastPlansNote';
 
@@ -32,6 +35,8 @@ export interface BuildPlansActions {
   check(c: PlanChecks & { reviews: Reviews }): Promise<CheckResults>;
   /** what is open in the design as it is now */
   state(checks: PlanChecks): Promise<ExportState>;
+  /** what a choice would settle and bring, worked out on a copy */
+  effect(m: Mutation, checks: PlanChecks): Promise<AnswerEffect>;
 }
 type Reviews = Record<string, RuleReview>;
 const PARTS = Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[];
@@ -68,7 +73,7 @@ const CODE_CHIP: Readonly<Record<CodeResult, string>> = { below: 'bad', unknown:
 /** kept while the page is open, so results survive a look at the plan */
 const memo: { made: (MadePlans & { doc: string }) | null; results: CheckResults | null; plan: boolean; structure: boolean; code: boolean; date: string | null } = { made: null, results: null, plan: true, structure: false, code: false, date: null };
 
-export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: BuildPlansActions) {
+export function BuildPlansContent({ make, layOut, layOutHvac, check, state, effect }: BuildPlansActions) {
   const ed = useEditor();
   const doc = useStore().doc;
   const [parts, setParts] = useState<readonly BuildPlanPart[]>(PARTS);
@@ -134,7 +139,11 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state }: Bu
         state={before}
         changed={before.doc !== doc}
         busy={busy !== null}
+        making={busy === 'pdf'}
         said={said}
+        effect={(m) => effect(m, checks)}
+        questions={() => download(`${safeFileName(doc.name)}-questions-for-the-engineer.txt`, new Blob([engineerQuestions(doc, before.findings, { version: ed.ui.deployment?.version ?? '', date: today() })], { type: 'text/plain' }))}
+        prices={() => ed.setUi({ modal: 'allowances' })}
         again={() => void run('state', async () => (setBefore(await state(checks)), null))}
         correct={() => openDesignCheck(ed, 'all')}
         review={() => openDesignCheck(ed, 'check')}
@@ -315,8 +324,16 @@ function PdfLook({ made }: { made: MadePlans }) {
 const SCOPE = 'This compares the file with the design: pages, lettering, contents, scale, counts, names and cost. It does not say that the design is safe, complete or allowed.';
 
 /** The last look before the plans are made: what is open, and four ways on. */
-function Precheck({ state, changed, busy, said, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; said: { text: string; bad?: boolean } | null; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {
+function Precheck({ state, changed, busy, making, said, effect, questions, prices, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; making: boolean; said: { text: string; bad?: boolean } | null; effect(m: Mutation): Promise<AnswerEffect>; questions(): void; prices(): void; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {
   const n = (id: string) => state.groups.find((g) => g.id === id)!.items.length;
+  const doc = useStore().doc;
+  const looked = useRef(state.doc);
+  // an answer given here is looked at by itself, once for each state of the design
+  useEffect(() => {
+    if (!changed || busy || looked.current === doc) return;
+    looked.current = doc;
+    again();
+  });
   return (
     <section id="export-precheck" aria-label="Before the plans are made">
       <h3>Before the plans are made</h3>
@@ -324,18 +341,38 @@ function Precheck({ state, changed, busy, said, again, correct, review, make, ca
         {n('critical') ? `${n('critical')} ${n('critical') === 1 ? 'point' : 'points'} will not work as drawn. You can still make preliminary plans: these points are printed in them.` : 'The checks found nothing that will not work as drawn. That is not an approval: the plans stay preliminary.'}
       </p>
       {state.groups.map((g) => (
-        <details key={g.id} data-group={g.id} open={g.id === 'critical' && g.items.length > 0}>
+        <details key={g.id} data-group={g.id} open={['critical', 'specs'].includes(g.id) && g.items.length > 0}>
           <summary>
             {g.label}: <b>{g.items.length || 'none'}</b>
           </summary>
+          {g.id === 'specs' && g.items.length > 0 && <p className="fine">Only you, or the people you ask, know these. Answer what you can: the design is looked at again after each answer, and every answer can be undone.</p>}
           <ul>
             {g.items.map((t, k) => (
-              <li key={k}>{t}</li>
+              <li key={g.of[k]?.id ?? k}>
+                {t}
+                {(g.id === 'specs' || g.id === 'systems') && g.of[k]?.severity === 'missing' && <MissingAnswer x={g.of[k]!} effect={effect} questions={questions} />}
+              </li>
             ))}
           </ul>
+          {g.id === 'engineering' && g.items.length > 0 && (
+            <p>
+              A licensed professional decides these. The list has room for their answers.{' '}
+              <button className="btn small" id="btn-precheck-questions" onClick={questions}>
+                Save the questions
+              </button>
+            </p>
+          )}
+          {g.id === 'costs' && g.items.length > 0 && (
+            <p>
+              No price is on record for these, so none is added. With a quote you can enter your own.{' '}
+              <button className="btn small" id="btn-precheck-prices" onClick={prices}>
+                Enter prices
+              </button>
+            </p>
+          )}
         </details>
       ))}
-      {changed && (
+      {changed && !busy && looked.current === doc && (
         <p className="note warn" role="status">
           The design has changed since this look.{' '}
           <button className="btn small" id="btn-precheck-again" disabled={busy} onClick={again}>
@@ -359,7 +396,7 @@ function Precheck({ state, changed, busy, said, again, correct, review, make, ca
           Auto-Correct All
         </button>
         <button className="btn primary" id="btn-precheck-export" disabled={busy || changed} onClick={make}>
-          {busy ? 'Making the plans…' : 'Export preliminary plans'}
+          {making ? 'Making the plans…' : busy ? 'Looking at the design…' : 'Export preliminary plans'}
         </button>
       </div>
     </section>

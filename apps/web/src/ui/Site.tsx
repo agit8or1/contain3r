@@ -73,7 +73,7 @@ export function SiteSection() {
   );
 }
 
-function Row({ id, c, files, save }: { id: ConditionId; c: Condition | undefined; files: readonly DocumentFile[]; save(id: ConditionId, v: Condition | null): void }) {
+export function Row({ id, c, files, save }: { id: ConditionId; c: Condition | undefined; files: readonly DocumentFile[]; save(id: ConditionId, v: Condition | null): void }) {
   const d = conditionDef(id);
   const ed = useEditor();
   const api = useApi();

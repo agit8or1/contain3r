@@ -241,3 +241,42 @@ test('lettering that does not fit: the set is made once more on larger sheets, a
   expect(chosen.papers[0]).not.toBe('own choice');
   expect(chosen.said).not.toMatch(larger);
 });
+
+test('before the plans are made: missing information is answered in place, and the list follows', async ({ page }) => {
+  test.setTimeout(150_000);
+  await start(page);
+  await page.click('#start-sample-garden-studio');
+  await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
+  await page.click('#btn-file-menu');
+  await page.click('#menu-build-plans');
+  await page.click('#btn-build-plans');
+  const look = page.locator('#export-precheck');
+  const answer = (rule: string) => look.locator(`[data-group="specs"] [data-answer="${rule}"]`);
+  await expect(answer('structure.foundation.none')).toBeVisible({ timeout: 40_000 });
+  // looked at first: nothing changes until it is used
+  await answer('structure.foundation.none').locator('select').selectOption('piers');
+  await expect(answer('structure.foundation.none').getByRole('status')).toContainText('This settles', { timeout: 20_000 });
+  expect((await doc(page)).foundation).toBeUndefined();
+  await answer('structure.foundation.none').getByRole('button', { name: 'Use this' }).click();
+  await expect(answer('structure.foundation.none')).toHaveCount(0, { timeout: 20_000 });
+  expect((await doc(page)).foundation.system).toBe('piers');
+  for (const [rule, value] of [['roof.none', 'standing-seam'], ['envelope.insulation-none', 'A'], ['weather.none', 'start']] as const) {
+    await answer(rule).locator('select').selectOption(value);
+    await answer(rule).getByRole('button', { name: 'Use this' }).click({ timeout: 20_000 });
+    await expect(answer(rule)).toHaveCount(0, { timeout: 20_000 });
+  }
+  expect((await doc(page)).roofing.system).toBe('standing-seam');
+  // an entry of the building site
+  const facing = answer('light.facing').locator('[data-condition="facingDeg"] input');
+  await facing.fill('90');
+  await facing.blur();
+  await expect(answer('light.facing')).toHaveCount(0, { timeout: 20_000 });
+  // what an engineer has to say stays open
+  await expect(answer('structure.loads')).toBeVisible();
+  await expect(page.locator('#btn-precheck-export')).toBeEnabled({ timeout: 20_000 });
+  await page.locator('[data-group="engineering"] summary').click();
+  const dl = page.waitForEvent('download');
+  await page.click('#btn-precheck-questions');
+  expect(readFileSync(await (await dl).path(), 'utf8')).toContain('Answer:');
+  if (process.env.SHOT) await look.screenshot({ path: process.env.SHOT });
+});

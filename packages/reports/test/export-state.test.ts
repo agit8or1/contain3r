@@ -1,8 +1,10 @@
 /** What the plans say about the state of the design they were made from (directive 2026-12-27, phase 18). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { validateDesign, type Design } from '@contain3r/model/v4';
-import { correctAll, exportState, findings, planCost, stateLines, stateSections } from '../src/index.js';
+import { validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
+import { setEnergy, startInsulation } from '@contain3r/editor-core';
+import { computeTakeoffV2 } from '@contain3r/engine';
+import { answerEffect, correctAll, corrections, finishHome, exportState, findings, planCost, stateLines, stateSections } from '../src/index.js';
 
 const v = validateDesign(JSON.parse(readFileSync(new URL('./fixtures/reference-pinwheel.json', import.meta.url), 'utf8')));
 const d = (v as { design: Design }).design;
@@ -38,4 +40,44 @@ describe('the state of a design when its plans are made', () => {
     expect([cost(12300), cost(0), cost()]).toEqual([12300, 0, null]);
     expect(stateSections(exportState(d))[1]!.table).toBeUndefined();
   });
+});
+
+describe('what is still open in a finished home', () => {
+  const home = finishHome(wizardDesign({}, new Date(0)), { electrical: true, hvac: true }).design;
+  const o = (x: Design) => ({ takeoff: computeTakeoffV2(x) });
+  const answered = (m: { recipe(d: never): void }) => {
+    const x = structuredClone(home);
+    m.recipe(x as never);
+    return x;
+  };
+  const group = (x: Design, id: string) => exportState(x, o(x)).groups.find((g) => g.id === id)!;
+  it('never says that the program can correct what only the owner can choose', () => {
+    expect(group(home, 'systems').of.map((x) => x.rule)).toEqual(['electrical.no-circuit']);
+    expect(group(home, 'correctable').items).toEqual([]);
+    // and whatever it does say that of, the corrections do not send back to the owner
+    for (const x of [d, home]) for (const f of group(x, 'correctable').of) expect(f.correction, f.rule).not.toBe('information');
+  });
+  it('every entry of the checks carries the finding it comes from', () => {
+    for (const g of exportState(home, o(home)).groups) if (g.id !== 'costs') expect(g.of.map((x) => x.text), g.id).toEqual(g.items);
+  });
+  it('gas chosen after a circuit was drawn: laid out again by the correction', () => {
+    const drawn = finishHome(wizardDesign({}, new Date(0)), { electrical: true, hvac: true }).design;
+    const gas = { ...drawn, energy: { range: 'gas' } } as Design;
+    const f = findings(gas).find((x) => x.rule === 'electrical.energy')!;
+    expect(f.correction).toBe('auto');
+    const p = corrections(gas, f, {}).proposals[0]!;
+    expect(findings(p.next).some((x) => x.rule === 'electrical.energy')).toBe(false);
+  });
+  it('says what a choice settles and brings, and leaves the design alone', () => {
+    const was = JSON.stringify(home);
+    const effect = (m: { recipe(d: never): void }) => { const x = answered(m); return answerEffect(home, x, { now: o(home), then: o(x) }); };
+    const gas = effect(setEnergy('water', 'gas'));
+    expect(gas.settles).toBeGreaterThan(0);
+    expect(gas.brings.critical).toEqual([]);
+    expect(gas.brings.professional.join()).toMatch(/gas/i);
+    // insulation inside takes room: what no longer fits is said before it is chosen
+    expect(effect(startInsulation('A')).brings.critical).toEqual([]);
+    expect(effect(startInsulation('B')).brings.critical.length).toBeGreaterThan(0);
+    expect(JSON.stringify(home)).toBe(was);
+  }, 60_000);
 });
