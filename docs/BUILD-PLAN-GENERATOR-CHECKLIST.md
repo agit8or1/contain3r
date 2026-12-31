@@ -150,3 +150,4 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 17 | Fall of condensate lines, humidity control, whole-house ventilation rate | Not started | |
 | 16 | Elevation of the sewer or septic inlet and its distance can be entered; the fall there is and the fall needed are worked out, and too little is a finding | Tested | `conditions.ts`, `drain-space.ts`, `surroundings.test.ts` |
 | 16 | Vents, condensate and recirculation drawn; crossings of rails and joists with an approved provision | Not started | |
+| 14 | Studs stand with their middle on the spacing, so that two boards meet on one stud; none overlap | Tested | `framing.ts`, `framing.test.ts` |

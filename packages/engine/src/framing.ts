@@ -85,7 +85,9 @@ export function frameWall(wall: WallEntity, hosted: readonly OpeningEntity[], he
     }
   };
   if (last > 0) {
-    for (let x = 0; x < last - 0.5; x += spacingMm) field(x);
+    // the first stud stands at the start; the others have their middle on the spacing, so that two boards meet on one stud
+    field(0);
+    for (let n = 1; n * spacingMm + STUD_MM / 2 <= last + 0.5; n++) field(n * spacingMm - STUD_MM / 2);
     // the end of the wall has a stud, unless an opening or its own studs reach it
     if (!openings.some((q) => q.to + 2 * STUD_MM > last)) studs.push({ x: last, h0: STUD_MM, h1: top, role: 'field' });
   }
