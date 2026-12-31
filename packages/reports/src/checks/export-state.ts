@@ -25,6 +25,8 @@ export interface ExportGroup {
   label: string;
   /** an entry may be in more than one group: critical, and correctable */
   items: string[];
+  /** the findings behind the entries, in the same order; none for costs */
+  of: Finding[];
 }
 export interface ExportState {
   /** the design it is about */
@@ -42,15 +44,27 @@ const SYSTEMS: ReadonlySet<string> = new Set(['electrical', 'hvac', 'plumbing'])
 
 export function exportState(d: Design, o: ExportStateOptions = {}): ExportState {
   const all = findings(d, o);
-  const of: Record<ExportGroupId, string[]> = {
-    critical: all.filter((x) => x.severity === 'critical').map((x) => x.text),
-    correctable: all.filter((x) => HARD.has(x.severity) && canCorrect(x.rule)).map((x) => x.text),
-    systems: all.filter((x) => HARD.has(x.severity) && SYSTEMS.has(x.category)).map((x) => x.text),
-    specs: all.filter((x) => x.severity === 'missing' && !SYSTEMS.has(x.category)).map((x) => x.text),
-    engineering: all.filter((x) => x.severity === 'professional').map((x) => x.text),
-    costs: planCost(d).excluded.map((x) => `${x.label}: ${x.what}`),
+  const of: Record<Exclude<ExportGroupId, 'costs'>, Finding[]> = {
+    critical: all.filter((x) => x.severity === 'critical'),
+    correctable: all.filter((x) => HARD.has(x.severity) && canCorrect(x.rule)),
+    systems: all.filter((x) => HARD.has(x.severity) && SYSTEMS.has(x.category)),
+    specs: all.filter((x) => x.severity === 'missing' && !SYSTEMS.has(x.category)),
+    engineering: all.filter((x) => x.severity === 'professional'),
   };
-  return { doc: d, findings: all, groups: (Object.keys(EXPORT_GROUPS) as ExportGroupId[]).map((id) => ({ id, label: EXPORT_GROUPS[id], items: of[id] })) };
+  const costs = planCost(d).excluded.map((x) => `${x.label}: ${x.what}`);
+  return { doc: d, findings: all, groups: (Object.keys(EXPORT_GROUPS) as ExportGroupId[]).map((id) => ({ id, label: EXPORT_GROUPS[id], ...(id === 'costs' ? { items: costs, of: [] } : { items: of[id].map((x) => x.text), of: of[id] }) })) };
+}
+
+/** What a choice would bring that is not open now, and what it would settle. Worked out on a copy. */
+export interface AnswerEffect {
+  brings: Record<'critical' | 'warning' | 'missing' | 'professional', string[]>;
+  settles: number;
+}
+export function answerEffect(now: Design, then: Design, o: { now?: ExportStateOptions; then?: ExportStateOptions } = {}): AnswerEffect {
+  const [a, b] = [findings(now, o.now), findings(then, o.then)];
+  const [had, has] = [new Set(a.map((x) => x.id)), new Set(b.map((x) => x.id))];
+  const of = (s: Finding['severity']) => b.filter((x) => x.severity === s && !had.has(x.id)).map((x) => x.text);
+  return { brings: { critical: of('critical'), warning: of('warning'), missing: of('missing'), professional: of('professional') }, settles: a.filter((x) => x.severity !== 'info' && !has.has(x.id)).length };
 }
 
 const count = (s: ExportState, id: ExportGroupId) => s.groups.find((g) => g.id === id)!.items.length;
