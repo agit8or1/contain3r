@@ -68,6 +68,7 @@ import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPER
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
+import { classText, documentClass, readiness, readySection } from './checks/readiness.js';
 import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
@@ -456,7 +457,7 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['coveredMm2', 'Under separate roofs', 'Outside, may lie over a deck'],
 ];
 /** One page for a reader with no time: what it is, what it costs and what is open. */
-function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | null): Section {
+function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | null, kind: string): Section {
   const area = (n: number) => formatArea(n, d.units);
   const rooms = (...uses: SpaceUse[]) => s.rooms.filter((r) => uses.includes(r.use));
   const count = (...uses: SpaceUse[]) => {
@@ -471,6 +472,7 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
       columns: [col('a', 'Subject', 22), col('t', 'In this design', 100)],
       rows: [
         ['Design', `${d.name}: ${s.containers.length} container${s.containers.length === 1 ? '' : 's'}, ${s.levels.filter((l) => l.grossMm2 > 0).length} floor(s)`],
+        ['Kind of document', kind],
         ['Bedrooms', count('bedroom', 'guest')],
         ['Bathrooms', count('bathroom')],
         ['Finished floor', area(s.total.finishedMm2)],
@@ -603,7 +605,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   const state = exportState(d, { takeoff: i.takeoff, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
   const snap = designSnapshot(d);
   const cost = parts.has('costs') ? planCost(d) : null;
-  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const ready = readiness({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready))), readySection(ready), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');

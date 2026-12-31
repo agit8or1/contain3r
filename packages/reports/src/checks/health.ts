@@ -4,6 +4,7 @@
  * entered or looked at is missing, never passed; a part the design does not have is not applicable.
  */
 import { drawingFaults, planSheet } from '@contain3r/render2d';
+import { designSnapshot } from '@contain3r/engine';
 import type { Design } from '@contain3r/model/v4';
 import { planCost } from '../costs.js';
 import type { Section } from '../doc.js';
@@ -35,7 +36,9 @@ export const HEALTH_STATES = {
   failed: 'Failed',
   warning: 'Warning',
   missing: 'Missing information',
+  unverified: 'Unverified',
   professional: 'Professional review required',
+  advisory: 'Advice open',
   passed: 'Passed applicable automated checks',
   none: 'Not applicable',
 } as const;
@@ -87,7 +90,10 @@ export function healthArea(x: Pick<Finding, 'rule' | 'category' | 'ids'>, d?: De
     default: throw new Error(`No area of the design health for the findings of ${x.category satisfies never}.`);
   }
 }
-const STATE: Readonly<Record<Finding['severity'], HealthState | null>> = { critical: 'failed', warning: 'warning', missing: 'missing', professional: 'professional', info: null };
+const STATE: Readonly<Record<Finding['severity'], HealthState>> = { critical: 'failed', warning: 'warning', missing: 'missing', professional: 'professional', info: 'advisory' };
+/** notes that are more than advice: something could not be confirmed, or is not entered */
+const NOTE_STATE: readonly (readonly [RegExp, HealthState])[] = [[/^services\..*-open$|^shell\.unverified$/, 'unverified'], [/^electrical\.undecided$/, 'missing']];
+export const stateOf = (x: Pick<Finding, 'severity' | 'rule'>): HealthState => (x.severity === 'info' && NOTE_STATE.find(([r]) => r.test(x.rule))?.[1]) || STATE[x.severity];
 const ORDER = Object.keys(HEALTH_STATES) as HealthState[];
 const AREAS = Object.keys(HEALTH_AREAS) as HealthAreaId[];
 /** what an engineer or a licensed trade designs, whatever the program finds */
@@ -113,6 +119,12 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
   /* what is no finding of one part of the design, but keeps an area from passing */
   const nameless = f.rooms.filter((r) => r.kind === 'other' && !r.room.tag.name && (r.room.tag.use as string) === 'unassigned');
   say('rooms', 'missing', nameless.length, `${n(nameless.length, 'room has', 'rooms have')} no use: neither the furniture nor an entry says what it is.`);
+  // what the measuring itself finds is no finding of its own yet: an area must not pass over it
+  const measured = built ? designSnapshot(d).issues.filter((x) => !(x.code === 'overlap' && list.some((y) => y.rule === 'layout.overlap'))) : [];
+  for (const [s, state] of [['error', 'failed'], ['warning', 'warning']] as const) {
+    const own = measured.filter((x) => x.severity === s);
+    say('geometry', state, own.length, own.slice(0, 3).map((x) => x.text).join(' ') + (own.length > 3 ? ` And ${own.length - 3} more.` : ''));
+  }
   if (!o.takeoff) for (const a of ['structure', 'foundation', 'envelope'] as const) say(a, 'missing', 1, 'Not looked at in this check.');
   if (built) {
     const cost = planCost(d);
@@ -141,24 +153,24 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
     const extra = more.get(id) ?? [];
     const counts: Partial<Record<HealthState, number>> = {};
     for (const x of mine) {
-      const s = STATE[x.severity];
-      if (s) counts[s] = (counts[s] ?? 0) + 1;
+      const s = stateOf(x);
+      counts[s] = (counts[s] ?? 0) + 1;
     }
     for (const x of extra) counts[x.state] = (counts[x.state] ?? 0) + x.count;
     const base = { id, label: HEALTH_AREAS[id], findings: mine.map((x) => x.id) };
     const worst = ORDER.find((s) => counts[s]);
     if (!built) return { ...base, state: 'none', counts: {}, text: 'There is no container in this design.' };
     if (!worst && absent[id]) return { ...base, state: 'none', counts, text: absent[id] };
-    if (!worst && ALWAYS_PROFESSIONAL.has(id)) return { ...base, state: 'professional', counts, text: 'The program found nothing; a professional has to design or approve it.' };
-    if (!worst) return { ...base, state: 'passed', counts, text: mine.length ? `Nothing found; ${n(mine.length, 'note')} for information.` : 'Nothing found.' };
-    const first = mine.find((x) => STATE[x.severity] === worst);
+    if ((!worst || worst === 'advisory') && ALWAYS_PROFESSIONAL.has(id)) return { ...base, state: 'professional', counts, text: `${worst ? 'There is advice to look at' : 'The program found nothing'}; a professional has to design or approve it.` };
+    if (!worst) return { ...base, state: 'passed', counts, text: 'Nothing found.' };
+    const first = mine.find((x) => stateOf(x) === worst);
     return { ...base, state: worst, counts, text: [...(first ? [first.text] : []), ...extra.map((x) => x.text)].join(' ') };
   });
 }
 
 /** “2 failed, 1 warning”: every state of an area in words. */
 export const healthCounts = (a: Pick<HealthArea, 'counts'>): string =>
-  ORDER.filter((s) => a.counts[s]).map((s) => `${a.counts[s]} ${{ failed: 'failed', warning: a.counts[s] === 1 ? 'warning' : 'warnings', missing: 'missing', professional: 'for a professional', passed: 'passed', none: '' }[s]}`).join(', ');
+  ORDER.filter((s) => a.counts[s]).map((s) => `${a.counts[s]} ${{ failed: 'failed', warning: a.counts[s] === 1 ? 'warning' : 'warnings', missing: 'missing', unverified: 'unverified', professional: 'for a professional', advisory: a.counts[s] === 1 ? 'piece of advice' : 'pieces of advice', passed: 'passed', none: '' }[s]}`).join(', ');
 
 export interface HealthChange {
   id: HealthAreaId;

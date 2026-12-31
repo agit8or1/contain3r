@@ -3,7 +3,7 @@
  * information is, and a way straight to every open point. In the on-demand dialogs script.
  */
 import { useEffect, useState } from 'react';
-import { NEED_STATES, READINESS_NOTICE, type Need, type NeedState, type Readiness, type ReadyArea, type RuleReview } from '@contain3r/reports';
+import { NEED_STATES, READINESS_NOTICE, classText, documentClass, type Need, type NeedState, type Readiness, type ReadyArea, type RuleReview } from '@contain3r/reports';
 import { loadReviews } from './BuildPlansContent';
 import { goToSection } from './goto';
 import { useEditor, useStore } from './hooks';
@@ -46,6 +46,7 @@ export function ReadinessContent({ load }: ReadinessActions) {
   const row = (a: ReadyArea) => <Area key={a.id} a={a} open={open === a.id} toggle={() => setOpen(open === a.id ? null : a.id)} show={show} go={go} has={(id) => !!doc.entities[id]} />;
   return (
     <div id="readiness">
+      <p id="document-class">{classText(documentClass(r))}</p>
       <p className="fine">{READINESS_NOTICE}</p>
       <p role="status" id="readiness-counts">
         {STATES.filter((s) => r.counts[s]).map((s) => `${NEED_STATES[s]}: ${r.counts[s]}`).join(' · ')}
@@ -74,10 +75,9 @@ function Area({ a, open, toggle, show, go, has }: { a: ReadyArea; open: boolean;
       <button className="ready-row" aria-expanded={open} onClick={toggle}>
         <span className="ready-name">{a.label}</span>
         <span className="ready-bar" aria-hidden="true">
-          <i style={{ width: `${a.percent}%` }} />
+          <i style={{ width: `${a.total ? (100 * a.met) / a.total : 0}%` }} />
         </span>
-        <span className="ready-pct">{a.percent}%</span>
-        <span className="fine">
+        <span className="ready-pct">
           {a.met} of {a.total}
         </span>
       </button>

@@ -7,6 +7,7 @@ import { FURNITURE_DEFS, presetDesign, type Design, type InsulationDesign } from
 import { computeTakeoffV2, shellSurvey, wallOptions } from '@contain3r/engine';
 import { buildPlans, finishHome } from '../src/index.js';
 import { findings } from '../src/checks/findings.js';
+import { wallRemarks } from '../src/checks/service-space.js';
 import { fiveSideHome } from './five-side-home.js';
 
 /** words that only a fastening into the steel, or glue that carries, would bring into a document */
@@ -41,6 +42,11 @@ describe('nothing fastened to the container, in every place it is written', () =
   it('the notes do not call it settled: what carries the layers is still named as open', () => {
     expect(exported(free)).toMatch(/not designed/);
   }, 120_000);
+  it('every note begins as a sentence does, also when no layer is wrong and some are undocumented', () => {
+    const notes = [...wallRemarks(now), ...wallRemarks(free)].map((r) => r.text);
+    expect(notes.some((t) => /^For \d+ layers? nobody/.test(t))).toBe(true);
+    expect(notes.filter((t) => /^[a-z]/.test(t))).toEqual([]);
+  });
 });
 
 describe('a deeper finish', () => {

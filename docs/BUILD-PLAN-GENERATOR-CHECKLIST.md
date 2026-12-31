@@ -119,3 +119,9 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |
 | 20 | Pieces in the cutting lists carry the number of their wall; measured area, waste and sheets are explained | Tested | `buildplans.ts`, `cutting-lists.test.ts` |
 | 20 | Joints on studs, staggered joints, edge support, stock at hand, offcuts across walls | Not started | |
+| 1 | No part of a home shows a pass while notes on it are open; “Unverified” and “Advice open” are states of their own | Tested | `health.ts`, `health.test.ts` (all samples) |
+| 1 | In the plans, what is not confirmed and what is advice are two lists; neither is called settled | Tested | `export-state.ts`, `export-state.test.ts` |
+| 1 | Narrow and low places are findings with a name and a place of their own | Not started | they count in `health.ts` and `readiness.ts` so far |
+| 2 | One table of settled and applicable points for the screen and the plans, without a percentage | Tested | `readiness.ts`, `readiness.test.ts`, `checks.spec.ts` |
+| 2 | Five kinds of document, and what is open before the next one | Tested | `documentClass()`, `readiness.test.ts` |
+| 2 | Unresolved points on the cover, with the drainage of the courtyard and the steel by name | In progress | they are on the summary page |

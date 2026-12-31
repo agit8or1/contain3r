@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type ContainerEntity, type Design, type DeviceEntity, type Entity, type WallEntity } from '@contain3r/model/v4';
 import { circuits, computeTakeoffV2, foundationSurvey, openCircuits, plumbingPlan, supportPlan, withElectrical, withHvac } from '@contain3r/engine';
-import { buildPlans, conflicts, readiness, type ReadyAreaId } from '../src/index.js';
+import { buildPlans, classText, conflicts, documentClass, readiness, type ReadyAreaId } from '../src/index.js';
 import { drawnBefore } from './drawn-before.js';
 
 const full = (d: Design) => withHvac(withElectrical(d));
@@ -111,23 +111,47 @@ describe('conflicts between trades', () => {
 describe('readiness', () => {
   it('nothing placed: nothing is ready', () => {
     const r = ready(emptyDesign());
-    expect(r.areas.every((a) => a.percent === 0 && a.total > 0)).toBe(true);
+    expect(r.areas.every((a) => a.met === 0 && a.total > 0)).toBe(true);
   });
   it('what is missing stays in the count, and no area is complete with something open', () => {
     const r = ready(full(sampleDesign('demonstration-home')!));
     for (const a of r.areas) {
       expect(a.total).toBe(a.needs.length);
-      expect(a.percent === 100).toBe(a.needs.every((n) => n.state === 'met'));
+      expect(a.met === a.total).toBe(a.needs.every((n) => n.state === 'met'));
     }
-    expect(r.areas.find((a) => a.id === 'professional')!.percent).toBe(0);
+    expect(r.areas.find((a) => a.id === 'professional')!.met).toBe(0);
     expect(r.counts.assumed).toBeGreaterThan(0);
   });
   it('a foundation without an engineer’s document is not complete', () => {
     const d = sampleDesign('demonstration-home')!;
-    expect(area(d, 'foundation').percent).toBe(0);
+    expect(area(d, 'foundation').met).toBe(0);
     const f = area({ ...d, foundation: { system: 'piers', containers: {}, floor: { treatment: 'retain' } } as Design['foundation'] }, 'foundation');
-    expect(f.percent).toBeGreaterThan(0);
-    expect(f.percent).toBeLessThan(100);
+    expect(f.met).toBeGreaterThan(0);
+    expect(f.met).toBeLessThan(f.total);
+  });
+  it('says what kind of document it is, and what stands before the next one', () => {
+    expect(documentClass(ready(emptyDesign())).id).toBe('concept');
+    const r = ready(full(sampleDesign('pinwheel-eight')!));
+    const c = documentClass(r);
+    expect(c.id).toBe('preliminary');
+    expect(c.next!.open.map((o) => o.label)).toEqual(expect.arrayContaining(['Geometry', 'Plumbing']));
+    // with an error left it is only a concept, whatever else is entered
+    const worse = { ...r, areas: r.areas.map((a) => (a.id === 'geometry' ? { ...a, needs: [{ state: 'error' as const, text: 'x' }, ...a.needs] } : a)) };
+    expect(documentClass(worse).id).toBe('concept');
+    // with everything met it still waits for people
+    const all = { ...r, areas: r.areas.map((a) => ({ ...a, needs: a.needs.map((n) => ({ ...n, state: 'met' as const })) })) };
+    expect(documentClass(all)).toMatchObject({ id: 'pending', next: null });
+    expect(classText(documentClass(all))).toMatch(/Only licensed professionals/);
+  });
+  it('the plans show the same table as the screen, and no percentage', () => {
+    const d = full(sampleDesign('pinwheel-eight')!);
+    const takeoff = computeTakeoffV2(d);
+    const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff, rooms: [], parts: ['roof'] } as never);
+    const r = readiness({ doc: d, takeoff, prices: null, now: new Date(0) });
+    const s = p.doc.sections.find((x) => x.heading === 'What is known and what is open')!;
+    expect(s.table!.rows.map((x) => [x[0], x[1]])).toEqual(r.areas.map((a) => [a.label, `${a.met} of ${a.total}`]));
+    expect(JSON.stringify(s)).not.toMatch(/%/);
+    expect(String(p.doc.sections.find((x) => x.heading === 'Summary')!.table!.rows.find((x) => x[0] === 'Kind of document')![1])).toMatch(/^Preliminary design\./);
   });
   it('never calls a design safe, approved or ready to build', () => {
     const r = ready(full(sampleDesign('demonstration-home')!));

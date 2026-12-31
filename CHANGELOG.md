@@ -330,6 +330,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
   are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
+### Changed
+- “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
+
 ### Fixed
 - Code screening: a bedroom window or door that opens into a courtyard closed by containers is no longer taken for a proven way out; the plans say that the way on from there is not shown.
 - Code screening: a way between furniture in a room is shown as an aisle, with the width of the room beside it, and is no longer called a hallway that is too narrow. Halls and landings are judged as before.
@@ -341,6 +344,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - Quantities: an interior wall that goes from one container into the next is as high as the container it stands in. It was taken as 8 ft, so its studs, board and paint were too few.
 - Baseboard and board are cut for the stretches of wall that are there, between doors and removed walls, and each piece names its wall by its number on the plans. The plans explain why measured area, area with waste and sheets are three figures.
 - “The program can propose a correction” no longer counts what only you can choose, such as electric or gas; gas chosen after a 240 V circuit was drawn is corrected by laying out electrical again.
+- Design health no longer shows “Passed” for a part that still has open notes. It says “Advice open” or “Unverified” instead, in the Checks tab, the wizard and the plans, and places too narrow or too low count for “Geometry”.
+- Build plans: what the program could not confirm and what is only advice are two lists of their own, also on the summary page. Before, both were called notes for which nothing has to be decided.
+- Build plans: the geometry check gives lengths and areas in the units of the plan, no longer millimetres in a plan in feet.
 - Plans: trash and recycling bins are named “Bins” where the whole name would be too small to read.
 - A landing with a linen closet is still called a landing.
 - Auto-correct: a fan that had to move away from a beam stays in its new place when the ducts are laid out again. Before, that refused other corrections.

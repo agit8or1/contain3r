@@ -84,12 +84,11 @@ Types and lint clean.
 
 Three sets of build plans were exported from the built app and every page was looked at: the five-container home with walls as before (68 pages), the same with nothing in the steel (71), and the home with a workshop (60). The check of the finished PDF finds nothing wrong in any. In the set with nothing in the steel, no wording of a lining screwed or glued to the container is left.
 
-Small faults of wording seen there and left for the next build, because no size or quantity is wrong:
+Small faults of wording seen there in build 104. No size or quantity is wrong:
 
-- The table "Geometry check" gives millimetres first, also in plans in feet.
-- One note on supports begins with a small letter: "for 12 layers nobody has documented ...".
-- Bedroom 2 and Bedroom 3 can change names when the walls change, because the number follows the size.
-- The heating table gives room areas inside the steel, not between the finished faces, and does not say so.
+- Corrected after build 104: the table "Geometry check" gave millimetres first, also in plans in feet, and one note on supports began with a small letter.
+- Open: Bedroom 2 and Bedroom 3 can change names when the walls change, because the number follows the size.
+- Not a fault: the heating table was said to give room areas inside the steel. It gives the finished areas, the same as the plans (measured room by room on the five-container home).
 
 ## 5. What stays open
 
