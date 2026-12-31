@@ -242,6 +242,26 @@ it('a removed wall is priced by its length, not all at one sum (brief of 2026-12
   expect(JSON.stringify(costSections(planCost(d), null, 'Cost')).match(/taken at 8 ft/g)).toHaveLength(1);
 });
 
+it('says that the total is incomplete, and names work that no source prices (brief of 2026-12-31, section 21)', () => {
+  const d = sampleDesign('pinwheel-eight')!;
+  const c = planCost(d);
+  const of = (re: RegExp) => c.excluded.find((x) => re.test(x.label))?.what;
+  expect(of(/rust repair/)).toMatch(/^8 containers/);
+  expect(of(/while it is cut/)).toMatch(/^7 removed walls/);
+  expect(of(/sealing the containers/)).toMatch(/^\d+ joints, about \d{3} ft/);
+  expect(of(/courtyard/)).toMatch(/about 57\d sq ft/);
+  const said = JSON.stringify(costSections(c, null, 'Cost'));
+  expect(said).toContain(`This total is incomplete. ${c.excluded.filter((x) => !/^(Land|Furniture)$/.test(x.label)).length} kinds`);
+  expect(c.habitableSf).toBeLessThan(c.finishedSf);
+  expect(said).toContain('floor in rooms to live in');
+  // none of them stands in the total as nothing
+  expect(c.rows.every((r) => r.cents > 0)).toBe(true);
+  // a home of one container has no joints, no removed walls and no courtyard
+  const one = planCost({ ...two(), entities: { a: two().entities.a! } }).excluded.map((x) => x.label).join('; ');
+  expect(one).toMatch(/rust repair/);
+  expect(one).not.toMatch(/sealing the containers|while it is cut|courtyard/);
+});
+
 describe('prices of a region (directive 2026-12-27 part 2, section 16.10)', () => {
   const at = (value: number, reference?: string): Design => ({ ...two(), conditions: { costIndexPct: { value, source: 'own', ...(reference ? { reference } : {}) } } });
   it('the averages are taken at the local index, low and high as well, and the plans say so with its source', () => {

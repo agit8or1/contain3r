@@ -6,8 +6,8 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
-import { containerRect, containsPt, entityRect, joinCut, rectsIntersect } from '@contain3r/geometry';
+import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { containerRect, containsPt, entityRect, joinCut, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -55,6 +55,9 @@ export interface PlanCost {
   /** outside faces of the containers, and the usable floor between the finishes */
   grossSf: number;
   finishedSf: number;
+  /** of the finished floor: heated or cooled, and in rooms to live in */
+  conditionedSf: number;
+  habitableSf: number;
   /** what the design has, or a home needs, that is not in the total */
   excluded: { label: string; what: string }[];
   /** the local cost index the averages were multiplied by */
@@ -289,6 +292,18 @@ export function planCost(d: Design): PlanCost {
     put('plan.gutter', gutterFt);
     if (system === 'over-roof') no('Frame of the separate roof', 'posts, purlins and their connections come from the engineer; no rate is on record');
   }
+  if (boxes) {
+    const cs = es.filter((e): e is ContainerEntity => e.kind === 'container');
+    // work that no source on record prices; the quantity is said where the drawing has one
+    const seams = cs.flatMap((a, i) => cs.slice(i + 1).flatMap((b) => (a.levelId === b.levelId ? [sharedFace(containerRect(a), containerRect(b))] : []))).filter((f) => f !== null);
+    const removed = [...gone.values()].reduce((n, x) => n + x.length, 0);
+    no('Checking, cleaning and rust repair of the containers', `${count(boxes, 'container')}, with their factory floors: treat or replace them. It depends on the containers bought; no rate is on record`);
+    if (removed) no('Holding the steel up while it is cut', `${count(removed, 'removed wall')}: the engineer says what stands there meanwhile. The sources of the cutting prices do not name it`);
+    if (seams.length) no('Joining and sealing the containers to each other', `${count(seams.length, 'joint')}, about ${Math.round(sum(seams.map((f) => f.to - f.from)) / 304.8)} ft along the floor and the same along the roof: connections, sealant and flashing; no rate is on record`);
+    no('Survey, site inspections and waste disposal', 'they depend on the lot, the building department and the dump; no rate is on record');
+    const yard = designSnapshot(d).total.courtyardMm2;
+    if (yard > 1e6) no('Drainage and surface of the courtyard', `about ${Math.round(yard / 92903.04)} sq ft with walls round it: rain has no way out until a drain is designed; no rate is on record`);
+  }
   no('Land', 'its price is not part of a building estimate');
   for (const k of boxes ? OWN_SUM_KEYS : []) {
     const { group, label, what } = OWN_SUMS[k];
@@ -324,7 +339,7 @@ export function planCost(d: Design): PlanCost {
   });
   const { total } = designSnapshot(d);
   const provisionalCents = sum(rows.filter((r) => r.provisional).map((r) => r.cents));
-  return { region, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  return { region, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, conditionedSf: total.conditionedMm2 / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
@@ -391,6 +406,9 @@ export function costByWork(c: PlanCost): WorkCost[] {
   return list;
 }
 
+/** what is not in the total and belongs to the building: land and furniture do not */
+const missing = (c: PlanCost) => c.excluded.filter((x) => x.label !== 'Land' && x.label !== 'Furniture');
+
 /** “$123,190”: an estimate is not shown to the cent */
 export const about = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
 const col = (key: string, label: string, width: number, kind: Column['kind'] = 'text', empty?: string): Column => ({ key, label, kind, width, ...(empty ? { empty } : {}) });
@@ -412,7 +430,8 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
     pageBreak: true,
     paragraphs: c.rows.length
       ? [
-          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of gross floor area (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).` : ''}`,
+          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of gross floor area (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).${([[c.conditionedSf, 'heated or cooled floor'], [c.habitableSf, 'floor in rooms to live in']] as const).filter(([sf]) => sf > 0).map(([sf, of]) => ` Per square foot of ${of} (${Math.round(sf).toLocaleString('en-US')} sq ft) it is ${about(c.totalCents / sf)}.`).join('')}` : ''}`,
+          ...(missing(c).length ? [`This total is incomplete. ${count(missing(c).length, 'kind')} of work or cost that this home has or may need ${missing(c).length === 1 ? 'is' : 'are'} not in it, because nothing on record prices ${missing(c).length === 1 ? 'it' : 'them'}. The finished home will cost more.`] : []),
           costConfidence(c),
           'Insulation is part of the interior finish. Waste is only in it where a source’s installed price has it: nothing is added for it.',
           'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',
