@@ -10,6 +10,7 @@ import { formatArea, sampleDesign, type Design } from '@contain3r/model/v4';
 import { buildPlans } from '../src/index.js';
 import { planCost } from '../src/costs.js';
 import { findings } from '../src/checks/findings.js';
+import { steelMeasure, wholeWalls } from '../src/checks/steel.js';
 
 const IDS = ['pinwheel-eight', 'pinwheel-eight-a', 'pinwheel-eight-b', 'pinwheel-eight-c'] as const;
 interface Measured { id: string; d: Design; s: Snapshot; rules: Set<string>; texts: string[]; steelMm: number; cost: ReturnType<typeof planCost>; critical: string[]; glass: number }
@@ -65,6 +66,23 @@ describe('the pinwheel home and its versions', () => {
     expect(b.steelMm).toBeLessThan(a.steelMm);
     expect(b.cost.totalCents).toBeLessThan(a.cost.totalCents);
   });
+  it('“less steel cut” is a fact: B takes out at least 15% less than the first drawing, in area and in the length along the walls', () => {
+    const [was, now] = [steelMeasure(old.d), steelMeasure(b.d)];
+    expect(now.removedMm2 / was.removedMm2).toBeLessThan(0.85);
+    expect(now.cutLengthMm).toBeLessThan(was.cutLengthMm);
+    // beside its own layout with whole walls taken out, which takes as much as the first drawing or more
+    const whole = steelMeasure(wholeWalls(b.d)!);
+    expect(whole.removedMm2).toBeGreaterThan(now.removedMm2);
+    expect(steelMeasure(wholeWalls(old.d)!).removedMm2).toBeCloseTo(was.removedMm2, -2);
+  });
+  it('the plans print the measures and what they are compared with', () => {
+    const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date(0), doc: b.d, takeoff: computeTakeoffV2(b.d), rooms: [], parts: ['containers'] });
+    const s = p.doc.sections.find((x) => x.heading === 'Steel taken out, in figures')!;
+    expect(s.paragraphs!.join(' ')).toMatch(/takes out \d+% less steel than that/);
+    expect(s.paragraphs!.join(' ')).toMatch(/for the structural engineer/);
+    expect(s.table!.columns).toHaveLength(3);
+    expect(s.table!.rows).toHaveLength(8);
+  });
   it('the comparison in the docs is the one measured here', () => {
     const money = (n: number) => `$${(Math.round(n / 100000) * 1000).toLocaleString('en-US')}`;
     const m2 = (n: number) => formatArea(n, 'imperial');
@@ -79,6 +97,9 @@ describe('the pinwheel home and its versions', () => {
       row('Habitable floor', (m) => m2(m.s.total.habitableMm2)),
       row('Halls and ways through rooms', (m) => m2(m.s.total.circulationMm2)),
       row('Container walls cut away, length over all', (m) => `${Math.round(m.steelMm / 304.8)} ft`),
+      row('Container walls cut away, area, and share of all container walls', (m) => { const x = steelMeasure(m.d); return `${m2(x.removedMm2)}, ${Math.round(100 * x.share)} %`; }),
+      row('Edges to cut in the steel', (m) => `${Math.round(steelMeasure(m.d).cutLengthMm / 304.8)} ft`),
+      row('Containers left uncut', (m) => { const x = steelMeasure(m.d); return String(x.containers - x.affected); }),
       row('Estimated cost', (m) => money(m.cost.totalCents)),
       row('Range of the estimate', (m) => `${money(m.cost.lowCents)} to ${money(m.cost.highCents)}`),
       row('Window of the main bedroom, whole unit, of its floor', (m) => `${(100 * m.glass).toFixed(1)} %`),

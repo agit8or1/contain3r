@@ -3,7 +3,7 @@
  * board goes and which sheet it is cut from. The same layouts that count the stock, drawn to scale; what is alike is
  * drawn once.
  */
-import { bestCuts, type BoardSurface, type SheetSize, type StockResult } from '@contain3r/engine';
+import { cutAll, type BoardSurface, type SurfaceCuts, type SheetSize, type StockResult } from '@contain3r/engine';
 import { atOne, textWidthMm, type Part, type Prim } from '@contain3r/render2d';
 import { box, text } from './sheetparts.js';
 
@@ -62,22 +62,24 @@ export function stickParts(id: string, label: string, r: StockResult, len: Len):
 
 /** The boards of every surface, seen from the room (floors from above); surfaces cut the same way once. */
 export function boardParts(id: string, surfaces: readonly BoardSurface[], size: SheetSize, len: Len, kerfMm = 0): Part[] {
-  const alike = new Map<string, { s: BoardSurface; n: number }>();
-  for (const s of surfaces) {
-    const k = `${s.kind}:${Math.round(s.runMm)}x${Math.round(s.acrossMm)}:${bestCuts(s, size, kerfMm).pieces.map((p) => Math.round(p.x)).join()}`;
+  const alike = new Map<string, { s: BoardSurface; cuts: SurfaceCuts; n: number }>();
+  const all = cutAll(surfaces, size, kerfMm);
+  for (const [i, s] of surfaces.entries()) {
+    const cuts = all[i]!;
+    // where the sheets are numbered through the home, no two surfaces are cut alike
+    const k = `${s.kind}:${Math.round(s.runMm)}x${Math.round(s.acrossMm)}:${s.share ? s.id : cuts.pieces.map((p) => Math.round(p.x)).join()}`;
     const had = alike.get(k);
     if (had) had.n++;
-    else alike.set(k, { s, n: 1 });
+    else alike.set(k, { s, cuts, n: 1 });
   }
-  return [...alike.values()].map(({ s, n }): Part => {
-    const cuts = bestCuts(s, size, kerfMm);
+  return [...alike.values()].map(({ s, cuts, n }): Part => {
     return {
       id: `${id}:${s.id}`,
       draw: atOne((k) => {
         const [W, H] = [s.runMm * k, s.acrossMm * k];
         const out: Prim[] = [
           text(0, 0, `${s.label[0]!.toUpperCase()}${s.label.slice(1)}${n > 1 ? ` (+ ${n - 1} alike)` : ''}`, 2.4, 'start', true),
-          text(0, 3.4, `${len(s.runMm)} × ${len(s.acrossMm)}, ${cuts.sheets} sheets${n > 1 ? ' each' : ''}`, SIZE, 'start'),
+          text(0, 3.4, `${len(s.runMm)} × ${len(s.acrossMm)}, ${cuts.sheets} ${s.share ? 'new ' : ''}sheet${cuts.sheets === 1 ? '' : 's'}${n > 1 ? ' each' : ''}`, SIZE, 'start'),
         ];
         const top = 5.4;
         for (const p of cuts.pieces) {
@@ -90,6 +92,7 @@ export function boardParts(id: string, surfaces: readonly BoardSurface[], size: 
     };
   });
 }
+export const cutKey = (shared: boolean): string[] => (shared ? CUT_KEY.map((t) => t.replace('counted anew on each surface', 'numbered through the whole home: offcuts are used on other surfaces too, so write the number on each')) : [...CUT_KEY]);
 export const CUT_KEY = [
   'Lengths: every bar is one piece of stock, cut from left to right; the number before it says how many are cut that way. What is left over is grey. A size that does not fit in its piece is in the cut list.',
   'Boards: the number in a piece is the sheet it is cut from, counted anew on each surface; * is ripped to width. White is a whole length, yellow is cut from a new sheet, green from what an earlier cut left over. Walls are seen from the room, floors from above.',

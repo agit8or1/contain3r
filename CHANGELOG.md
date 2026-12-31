@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- How boards are cut: offcuts can be used on other walls and ceilings too, off until you tick it, and whole sheets you have already are taken off what is bought. The cutting diagrams, the plans and the purchase step follow.
+- Build plans: the steel a layout takes out is given in figures (area, share of all container walls, edges to cut, longest opening, the cut nearest to a corner post), beside the same layout with whole walls taken out.
 - Areas and heating plan: floor inside the insulated shell, floor with heating and cooling in the room, rooms served only through an opening without a door, rooms not served, rooms left unheated on purpose and rooms not decided yet are told apart, for each room and in total. The cost per square foot follows the same figures.
 - Checks: a door or cut-out drawn twice in the wall two containers share, once in each container, is pointed out, and Auto-Correct takes the spare cut-out away. One opening there already goes through both walls; the second was another entry in the steel schedule.
 - Sheet sizes under Quantities: the narrowest piece of board to cut and the shortest offcut to keep can be set for a project. The cutting diagrams, the number of sheets to buy and the build plans follow them, and the plans say which limits were used.

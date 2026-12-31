@@ -29,6 +29,8 @@ export interface SheetCount {
   sheets: number;
   /** the layout reached the area lower bound (no layout uses fewer sheets) */
   proven: boolean;
+  /** sheets the project has already: `sheets` is without them */
+  atHand?: number;
 }
 
 export interface SheetLayoutInput {
@@ -85,7 +87,7 @@ export function sheetRequirement(layout: SheetLayoutInput, c: Candidate): SheetR
   );
   const mm = `${Math.round(size.widthMm)} × ${Math.round(size.lengthMm)} mm`;
   if (!hit) return { note: `bought by area: the product’s ${mm} sheet is not one of the laid-out sizes` };
-  const how = `sheet layout: ${hit.sheets} sheets of ${hit.label} (${hit.proven ? 'proven: no layout uses fewer' : 'heuristic'}); the layout’s offcuts replace the flat waste allowance`;
+  const how = `sheet layout: ${hit.sheets} sheets of ${hit.label} (${hit.proven ? 'proven: no layout uses fewer' : 'heuristic'}); the layout’s offcuts replace the flat waste allowance${hit.atHand ? `; ${hit.atHand} at hand ${hit.atHand === 1 ? 'is' : 'are'} not bought` : ''}`;
   const s = c.offer.sellUnit;
   const per = sheetsPerPack(c.offer);
   if (per !== null && per > 0) {

@@ -8,7 +8,8 @@
  */
 import { ceilingPlan } from './ceilings.js';
 import { roomSpans, spanLines } from './roomspans.js';
-import { CUT_KEY, boardParts, stickParts } from './cutsheet.js';
+import { MAJOR_OPENING_MM, steelMeasure, wholeWalls, type SteelMeasure } from './checks/steel.js';
+import { cutKey, boardParts, stickParts } from './cutsheet.js';
 import { drainSpace } from './checks/drain-space.js';
 import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_LABELS,
@@ -21,7 +22,8 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   PLUMBING_NOTICE,
   SHEET_SIZES,
   type SizeResult,
-  bestCuts,
+  cutAll,
+  sheetsAtHand,
   boardSurfaces,
   floorSheetPlan,
   breakerSpaces,
@@ -540,6 +542,36 @@ function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[
   ];
 }
 const ENGINEERING = { unresolved: 'UNRESOLVED: no reinforcement entered', entered: 'UNRESOLVED: reinforcement entered, no engineering document', documented: 'UNRESOLVED unless the structure section records an engineer’s approval; a document is on file' } as const;
+/** What the layout takes out of the steel, beside the same layout with whole walls taken out: no word like “less” without both figures. */
+function steelFigures(d: Design, len: (mm: number) => string): Section {
+  const own = steelMeasure(d);
+  const base = wholeWalls(d);
+  const than = base && steelMeasure(base);
+  const area = (m: SteelMeasure) => `${formatArea(m.removedMm2, d.units)} (${Math.round(m.share * 100)}% of all container walls)`;
+  const row = (label: string, f: (m: SteelMeasure) => string | number) => [label, String(f(own)), ...(than ? [String(f(than))] : [])];
+  const saved = than && than.removedMm2 > 0 ? 1 - own.removedMm2 / than.removedMm2 : 0;
+  return {
+    heading: 'Steel taken out, in figures',
+    level: 2,
+    paragraphs: [
+      ...(than ? [`Compared with the same containers and rooms when every wall between two joined containers is taken out whole, from post to post and floor to top. ${saved > 0.005 ? `This layout takes out ${Math.round(saved * 100)}% less steel than that.` : 'This layout takes out the same: every such wall goes as a whole.'}`] : []),
+      'These are measures of the drawing. How much steel is left does not say whether a container is strong enough: that is for the structural engineer, whatever the share.',
+    ],
+    table: {
+      columns: [col('m', 'Measure', 40), col('o', 'This layout', 36), ...(than ? [col('b', 'With whole walls taken out', 36)] : [])],
+      rows: [
+        row('Steel wall taken out', area),
+        row('Edges to cut', (m) => len(m.cutLengthMm)),
+        row('Openings, and cuts for them', (m) => `${m.openings}, ${m.cuts}`),
+        row('Longest opening in one line', (m) => len(m.longestMm)),
+        row(`Openings of ${len(MAJOR_OPENING_MM)} or wider`, (m) => m.major),
+        row('Containers cut', (m) => `${m.affected} of ${m.containers}`),
+        row('Wall with most of its length cut', (m) => (m.worst ? `${m.worst.mark} ${m.worst.side}, ${Math.round(m.worst.share * 100)}%` : '—')),
+        row('Cut nearest to a corner post', (m) => (m.post ? `${m.post.cut} in ${m.post.container} ${m.post.side}, ${len(m.post.mm)}` : '—')),
+      ],
+    },
+  };
+}
 /** Every opening in container steel, and every steel wall with what is left of it. */
 function steelSections(s: Snapshot, levelName: ReadonlyMap<string, string>, len: (mm: number) => string, units: Design['units']): Section[] {
   const rails = (x: Snapshot['structural'][number]) => [...(x.atTopRail ? ['reaches the top rail'] : []), ...(x.atBottomRail ? ['reaches the floor'] : [])].join(', ') || 'clear of both rails';
@@ -605,9 +637,11 @@ function boardFigures(d: Design, t: BuildPlansInput['takeoff'], best: SizeResult
   const sum = (f: (r: (typeof rs)[number]) => number) => rs.reduce((n, r) => n + f(r), 0) * 92903.04;
   const [net, waste] = [sum((r) => r.required ?? 0), sum((r) => r.withWaste ?? 0)];
   const area = (mm2: number) => formatArea(mm2, d.units);
+  const have = sheetsAtHand(d, best);
   const [covered, bought] = [best.surfaceAreaM2 * 1e6, best.boardAreaM2 * 1e6];
   return [
     `${area(net)} of wall and ceiling is measured with the openings taken off. The sheets are laid over doors and windows and cut out there, so the cutting list covers ${area(covered)}. ${best.sheets} sheets are ${area(bought)}: ${area(Math.max(0, bought - covered))} of them is cut off or left over, and nothing more is added for waste.`,
+    ...(have ? [`${have} of them ${have === 1 ? 'is' : 'are'} at hand as entered, so ${best.sheets - have} ${best.sheets - have === 1 ? 'is' : 'are'} to buy. Look at the condition of those at hand first.`] : []),
     `The takeoff shows ${area(waste)}: the measured area with a flat share for waste. Use one or the other for buying, not both. These sheets are what the cutting list needs; a few more for breakage are for you to decide.`,
   ];
 }
@@ -982,7 +1016,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         }),
       },
     });
-  if (parts.has('containers') && snap.structural.length) sections.push(...steelSections(snap, levelName, len, d.units));
+  if (parts.has('containers') && snap.structural.length) sections.push(...steelSections(snap, levelName, len, d.units), steelFigures(d, len));
   if (parts.has('framing') && walls.length) {
     const wallAt = (w: WallEntity) => {
       const at = (x: number, y: number) => `${from('x', x)} E, ${from('y', y)} S`;
@@ -1188,8 +1222,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           paragraphs: [...boardFigures(d, i.takeoff, best), ...plan.assumptions],
           table: {
             columns: [col('s', 'Surface', 34), col('z', 'Size', 20), col('n', 'Sheets', 8, 'number'), col('o', 'Hang', 12), col('c', 'Pieces to cut (width × length)', 60)],
-            rows: alike(surfaces.map((x) => {
-              const c = bestCuts(x, best.size);
+            rows: alike(cutAll(surfaces, best.size).map((c, n) => {
+              const x = surfaces[n]!;
               const by = new Map<string, number>();
               for (const q of c.pieces) if (q.cut !== 'whole' || q.ripped) {
                 const k = `${len(Math.min(q.w, q.h))} × ${len(Math.max(q.w, q.h))}`;
@@ -1209,7 +1243,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         paragraphs: floor.assumptions,
         table: {
           columns: [col('s', 'Floor', 34), col('z', 'Size', 20), col('n', 'Sheets', 8, 'number'), col('o', 'Laid', 12)],
-          rows: floor.surfaces.map((x) => { const c = bestCuts(x, floor.size, floor.kerfMm); return [x.label, `${len(x.runMm)} × ${len(x.acrossMm)}`, c.sheets, c.orientation === 'vertical' ? 'across' : 'lengthwise']; }),
+          rows: cutAll(floor.surfaces, floor.size, floor.kerfMm).map((c, n) => { const x = floor.surfaces[n]!; return [x.label, `${len(x.runMm)} × ${len(x.acrossMm)}`, c.sheets, c.orientation === 'vertical' ? 'across' : 'lengthwise']; }),
         },
       });
     }
@@ -1217,7 +1251,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Cutting diagrams',
         level: 2,
-        paragraphs: [...CUT_KEY],
+        paragraphs: cutKey(!!d.boardCutting?.share),
         figures: figuresOf('cutting', compose({ parts: drawn, readable: EASY, number: (n) => `A-${951 + n}`, title: (_, n, of) => `Cutting diagrams${of > 1 ? `, ${n + 1} of ${of}` : ''}` })),
       });
     sections.push(...report(parts.has('schedules') ? ['steel'] : ['openings', 'steel']).map((s): Section => ({ ...s, level: 2 })));

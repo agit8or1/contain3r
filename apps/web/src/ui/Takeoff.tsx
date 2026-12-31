@@ -5,7 +5,7 @@
  */
 import { BoardCuttingSection } from './BoardCutting';
 import { useMemo, useState } from 'react';
-import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, floorSheetPlan, planLinear, planSheets, sheetSavings, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
+import { GYPSUM_ITEM, SHEET_SIZES, boardSurfaces, cutAll, floorSheetPlan, planLinear, planSheets, sheetSavings, sheetsAtHand, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
 import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
 import { focusItem } from '../actions';
 import { download } from '../export';
@@ -296,7 +296,7 @@ function SheetSizeSection({ t }: { t: TakeoffV2 }) {
           <dd>{area(best.surfaceAreaM2)} of walls and ceilings</dd>
           <dt>To buy</dt>
           <dd>
-            {best.sheets} sheets of {best.size.label}, {area(best.boardAreaM2)}
+            {best.sheets - sheetsAtHand(doc, best)} sheets of {best.size.label}{sheetsAtHand(doc, best) > 0 ? ` (${best.sheets} needed, ${sheetsAtHand(doc, best)} at hand)` : ''}, {area((best.boardAreaM2 * (best.sheets - sheetsAtHand(doc, best))) / Math.max(1, best.sheets))}
           </dd>
           <dt>Waste</dt>
           <dd>
@@ -354,7 +354,7 @@ function SheetSizeSection({ t }: { t: TakeoffV2 }) {
           </tbody>
         </table>
       )}
-      {detail && best && diagram && surf.get(diagram) && <SheetDiagram s={surf.get(diagram)!} size={best.size} metric={metric} />}
+      {detail && best && diagram && surf.get(diagram) && <SheetDiagram s={surf.get(diagram)!} all={plan.surfaces} size={best.size} metric={metric} />}
       {skipped.length > 0 && <p className="fine">Not laid out (sizes unknown): {skipped.join(', ')}.</p>}
       <ul className="fine">
         {plan.assumptions.map((a) => (
@@ -412,7 +412,7 @@ function FloorSheets() {
           ))}
         </tbody>
       </table>
-      {s && <SheetDiagram s={s} size={plan.size} metric={metric} kerfMm={plan.kerfMm} />}
+      {s && <SheetDiagram s={s} all={plan.surfaces} size={plan.size} metric={metric} kerfMm={plan.kerfMm} />}
       <ul className="fine">
         {plan.assumptions.map((a) => (
           <li key={a}>{a}</li>
@@ -422,8 +422,8 @@ function FloorSheets() {
   );
 }
 
-function SheetDiagram({ s, size, metric, kerfMm = 0 }: { s: BoardSurface; size: SheetSize; metric: boolean; kerfMm?: number }) {
-  const c = bestCuts(s, size, kerfMm);
+function SheetDiagram({ s, all, size, metric, kerfMm = 0 }: { s: BoardSurface; all: readonly BoardSurface[]; size: SheetSize; metric: boolean; kerfMm?: number }) {
+  const c = useMemo(() => cutAll(all, size, kerfMm), [all, size, kerfMm])[all.indexOf(s)]!;
   const W = s.runMm;
   const H = s.acrossMm;
   const font = Math.max(W, H) / 40;
@@ -451,7 +451,7 @@ function SheetDiagram({ s, size, metric, kerfMm = 0 }: { s: BoardSurface; size: 
       <div className="fine">
         <span style={{ background: 'var(--panel-2)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>whole length</span> <span style={{ background: 'var(--warn-bg)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>cut from a new sheet</span>{' '}
         <span style={{ outline: '2px solid var(--ok)', padding: '0 6px', whiteSpace: 'nowrap', display: 'inline-block' }}>cut from an offcut</span> * ripped to the strip width.
-        {reused.length > 0 && ` Offcuts reused: ${reused.map((p) => `sheet ${p.sheet} → strip ${p.strip + 1}`).join(', ')}.`}
+        {reused.length > 0 && ` Offcuts reused: ${reused.map((p) => `sheet ${p.sheet}${p.elsewhere ? ' (from another surface)' : ''} → strip ${p.strip + 1}`).join(', ')}.`}
         {c.offcutsMm.length > 0 && ` Left over: ${c.offcutsMm.map((m) => lenLabel(m, metric)).join(', ')}.`}
       </div>
     </div>

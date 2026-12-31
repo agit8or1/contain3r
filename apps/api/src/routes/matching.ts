@@ -93,6 +93,7 @@ const body = z.object({
                   lengthMm: z.number().finite().positive().max(20_000),
                   sheets: z.number().int().min(0).max(1e6),
                   proven: z.boolean(),
+                  atHand: z.number().int().min(0).max(1e6).optional(),
                 }),
               )
               .max(20),

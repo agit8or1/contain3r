@@ -1222,7 +1222,7 @@ export function setBoardCutting(own: BoardCutting | null): Mutation {
     label: own ? 'How boards are cut' : 'How boards are cut: values of the program',
     recipe: (d) => {
       const r = own && Object.keys(own).length ? parseBoardCutting(own) : { cutting: null, bad: [] };
-      if (r.bad.length) throw new CommandError('enter 2 in to 23 5/8 in for the narrowest piece, and 4 in to 4 ft for the shortest offcut');
+      if (r.bad.length) throw new CommandError('enter 2 in to 23 5/8 in for the narrowest piece, 4 in to 4 ft for the shortest offcut, and a whole number up to 9,999 for sheets at hand');
       if (r.cutting) d.boardCutting = r.cutting;
       else delete d.boardCutting;
     },

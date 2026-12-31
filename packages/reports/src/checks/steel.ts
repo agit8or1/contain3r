@@ -5,7 +5,7 @@
  */
 import { formatLength, type ContainerEntity, type Design, type JoinEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, furnitureRect, intersectionArea, joinCut, netCuts, openingHost, openingPlacement, type JoinCut } from '@contain3r/geometry';
-import { designSteelCuts, interiorSize } from '@contain3r/engine';
+import { designSnapshot, designSteelCuts, interiorSize } from '@contain3r/engine';
 import { newProblems } from './correct.js';
 import { countChanges, homeCounts } from './counts.js';
 import { designFacts } from './facts.js';
@@ -76,6 +76,50 @@ export function steelImpact(d: Design): SteelImpact {
     opposite,
     carrying: boxes.filter((c) => cut.has(c.id) && boxes.some((o) => order.get(o.levelId) === order.get(c.levelId)! + 1 && intersectionArea(containerRect(o), containerRect(c)) > 1e4)).map((c) => c.id),
   };
+}
+
+export interface SteelMeasure extends SteelImpact {
+  /** edges to cut, each once, mm */
+  cutLengthMm: number;
+  /** cuts in single walls, and the openings they make */
+  cuts: number;
+  openings: number;
+  /** the wall with the largest share of its length cut */
+  worst: { mark: string; side: string; share: number } | null;
+  /** the cut nearest to a corner post */
+  post: { cut: string; container: string; side: string; mm: number } | null;
+}
+export function steelMeasure(d: Design): SteelMeasure {
+  const s = designSnapshot(d);
+  const worst = s.walls.reduce<(typeof s.walls)[number] | null>((a, w) => (!a || w.removedPct > a.removedPct ? w : a), null);
+  const near = s.structural.flatMap((x) => x.cuts).map((c) => ({ c, mm: Math.min(...c.toPostsMm) })).reduce<{ c: (typeof s.structural)[number]['cuts'][number]; mm: number } | null>((a, x) => (!a || x.mm < a.mm ? x : a), null);
+  return {
+    ...steelImpact(d),
+    cutLengthMm: [...netCuts(designSteelCuts(d)).values()].reduce((n, c) => n + c.cutLenMm, 0),
+    cuts: s.steelCuts,
+    openings: s.structural.length,
+    worst: worst && { mark: worst.containerMark, side: worst.side, share: worst.removedPct / 100 },
+    post: near && { cut: near.c.id, container: near.c.containerMark, side: near.c.side, mm: near.mm },
+  };
+}
+/**
+ * What the layout is measured against: the same containers and rooms with every wall between two joined containers
+ * taken out whole, from post to post and floor to top. Null where no two containers are joined.
+ */
+export function wholeWalls(d: Design): Design | null {
+  const joins = Object.values(d.entities).filter((e): e is JoinEntity => e.kind === 'join');
+  if (!joins.length) return null;
+  const pairs = new Map(joins.map((j) => [[j.a, j.b].sort().join('|'), j.id]));
+  const entities: Design['entities'] = {};
+  for (const [id, e] of Object.entries(d.entities)) {
+    if (e.kind !== 'join') entities[id] = e;
+    else if (pairs.get([e.a, e.b].sort().join('|')) === id) {
+      const whole: JoinEntity = { ...e };
+      delete whole.removal;
+      entities[id] = whole;
+    }
+  }
+  return { ...d, entities };
 }
 
 /** openings tried in place of a whole wall, narrowest first; planning values for walking and sight, not structural ones */
