@@ -3,6 +3,7 @@
  * behind it with formula, inputs, waste, rounding, confidence and source geometry. Quantities
  * only: prices come from the purchase step, never from here.
  */
+import { BoardCuttingSection } from './BoardCutting';
 import { useMemo, useState } from 'react';
 import { GYPSUM_ITEM, SHEET_SIZES, bestCuts, boardSurfaces, floorSheetPlan, planLinear, planSheets, sheetSavings, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
 import { directorySearchUrl, suppliersForTrade } from '@contain3r/catalog';
@@ -308,6 +309,7 @@ function SheetSizeSection({ t }: { t: TakeoffV2 }) {
       <p className="fine">
         <i>Proven</i>: the count equals the area lower bound, so no layout uses fewer sheets. <i>Heuristic</i>: a good layout, not shown to be the best (hover for the bound).
       </p>
+      <BoardCuttingSection />
       <div className="row">
         <label className="fine">
           <input type="checkbox" id="sheet-sizes-all" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show imperial and metric sizes

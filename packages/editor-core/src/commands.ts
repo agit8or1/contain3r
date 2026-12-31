@@ -9,8 +9,9 @@ import {
   parseAccess,
   parseBody,
   parseUseDistances,
+  parseBoardCutting,
   type Body,
-  type UseDistances,
+  type BoardCutting, type UseDistances,
   parseSpaceBrief,
   type SpaceBrief,
   type AccessGoal,
@@ -1211,6 +1212,19 @@ export function setBody(body: Body | null): Mutation {
       if (r.bad.length) throw new CommandError('a height is 3 ft 3 in to 8 ft 2 in, shoulders are 1 ft to 2 ft 11 in');
       if (r.body) d.body = r.body;
       else delete d.body;
+    },
+  };
+}
+
+/** Limits for cutting boards; null: the values of the program. The drawing does not change. */
+export function setBoardCutting(own: BoardCutting | null): Mutation {
+  return {
+    label: own ? 'How boards are cut' : 'How boards are cut: values of the program',
+    recipe: (d) => {
+      const r = own && Object.keys(own).length ? parseBoardCutting(own) : { cutting: null, bad: [] };
+      if (r.bad.length) throw new CommandError('enter 2 in to 23 5/8 in for the narrowest piece, and 4 in to 4 ft for the shortest offcut');
+      if (r.cutting) d.boardCutting = r.cutting;
+      else delete d.boardCutting;
     },
   };
 }

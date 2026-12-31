@@ -132,7 +132,8 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 20 | Pieces in the cutting lists carry the number of their wall; measured area, waste and sheets are explained | Tested | `buildplans.ts`, `cutting-lists.test.ts` |
 | 20 | On interior walls every joint of the board is on the middle of a stud; boards side by side end 16 in or more apart | Tested | `shares.ts`, `sheets.ts`, `board-joints.test.ts` (all samples) |
 | 20 | Joints of a container's lining and of ceilings on what they are fastened to | Not started | the design has no studs there; the plans say so |
-| 20 | Stock at hand, offcuts used on other walls, least width to be entered | Not started | |
+| 20 | Narrowest piece and shortest offcut to keep can be entered; diagrams, sheets to buy and plans follow them | Tested | `board-cutting.ts`, `sheets.ts`, `board-cutting.test.ts`, `takeoff.spec.ts` |
+| 20 | Stock at hand, offcuts used on other walls | Not started | |
 | 20 | No sample cuts the same steel twice | Tested | `steel-cut-once.test.ts` (all samples) |
 | 20 | The same in designs people draw: two openings in one place, one in each container, are pointed out | Not started | they are counted twice until then |
 | 1 | No part of a home shows a pass while notes on it are open; “Unverified” and “Advice open” are states of their own | Tested | `health.ts`, `health.test.ts` (all samples) |

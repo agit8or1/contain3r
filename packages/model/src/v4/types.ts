@@ -392,6 +392,8 @@ export interface Design {
   body?: import('./body.js').Body;
   /** Free floor the owner wants to use things (use-distances.ts); what is absent has the value of the program. */
   useDistances?: import('./use-distances.js').UseDistances;
+  /** How the owner wants boards cut (board-cutting.ts); what is absent has the value of the program. */
+  boardCutting?: import('./board-cutting.js').BoardCutting;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */

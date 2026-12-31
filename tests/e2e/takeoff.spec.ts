@@ -71,6 +71,23 @@ test('sheet sizes: gypsum board laid out per surface for each stock size; least 
   await expect(page.locator('#sheet-sizes')).not.toContainText('$');
 });
 
+test('how boards are cut: own limits go into the design, and unticking takes them out', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const own = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.boardCutting ?? null);
+  await page.locator('#board-cutting summary').click();
+  await page.check('#cut-leastMm-on');
+  expect(await own()).toEqual({ leastMm: 152.4 });
+  await page.fill('#cut-leastMm', '10"');
+  await page.locator('#cut-leastMm').press('Enter');
+  await expect.poll(own).toEqual({ leastMm: 254 });
+  await expect(page.locator('#board-cutting summary')).toContainText('1 of your own');
+  await expect(page.locator('#sheet-sizes-table tr[data-size]')).toHaveCount(4);
+  await page.uncheck('#cut-leastMm-on');
+  await expect.poll(own).toBeNull();
+});
+
 test('material takeoff: totals with formula and sources, updates on change, engineering and gaps, CSV without prices', async ({ page }) => {
   await open(page);
   await add(page, 'pal-20std');
