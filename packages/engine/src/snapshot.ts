@@ -698,12 +698,13 @@ function measure(d: Design): Snapshot {
   }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, serviceMm2: 0, courtyardMm2: 0, deckMm2: 0, patioMm2: 0, terraceMm2: 0, coveredMm2: 0, groundMm2: 0 });
 
   /* consistency */
+  const say = printed(d);
   checkBoxes(d, containers, issues);
   for (const e of es) if (e.kind === 'join' && !cuts.some((c) => c.ownerId === e.id && c.pieces.length)) issues.push({ code: 'broken-join', severity: 'error', levelId: e.levelId, ids: [e.id, e.a, e.b], text: `${cMark.get(e.a)} and ${cMark.get(e.b)} are marked as joined but share no wall.` });
   for (const r of rooms) {
     if (r.usableMm2 > r.rawMm2 + 1) issues.push({ code: 'area', severity: 'error', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished floor is larger than the space inside the steel.` });
-    if (HABITABLE.has(r.use) && r.ceilingMm < 2134) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${Math.round(r.ceilingMm)} mm (${(r.ceilingMm / 304.8).toFixed(1)} ft) above the floor with this build-up.` });
-    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.narrowMm > 0 && r.narrowMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${Math.round(r.narrowMm)} mm (${(r.narrowMm / 304.8).toFixed(1)} ft) clear between finishes at its narrowest.` });
+    if (HABITABLE.has(r.use) && r.ceilingMm < 2134) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${say(r.ceilingMm)} above the floor with this build-up.` });
+    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.narrowMm > 0 && r.narrowMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${say(r.narrowMm)} clear between finishes at its narrowest.` });
   }
   for (const [k, v] of Object.entries(total)) if (typeof v === 'number' && !Number.isFinite(v)) issues.push({ code: 'number', severity: 'error', levelId: null, ids: [], text: `The ${k} could not be measured.` });
 
@@ -770,14 +771,14 @@ function checkBoxes(d: Design, cs: readonly SnapContainer[], issues: GeometryIss
         const [a, b] = [here[i]!, here[j]!];
         const over = clip({ minX: a.rect.minX + 2, minY: a.rect.minY + 2, maxX: a.rect.maxX - 2, maxY: a.rect.maxY - 2 }, b.rect);
         if (over && intersectionArea(a.rect, b.rect) > 1) {
-          issues.push({ code: 'overlap', severity: 'error', levelId: l.id, ids: [a.id, b.id], text: `${a.mark} and ${b.mark} overlap by ${(rectArea(clip(a.rect, b.rect)!) / 92903.04).toFixed(1)} sq ft.` });
+          issues.push({ code: 'overlap', severity: 'error', levelId: l.id, ids: [a.id, b.id], text: `${a.mark} and ${b.mark} overlap by ${formatArea(rectArea(clip(a.rect, b.rect)!), d.units)}.` });
           continue;
         }
         if (sharedFace(a.rect, b.rect)) continue;
         const gx = Math.max(a.rect.minX, b.rect.minX) - Math.min(a.rect.maxX, b.rect.maxX);
         const gy = Math.max(a.rect.minY, b.rect.minY) - Math.min(a.rect.maxY, b.rect.maxY);
         const gap = gx > 2 && gy < -300 ? gx : gy > 2 && gx < -300 ? gy : 0;
-        if (gap > 2 && gap < 60) issues.push({ code: 'gap', severity: 'warning', levelId: l.id, ids: [a.id, b.id], text: `${a.mark} and ${b.mark} stand ${gap.toFixed(0)} mm apart: they do not touch, so no wall is shared. Move them together, or further apart if a gap is meant.` });
+        if (gap > 2 && gap < 60) issues.push({ code: 'gap', severity: 'warning', levelId: l.id, ids: [a.id, b.id], text: `${a.mark} and ${b.mark} stand ${printed(d)(gap)} apart: they do not touch, so no wall is shared. Move them together, or further apart if a gap is meant.` });
       }
     for (const axis of ['x', 'y'] as const) {
       const c = containerChain(here.map((q) => q.rect), axis);

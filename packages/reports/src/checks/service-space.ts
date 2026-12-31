@@ -220,7 +220,7 @@ export function wallRemarks(d: Design): Remark[] {
       severity: 'info',
       area: 'Container shell',
       text: d.insulation
-        ? `${[...(failed ? [`${count(failed, 'layer is', 'layers are')} fastened into the container steel`] : []), ...(unverified ? [`for ${count(unverified, 'layer')} nobody has documented how they are held`] : [])].join(', and ')}. The insulation panel lists them and shows a build-up that fastens nothing to the steel; what carries it stays open until someone documents it.`
+        ? `${[...(failed ? [`${count(failed, 'layer is', 'layers are')} fastened into the container steel`] : []), ...(unverified ? [`${failed ? 'for' : 'For'} ${count(unverified, 'layer')} nobody has documented how they are held`] : [])].join(', and ')}. The insulation panel lists them and shows a build-up that fastens nothing to the steel; what carries it stays open until someone documents it.`
         : 'No insulation is designed, so it is not known whether the lining is fastened into the container steel.',
     });
   }

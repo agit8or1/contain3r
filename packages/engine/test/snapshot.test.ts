@@ -114,6 +114,15 @@ describe('design snapshot', () => {
     expect(codes(-500)).toContain('overlap');
   });
 
+  it('writes what it finds in the units of the plan', () => {
+    const said = (gap: number, units: Design['units']) => designSnapshot({ ...design(box('a', 0, 0), box('b', 0, 2438 + gap)), units }).issues.map((i) => i.text).join(' ');
+    expect(said(25.4, 'imperial')).toMatch(/stand 0'-1" apart/);
+    expect(said(25.4, 'imperial')).not.toMatch(/\d mm/);
+    expect(said(25.4, 'metric')).toMatch(/stand 25 mm apart/);
+    expect(said(-500, 'imperial')).toMatch(/overlap by [\d.]+ sq ft/);
+    expect(said(-500, 'metric')).toMatch(/overlap by 6\.\d+ m²/);
+  });
+
   it('dimension strings end on the overall size', () => {
     const rs = [0, 2438, 4876].map((y) => ({ minX: 0, maxX: 12192, minY: y, maxY: y + 2438 }));
     expect(chainStops(rs, 'y')).toEqual([0, 2438, 4876, 7314]);

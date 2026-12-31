@@ -327,6 +327,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Build plans: the geometry check gives lengths and areas in the units of the plan, no longer millimetres in a plan in feet.
 - Plans: trash and recycling bins are named “Bins” where the whole name would be too small to read.
 - A landing with a linen closet is still called a landing.
 - Auto-correct: a fan that had to move away from a beam stays in its new place when the ducts are laid out again. Before, that refused other corrections.
