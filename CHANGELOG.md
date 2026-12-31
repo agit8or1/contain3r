@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Windows and outside doors: how they open, the opening for air, safety glass, screen, design pressure, impact rating, product approval and installation can be entered from the data sheet. The plans list them, and name the units for which nothing is entered. A unit entered as fixed no longer counts as a way out or for air.
 - The space map shows the room to use toilets, showers, tubs, shelves, counters, stools, filing cabinets and safes as well.
 - “Room you want to use things” has four more values you can set: the way from sink to stove to refrigerator, the room between kitchen cabinets, behind a dining chair, and between two rows of theater seats.
 - Advice when two rows of theater seats stand closer than 2'-6", and when the trash and recycling bins stand at the front door.

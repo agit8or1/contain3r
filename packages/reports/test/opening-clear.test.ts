@@ -5,6 +5,7 @@ import { EditorStore, setOpeningClear, setProps } from '@contain3r/editor-core';
 import { FLORIDA_PACKS, codeCheck, ruleKey, ruleStamp } from '../src/checks/code.js';
 import { clearDoor } from '../src/checks/accessible.js';
 import { designFacts } from '../src/checks/facts.js';
+import { unitSheets } from '../src/buildplans.js';
 
 const P = FLORIDA_PACKS[0]!;
 const reviews = Object.fromEntries(P.rules.map((r) => [ruleKey(P, r), { by: 'Synthetic Reviewer', at: '2026-12-28', stamp: ruleStamp(r) }]));
@@ -74,5 +75,38 @@ describe('clear sizes', () => {
     no({ widthMm: 300, source: 'x' });
     no({ widthMm: 300, heightMm: 300, source: ' ' });
     no({ glassMm2: o.widthMm * o.heightMm * 2, source: 'x' });
+  });
+});
+
+describe('what else a data sheet says', () => {
+  const first = () => { const { d, windows } = home(); return { d, w: windows[0]!, windows }; };
+  const put = (d: Design, id: string, c: Parameters<typeof setOpeningClear>[1]) => { const s = new EditorStore(structuredClone(d)); const r = s.execute(setOpeningClear(id, c)); return { r, doc: s.doc }; };
+  it('is kept in the file, and printed as entered beside what is missing', () => {
+    const { d, w, windows } = first();
+    const { r, doc } = put(d, w.id, { works: 'casement', safetyGlass: true, papers: { pressure: '+50 / -60 psf', impact: '  ' }, source: 'Synthetic sheet' });
+    expect(r.ok).toBe(true);
+    const back = validateDesign(JSON.parse(JSON.stringify(doc)));
+    expect(clearOf((back as { design: Design }).design.entities[w.id] as OpeningEntity)).toMatchObject({ works: 'casement', safetyGlass: true, papers: { pressure: '+50 / -60 psf' } });
+    const marks = new Map(windows.map((o, i) => [o.id, `W${i + 1}`]));
+    const s = unitSheets(doc, windows.map((o) => o.id), marks);
+    expect(s.table!.rows).toHaveLength(1);
+    expect(s.table!.rows[0]).toEqual(expect.arrayContaining(['W1', 'Casement', 'yes', '+50 / -60 psf', 'not entered', 'Synthetic sheet']));
+    expect(s.table!.rows[0]).toHaveLength(s.table!.columns.length);
+    if (windows.length > 1) expect(s.paragraphs!.join(' ')).toMatch(/Nothing is entered yet for W2/);
+  });
+  it('a unit that is fixed is no way out and brings no air', () => {
+    const { d, windows } = first();
+    let all = d;
+    for (const w of windows) all = put(all, w.id, { works: 'fixed', source: 'Synthetic sheet' }).doc;
+    expect(row(d, 'escape-count').result).not.toBe('below');
+    expect(row(all, 'escape-count').result).toBe('below');
+    expect(put(d, windows[0]!.id, { works: 'fixed', widthMm: 300, heightMm: 300, source: 'x' }).r.ok).toBe(false);
+  });
+  it('the opening for air counts by itself', () => {
+    const { d, windows } = first();
+    let all = d;
+    for (const w of windows) all = put(all, w.id, { airMm2: 1000, source: 'Synthetic sheet' }).doc;
+    expect(row(all, 'air').measured.some((m) => /by the data sheets/.test(m.text))).toBe(true);
+    expect(put(d, windows[0]!.id, { airMm2: 1e9, source: 'x' }).r.ok).toBe(false);
   });
 });

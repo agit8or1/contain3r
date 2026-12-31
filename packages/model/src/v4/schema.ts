@@ -2,6 +2,7 @@
  * Validation of v4 design documents. Untrusted input in, a safe normalised Design out.
  * Never throws. A malformed root is rejected; malformed entities are dropped one by one and reported.
  */
+import { UNIT_PAPERS, UNIT_WORKS } from './opening-clear.js';
 import * as z from 'zod/mini';
 import { ALLOWANCE_KEYS, MARKET_RESEARCHED, defaultAllowances, type AllowanceTable } from '../legacy/allowances.js';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, WALL_DEFS } from './catalog.js';
@@ -140,7 +141,7 @@ const finishChoice = z.object({ id: z.enum(keys(FINISHES)), color: z.optional(z.
 const finishes = z.optional(z.partialRecord(z.enum(FINISH_SURFACES as unknown as [string, ...string[]]), finishChoice));
 
 const openingClear = z.optional(
-  z.object({ widthMm: z.optional(size), heightMm: z.optional(size), fromMm: z.optional(nonNeg), glassMm2: z.optional(z.number().check(z.gt(0), z.lte(1e9))), source: z.string().check(z.minLength(1), z.maxLength(300)), unit: z.object({ type: z.enum(keys(OPENING_DEFS)), widthMm: size, heightMm: size }) }),
+  z.object({ widthMm: z.optional(size), heightMm: z.optional(size), fromMm: z.optional(nonNeg), glassMm2: z.optional(z.number().check(z.gt(0), z.lte(1e9))), airMm2: z.optional(z.number().check(z.gt(0), z.lte(1e9))), works: z.optional(z.enum(keys(UNIT_WORKS))), safetyGlass: z.optional(z.boolean()), screen: z.optional(z.boolean()), papers: z.optional(z.partialRecord(z.enum(keys(UNIT_PAPERS)), z.string().check(z.minLength(1), z.maxLength(200)))), source: z.string().check(z.minLength(1), z.maxLength(300)), unit: z.object({ type: z.enum(keys(OPENING_DEFS)), widthMm: size, heightMm: size }) }),
 );
 const doorOptions = z.optional(
   z.object({

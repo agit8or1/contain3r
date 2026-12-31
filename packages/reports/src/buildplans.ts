@@ -65,7 +65,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   servicePoints,
   wiringRuns,
 } from '@contain3r/engine';
-import { DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -560,6 +560,30 @@ function steelSections(s: Snapshot, levelName: ReadonlyMap<string, string>, len:
 
 /** Surfaces of one name, size and way to hang are one line with their number; sheets are those of all of them. */
 /** Why the takeoff, its waste and the sheets of the cutting list are three figures, each from this design. */
+/**
+ * What the data sheets of the windows and outside doors say, and which of them say nothing yet. The size of the unit
+ * is no clear opening, no glass and no rating: what is not entered is named, never worked out.
+ */
+export function unitSheets(d: Design, ids: readonly string[], marks: ReadonlyMap<string, string>): Section {
+  const units = ids.flatMap((id) => { const o = d.entities[id]; return o?.kind === 'opening' && o.type !== 'cutout' && openingHost(d, o)?.kind === 'container' ? [o] : []; });
+  const known = units.flatMap((o) => { const c = clearOf(o); return c ? [{ o, c }] : []; });
+  const none = units.filter((o) => !clearOf(o)).map((o) => marks.get(o.id) ?? '');
+  const len = (mm: number) => formatLength(mm, d.units);
+  const yes = (v: boolean | undefined) => (v === undefined ? 'not entered' : v ? 'yes' : 'no');
+  const paper = (c: OpeningClear, k: UnitPaper) => c.papers?.[k] ?? 'not entered';
+  return {
+    heading: 'Data sheets of windows and outside doors',
+    level: 2,
+    paragraphs: [
+      units.length ? 'Which units are bought decides what is clear when they stand open, how much is glass, and what wind and impact they are tested for. Below is what was entered from their papers, as printed; it is not compared with what this place asks for.' : 'No window or outside door is drawn.',
+      ...(none.length ? [`Nothing is entered yet for ${none.join(', ')}. Before they are ordered, write down for each: how it opens, the clear width and height, where the opening part begins, glass and opening for air, safety glass, design pressure, impact rating, product approval and installation instructions.`] : []),
+    ],
+    ...(known.length ? { table: {
+      columns: [col('m', 'Mark', 6), col('w', 'How it opens', 14), col('c', 'Clear when open', 18), col('b', 'Begins above the bottom', 11), col('g', 'Glass', 10), col('a', 'Opening for air', 10), col('s', 'Safety glass', 9), col('n', 'Screen', 8), col('p', 'Design pressure', 14), col('i', 'Impact rating', 14), col('q', 'Product approval', 14), col('t', 'Installation', 16), col('o', 'From', 20)],
+      rows: known.map(({ o, c }) => [marks.get(o.id) ?? '', c.works ? UNIT_WORKS[c.works] : 'not entered', c.widthMm && c.heightMm ? `${len(c.widthMm)} × ${len(c.heightMm)}` : c.works === 'fixed' ? 'none' : 'not entered', c.fromMm === undefined ? 'not entered' : len(c.fromMm), c.glassMm2 ? formatArea(c.glassMm2, d.units) : 'not entered', c.airMm2 ? formatArea(c.airMm2, d.units) : c.works === 'fixed' ? 'none' : 'not entered', yes(c.safetyGlass), yes(c.screen), paper(c, 'pressure'), paper(c, 'impact'), paper(c, 'approval'), paper(c, 'install'), c.source]),
+    } } : {}),
+  };
+}
 function boardFigures(d: Design, t: BuildPlansInput['takeoff'], best: SizeResult): string[] {
   const rs = t.records.filter((r) => r.itemKey === GYPSUM_ITEM && r.required !== null);
   const sum = (f: (r: (typeof rs)[number]) => number) => rs.reduce((n, r) => n + f(r), 0) * 92903.04;
@@ -990,6 +1014,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         rows: openings.map((o) => [o.mark, OPENING_DEFS[o.type].label, levelName.get(o.levelId) ?? '', o.hostId ? (cNo.get(o.hostId) ?? wNo.get(o.hostId) ?? '') : 'not on a wall', o.datum.replace(/^[^,]*, /, ''), o.hostId ? len(o.from.near) : '—', o.hostId ? len(o.from.centre) : '—', `${len(o.widthMm)} × ${len(o.heightMm)}`, len(o.sillMm), len(o.headMm), o.type === 'cutout' ? 'as drawn' : o.rough ? `${len(o.rough.widthMm)} × ${len(o.rough.heightMm)}` : 'Missing: choose a product', o.type === 'cutout' ? '—' : productOf(o.id)]),
       },
     });
+    sections.push(unitSheets(d, openings.map((o) => o.id), marks));
     const habitableText = (r: SnapRoom) => { const a = floorClasses(r).habitable; return a > 0.5 ? formatArea(a, d.units) : '—'; };
     if (snap.rooms.length)
       sections.push({

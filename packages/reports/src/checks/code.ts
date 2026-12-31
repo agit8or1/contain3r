@@ -6,7 +6,7 @@
  * measurements, and says beside them how they look against the unverified limit: a provisional screening that
  * shows where to look, never a result. Missing data is never a pass.
  */
-import { clearOf, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { clearOf, isFixedUnit, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import { HABITABLE, designSnapshot } from '@contain3r/engine';
 import { containsPt } from '@contain3r/geometry';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
@@ -117,7 +117,7 @@ const SF = 92903.04;
  */
 const unitAtLeast = (size: number, limit: number): false | null => (size + TOL < limit ? false : null);
 /** glass that does not open: never a way out, never fresh air */
-const isFixed = (o: OpeningEntity) => o.type === 'picWindow';
+const isFixed = isFixedUnit;
 const isDoor = (o: OpeningEntity) => OPENING_DEFS[o.type].kind === 'door';
 /** what is clear when it stands open: from the data sheet when entered, else the whole unit, which proves only a shortfall */
 const opens = (o: OpeningEntity) => { const c = clearOf(o); return c?.widthMm && c.heightMm ? { w: c.widthMm, h: c.heightMm, known: true } : { w: o.widthMm, h: o.heightMm, known: false }; };
@@ -205,7 +205,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       // a courtyard closed by containers is outdoors and still no way out: whoever stands there goes back through the home
       const shut = ways.filter(intoYard).length;
       const doors = ways.filter((o) => isDoor(o) && !intoYard(o)).length;
-      return { text: `${r.name}: ${ways.length} window${ways.length === 1 ? '' : 's'} or doors to the outside${shut ? `, ${shut === ways.length ? (shut === 1 ? 'which opens' : 'all') : `${shut} of them`} into a courtyard closed by containers: the way on from there is not shown` : ''}${fixed ? `, and ${fixed} picture window${fixed === 1 ? '' : 's'} that cannot open` : ''}${doors ? '' : '; whether a window opens is not in the design'}`, ok: (p) => (ways.length < p.min! ? false : doors >= p.min! ? true : null) };
+      return { text: `${r.name}: ${ways.length} window${ways.length === 1 ? '' : 's'} or doors to the outside${shut ? `, ${shut === ways.length ? (shut === 1 ? 'which opens' : 'all') : `${shut} of them`} into a courtyard closed by containers: the way on from there is not shown` : ''}${fixed ? `, and ${fixed} window${fixed === 1 ? '' : 's'} that cannot open` : ''}${doors ? '' : '; whether a window opens is not in the design'}`, ok: (p) => (ways.length < p.min! ? false : doors >= p.min! ? true : null) };
     }),
     'escape-area': () => best((o) => opens(o).w * opens(o).h, (o) => (opens(o).known ? `${area(opens(o).w * opens(o).h)} clear, by its data sheet` : `${area(o.widthMm * o.heightMm)} whole unit; its clear opening is not in the design`), (o, p) => atLeast(opens(o).known, opens(o).w * opens(o).h, (o.levelId === ground ? p.gradeSqft! : p.minSqft!) * SF)),
     'escape-size': () => best((o) => Math.min(opens(o).w / 20, opens(o).h / 24), (o) => `${len(opens(o).w)} wide × ${len(opens(o).h)} high, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear opening is not in the design'}`, (o, p) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN))),
@@ -293,9 +293,9 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     }),
     air: () => rooms.filter(habitable).map((r) => {
       const ways = outside(r).filter((o) => !isFixed(o));
-      const share = (of: OpeningEntity[]) => of.reduce((s, o) => s + opens(o).w * opens(o).h, 0) / Math.max(1, r.areaMm2);
-      const [g, sure] = [share(ways), share(ways.filter((o) => opens(o).known))];
-      return { text: ways.length && ways.every((o) => opens(o).known) ? `${r.name}: windows and doors open ${pct(g)} of the floor area, by the data sheets` : `${r.name}: windows and doors that could open are ${pct(g)} of the floor area, whole units; how far they open is not in the design`, ok: (p) => (g * 100 < p.minPct! ? false : sure * 100 >= p.minPct! ? true : null) };
+      const share = (of: OpeningEntity[]) => of.reduce((s, o) => s + (clearOf(o)?.airMm2 ?? opens(o).w * opens(o).h), 0) / Math.max(1, r.areaMm2);
+      const [g, sure] = [share(ways), share(ways.filter((o) => clearOf(o)?.airMm2 || opens(o).known))];
+      return { text: ways.length && ways.every((o) => clearOf(o)?.airMm2 || opens(o).known) ? `${r.name}: windows and doors open ${pct(g)} of the floor area, by the data sheets` : `${r.name}: windows and doors that could open are ${pct(g)} of the floor area, whole units; how far they open is not in the design`, ok: (p) => (g * 100 < p.minPct! ? false : sure * 100 >= p.minPct! ? true : null) };
     }),
     'bath-air': () => rooms.filter((r) => r.kind === 'bathroom').map((r) => {
       const fan = r.devices.some((e) => e.type === 'exhaustFan');

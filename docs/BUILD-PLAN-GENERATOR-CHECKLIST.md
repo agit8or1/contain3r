@@ -113,6 +113,8 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 4 | A recess does not make a usable room narrow | Tested | `mainPart`, `main-part.test.ts` |
 | 26 | Three versions of the Pinwheel beside the unchanged first one, compared on one basis | Tested | `pinwheel-variants.ts`, `pinwheel-versions.test.ts`, `docs/PINWHEEL-VERSIONS.md` |
 | 8 | An escape window into a closed courtyard is not taken for a way out; whole-unit sizes stay unproven until a data sheet is entered | Tested | `checks/code.ts`, `room-types.test.ts` |
+| 8 | Product data of windows and outside doors: operation, clear opening, air, glass, safety glass, screen, pressure, impact, approval, installation; missing ones named in the plans | Tested | `opening-clear.ts`, `unitSheets`, `opening-clear.test.ts` |
+| 8 | The figures themselves | Requires external information | they are those of the units bought |
 | 6 | A way between furniture is an aisle, not a hallway, before a code rule is applied; seat rows have a target | Tested | `checks/code.ts`, `livability.ts`, `room-types.test.ts` |
 | 6, 7 | Targets for the kitchen triangle (27 ft unless you enter another), kitchen aisles, dining chairs and seat rows can be set; they are comfort values, apart from code rules | Tested | `use-distances.ts`, `use-distances.test.ts` |
 | 6 | Every kind of furniture has the floor it is used from, or is named as one that needs none; shown as “Room to use things” in the space map | In progress | `operate.ts`, `operate.test.ts` |
