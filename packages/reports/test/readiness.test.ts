@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardDesign, type ContainerEntity, type Design, type DeviceEntity, type Entity, type WallEntity } from '@contain3r/model/v4';
 import { circuits, computeTakeoffV2, foundationSurvey, openCircuits, plumbingPlan, supportPlan, withElectrical, withHvac } from '@contain3r/engine';
-import { buildPlans, classText, conflicts, documentClass, readiness, type ReadyAreaId } from '../src/index.js';
+import { CLASH_KINDS, buildPlans, classText, conflicts, documentClass, natureOf, planCheck, readiness, type ReadyAreaId } from '../src/index.js';
 import { drawnBefore } from './drawn-before.js';
 
 const full = (d: Design) => withHvac(withElectrical(d));
@@ -87,6 +88,30 @@ describe('conflicts between trades', () => {
     expect(hit[0]).toMatchObject({ severity: 'error', ids: ['d', 'o'] });
     expect(kinds(make(box('a', 0, 0), wall, door(3000, 'start'), outlet(800)))).not.toContain('Pocket door and device');
     expect(kinds(make(box('a', 0, 0), wall, door(3000, 'end'), outlet(800)))).toContain('Pocket door and device');
+  });
+  it('a wall that meets the pocket is pointed out; one at the open side or at the end of the wall is not', () => {
+    const cross = (x: number) => ({ id: 'x', kind: 'wall', type: 'interior', x1: x, y1: 57, x2: x, y2: 1100, thicknessMm: 114 }) as unknown as WallEntity;
+    const at = (x: number) => conflicts(make(box('a', 0, 0), wall, door(3000, 'start'), cross(x))).filter((c) => c.kind === 'Pocket door and crossing wall');
+    expect(at(-800)).toMatchObject([{ severity: 'note', ids: ['d', 'x'] }]);
+    expect(natureOf(at(-800)[0]!)).toBe('installation');
+    expect(at(800)).toEqual([]);
+    expect(at(-2900)).toEqual([]);
+  });
+  it('every kind of conflict has its nature: a sketched route is never called an intersection', () => {
+    const src = readFileSync(new URL('../src/checks/conflicts.ts', import.meta.url), 'utf8');
+    const made = [...src.matchAll(/kind: (?:[^,'`]*\? )?'([A-Z][^']*)'(?: : '([^']*)')?/g)].flatMap((m) => [m[1]!, ...(m[2] ? [m[2]] : [])]);
+    expect(made.length).toBeGreaterThan(20);
+    for (const k of [...made, 'Duct and ceiling height', 'Beam and ceiling height']) expect(CLASH_KINDS[k], k).toBeTruthy();
+    for (const [k, n] of Object.entries(CLASH_KINDS)) if (/^(Wiring|Drain and duct|Duct and beam|Pipes)/.test(k)) expect(['route', 'penetration'], k).toContain(n);
+  });
+  it('the plans say how many of each kind there are and what is not tested', () => {
+    const d = full(sampleDesign('pinwheel-eight')!);
+    const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['roof'], checks: { plan: planCheck(d) } } as never);
+    const s = p.doc.sections.find((x) => x.heading === 'Conflicts between trades')!;
+    expect(s.table!.rows).toHaveLength(conflicts(d).length);
+    expect(s.paragraphs!.join(' ')).toMatch(/unverified route \d+/);
+    const t = p.doc.sections.find((x) => x.heading === 'What was tested for conflicts')!;
+    expect(t.table!.rows.filter((r) => r[1] === 'Not tested').length).toBeGreaterThan(0);
   });
   it.each(SAMPLE_DESIGNS.map((s) => [s.id] as const))('%s: its pockets fit their walls, and the layouts keep off them', (id) => {
     expect(conflicts(full(sampleDesign(id)!)).filter((c) => c.kind.startsWith('Pocket door') && c.severity === 'error').map((c) => c.text)).toEqual([]);

@@ -327,6 +327,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
   are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
+### Added
+- Conflicts between trades have a kind, from physical intersection to unverified route and required penetration, and the build plans list which systems are tested against each other and which are not.
+- An interior wall that meets the pocket of a pocket door is pointed out: there is no full stud to fasten it to.
+
 ### Changed
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
