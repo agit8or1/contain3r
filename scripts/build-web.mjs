@@ -3,8 +3,8 @@
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { build, context } from 'esbuild';
-import { copyFile, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { copyFile, mkdir, rename, rm, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { projectInfo } from './project-info.mjs';
@@ -209,7 +209,8 @@ const options = {
   target: ['es2022', 'chrome110', 'firefox115', 'safari16'],
   outdir: OUT,
   // content-hashed names: a deployment can never be mixed with cached files of an older one
-  entryNames: dev ? 'app' : 'app.[hash]',
+  // (named after the build, from the content alone: esbuild's own [hash] also depends on the folder of the checkout)
+  entryNames: 'app',
   plugins: [
     {
       // release, development status and changelog, generated from committed files (scripts/project-info.mjs)
@@ -319,9 +320,14 @@ if (watch) {
   await copyStatic();
   const r = await build(options);
   await writeDetails();
-  const outs = Object.keys(r.metafile.outputs).map((f) => basename(f));
-  const jsName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.js$/.test(f));
-  const cssName = outs.find((f) => /^app(\.[A-Z0-9]+)?\.css$/.test(f));
+  const named = async (ext) => {
+    if (dev) return `app.${ext}`;
+    const hash = createHash('sha256').update(await readFile(join(OUT, `app.${ext}`))).digest('hex').slice(0, 8).toUpperCase();
+    await rename(join(OUT, `app.${ext}`), join(OUT, `app.${hash}.${ext}`));
+    return `app.${hash}.${ext}`;
+  };
+  const jsName = await named('js');
+  const cssName = await named('css');
   await writeIndex(jsName, cssName);
   // BUNDLE_META=<file>: write esbuild's metafile there (what takes the space in the editor bundle)
   if (process.env.BUNDLE_META) await writeFile(process.env.BUNDLE_META, JSON.stringify(r.metafile));
