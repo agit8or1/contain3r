@@ -61,8 +61,8 @@ describe('what is still open in a finished home', () => {
     for (const g of exportState(home, o(home)).groups) if (g.id !== 'costs') expect(g.of.map((x) => x.text), g.id).toEqual(g.items);
   });
   it('gas chosen after a circuit was drawn: laid out again by the correction', () => {
-    const drawn = finishHome(wizardDesign({ energy: { range: 'electric' } }, new Date(0)), { electrical: true, hvac: true }).design;
-    const gas = { ...drawn, energy: { ...drawn.energy, range: 'gas' } } as Design;
+    const drawn = finishHome(wizardDesign({}, new Date(0)), { electrical: true, hvac: true }).design;
+    const gas = { ...drawn, energy: { range: 'gas' } } as Design;
     const f = findings(gas).find((x) => x.rule === 'electrical.energy')!;
     expect(f.correction).toBe('auto');
     const p = corrections(gas, f, {}).proposals[0]!;
