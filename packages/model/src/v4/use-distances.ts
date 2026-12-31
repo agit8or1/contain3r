@@ -26,7 +26,7 @@ export type UseDistance = keyof typeof USE_DISTANCES;
 export type UseDistances = Partial<Record<UseDistance, number>>;
 export const USE_DISTANCE_LIMITS = [150, 2500] as const;
 /** What can be entered for one of them: a way through the kitchen is longer than room before a chair. */
-export const useDistanceLimits = (k: UseDistance): readonly [number, number] => { const v: { limits?: readonly number[] } = USE_DISTANCES[k]; return v.limits ? [v.limits[0]!, v.limits[1]!] : USE_DISTANCE_LIMITS; };
+export const useDistanceLimits = (k: UseDistance): readonly [number, number] => { const v: { usual: number; limits?: readonly number[] } = USE_DISTANCES[k]; return v.limits ? [v.limits[0]!, v.limits[1]!] : USE_DISTANCE_LIMITS; };
 /** The owner's own value, or that of the program. */
 export const useDistance = (d: { useDistances?: UseDistances }, k: UseDistance): number => d.useDistances?.[k] ?? USE_DISTANCES[k].usual;
 

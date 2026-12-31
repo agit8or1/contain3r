@@ -183,10 +183,12 @@ function ground(b: SampleBuilder, stairs = false) {
 /**
  * A hall along the courtyard to two bedrooms, their bathroom and the laundry, upstairs a store room. `steel`: the containers
  * keep their walls round the laundry and at the ends of the hall, and the caller opens them (pinwheel-variants.ts).
+ * `leaf`: a hinged door to the corner bedroom, for the wall of the hall ends where a pocket would be.
  */
-export function west(b: SampleBuilder, storey: number, steel = false) {
+export function west(b: SampleBuilder, storey: number, steel = false, leaf = false) {
   const w = new Wing(b, 3, false, 'pocketDoor', storey);
-  w.door(w.wall(CORNER, 0, CORNER, FAR), FAR - 620);
+  if (leaf) b.wallDoor(w.wall(CORNER, 0, CORNER, FAR), FAR - 620, 'S', 864);
+  else w.door(w.wall(CORNER, 0, CORNER, FAR), FAR - 620);
   w.put('nightstand', 'in', END, 1130);
   w.put('bedQueen', 'in', END, 1670);
   w.put('nightstand', 'in', END, 3214);

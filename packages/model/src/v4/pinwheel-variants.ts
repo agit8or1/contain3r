@@ -101,7 +101,7 @@ function pinwheelAgain(way: Way): Design {
   e.open('down', 5900, 'window');
   mainSuite(new BrightWing(b, 1, true, 'door'), SUITE);
 
-  west(b, 0, steel);
+  west(b, 0, steel, true);
 
   // south: the desks have the window at their side; the theater behind them
   s.door(s.wall(THEATER, 0, THEATER, FAR), FAR - 620);

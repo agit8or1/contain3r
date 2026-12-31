@@ -27,7 +27,7 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 15 | Electrical system corrections | P1 | Not compared yet |
 | 16 | Plumbing system corrections | P1 | In progress |
 | 17 | Hvac and ventilation corrections | P1 | In progress |
-| 18 | Multi-trade collision detection | P1 | Not compared yet |
+| 18 | Multi-trade collision detection | P1 | In progress |
 | 19 | Florida building code screening | P1 | Not compared yet |
 | 20 | Material takeoff and cutting optimizer | P0 | In progress |
 | 21 | Cost estimator accuracy | P0 | In progress |
@@ -156,3 +156,10 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 16 | Elevation of the sewer or septic inlet and its distance can be entered; the fall there is and the fall needed are worked out, and too little is a finding | Tested | `conditions.ts`, `drain-space.ts`, `surroundings.test.ts` |
 | 16 | Vents, condensate and recirculation drawn; crossings of rails and joists with an approved provision | Not started | |
 | 14 | Studs stand with their middle on the spacing, so that two boards meet on one stud; none overlap | Tested | `framing.ts`, `framing.test.ts` |
+| 18 | Each conflict has its kind; a sketched route is not counted as a clash of built parts | Tested | `clash-kinds.ts`, `readiness.test.ts` |
+| 18 | The plans list what is tested, tested in part and not tested | Tested | `clash-kinds.ts`, `buildplans.ts` |
+| 14, 18 | A wall that meets the pocket of a pocket door is pointed out | Tested | `conflicts.ts`, `readiness.test.ts` |
+| 18 | Studs, floor framing and roof penetrations are compared; heights of pipes and cables | Not started | listed in the plans as not tested |
+| 20 | No strip of board thinner than 6 in where the piece before it can share its width | In progress | `shares.ts` |
+| 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | In progress | `takeoff2/engine.ts` |
+| 20 | Board and baseboard follow the wall pieces between doors and removed walls | In progress | `wall-segments.ts` |

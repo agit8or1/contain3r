@@ -41,7 +41,7 @@ describe('the pinwheel home and its versions', () => {
     }
   });
   it('what the review found in the first drawing is gone from the others', () => {
-    const faults = ['livable.chairs', 'livable.kitchen-way', 'livable.glare', 'livable.toilet-view', 'livable.seat-rows'];
+    const faults = ['livable.chairs', 'livable.kitchen-way', 'livable.glare', 'livable.toilet-view', 'livable.seat-rows', 'trades.pocket-door-and-crossing-wall'];
     for (const f of faults) {
       expect(old.rules.has(f), f).toBe(true);
       for (const m of [a, b, c]) expect(m.rules.has(f), `${m.id} ${f}`).toBe(false);

@@ -320,6 +320,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'trades.duct-and-stair-opening': { category: 'trades', correction: 'auto', why: 'Nothing can hang where there is no ceiling, and people walk there.' },
   'trades.air-conditioning-and-corner-post': { category: 'trades', correction: 'auto', why: 'The corner posts carry the container and cannot be cut.' },
   'trades.ceiling-fixture-and-beam-line': { category: 'trades', correction: 'auto', why: 'The box of a lamp needs a ceiling to sit in, not a beam.' },
+  'trades.pocket-door-and-crossing-wall': { category: 'trades', correction: 'note', why: 'A screw that reaches the leaf scratches it or stops the door.' },
   'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
   'site.open': { category: 'foundation', correction: 'information', action: SITE, why: 'The foundation, the tie-downs and the connections for water, drains and power are designed from these. Until they are known, everything drawn for them is an assumption.' },
   'site.heights': { category: 'foundation', correction: 'information', action: SITE, why: 'A floor below the ground or below flood water gets wet, and drains may not leave by their own fall.' },

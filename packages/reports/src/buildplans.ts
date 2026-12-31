@@ -81,6 +81,7 @@ import { ROOF_NOTICE, roofPart, roofSection } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
 import { exportState, stateLines, stateSections, stateSummary, type ExportState } from './checks/export-state.js';
+import { CLASH_NATURES, CLASH_TESTED, CLASH_TESTS, byNature, natureOf } from './checks/clash-kinds.js';
 import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
 import { about, costSections, planCost, type PlanCost } from './costs.js';
 import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
@@ -806,8 +807,13 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Conflicts between trades',
       pageBreak: true,
-      paragraphs: [CONFLICT_NOTICE, found.length ? `${found.length} found.` : 'None of the tests found a conflict.'],
-      ...(found.length ? { table: { columns: [col('i', 'No.', 8), col('s', 'Kind', 12), col('l', 'Floor', 11), col('t', 'Found', 48), col('n', 'To find out', 28), col('f', 'Way out', 34), col('d', 'Sheets', 11)], rows: found.map((c) => [c.id, CONFLICT_SEVERITY[c.severity], levelName.get(c.levelId) ?? '', c.text, c.need, c.fix, c.sheets.join(', ')]) } } : {}),
+      paragraphs: [CONFLICT_NOTICE, found.length ? `Found: ${byNature(found).map((x) => `${x.label.toLowerCase()} ${x.count}`).join(', ')}. An unverified route is a sketch to settle, not a clash of built parts.` : 'None of the tests found a conflict. What is not tested is listed below.'],
+      ...(found.length ? { table: { columns: [col('i', 'No.', 11), col('k', 'Kind', 16), col('s', 'Weight', 12), col('l', 'Floor', 11), col('t', 'Found', 48), col('n', 'To find out', 28), col('f', 'Way out', 34), col('d', 'Sheets', 11)], rows: found.map((c) => [c.id, CLASH_NATURES[natureOf(c)], CONFLICT_SEVERITY[c.severity], levelName.get(c.levelId) ?? '', c.text, c.need, c.fix, c.sheets.join(', ')]) } } : {}),
+    }, {
+      heading: 'What was tested for conflicts',
+      level: 2,
+      paragraphs: ['Not tested, or tested in part, does not mean that the way is clear.'],
+      table: { columns: [col('w', 'System', 34), col('t', 'Tested', 16), col('h', 'How, or why not', 90)], rows: CLASH_TESTS.map((x) => [x.what, CLASH_TESTED[x.tested], x.how]) },
     });
   }
   if (cost) sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs));
