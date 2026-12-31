@@ -10,6 +10,7 @@ import { planCost } from '../costs.js';
 import type { Section } from '../doc.js';
 import { FINDING_CATEGORIES, canCorrect, findings, type Finding, type FindingCategory } from './findings.js';
 import type { RuleReviews } from './code.js';
+import { stateOf } from './health.js';
 
 export const EXPORT_GROUPS = {
   critical: 'Will not work as drawn',
@@ -86,6 +87,8 @@ export function stateSections(s: ExportState): Section[] {
   const done = d.corrections ?? [];
   const order = Object.keys(SEVERITY) as Finding['severity'][];
   const notes = s.findings.filter((x) => x.severity === 'info');
+  const unsure = notes.filter((x) => stateOf(x) !== 'advisory');
+  const advice = notes.filter((x) => stateOf(x) === 'advisory');
   const open = s.findings.filter((x) => x.severity !== 'info').sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
   return [
     {
@@ -117,15 +120,16 @@ export function stateSections(s: ExportState): Section[] {
           }
         : {}),
     },
-    // what asks for nothing is kept apart from what is open
-    ...(notes.length ? [{ heading: 'Notes', level: 2 as const, paragraphs: ['For information: nothing has to be decided for these.'], table: { columns: [{ key: 'i', label: 'No.', kind: 'text' as const, width: 10 }, { key: 'w', label: 'Where', kind: 'text' as const, width: 30 }, { key: 't', label: 'Note', kind: 'text' as const, width: 80 }], rows: notes.map((x) => [x.id, x.where, x.text]) } }] : []),
+    // a note is not a pass: what could not be confirmed is kept apart from advice
+    ...(unsure.length ? [{ heading: 'Not confirmed', level: 2 as const, paragraphs: ['The program could not confirm these, because something is not entered or not known. They count as open.'], table: { columns: [{ key: 'i', label: 'No.', kind: 'text' as const, width: 10 }, { key: 'w', label: 'Where', kind: 'text' as const, width: 30 }, { key: 't', label: 'Note', kind: 'text' as const, width: 80 }], rows: unsure.map((x) => [x.id, x.where, x.text]) } }] : []),
+    ...(advice.length ? [{ heading: 'Advice', level: 2 as const, paragraphs: ['Nothing here stops the plans. Each point makes the home work less well, or is to be looked at with the trade.'], table: { columns: [{ key: 'i', label: 'No.', kind: 'text' as const, width: 10 }, { key: 'w', label: 'Where', kind: 'text' as const, width: 30 }, { key: 't', label: 'Note', kind: 'text' as const, width: 80 }], rows: advice.map((x) => [x.id, x.where, x.text]) } }] : []),
   ];
 }
 
 const SHOWN = 5;
 /** What the reader has to know first, as rows of the summary: what fails, what the owner decides, what a professional reviews. */
 export function stateSummary(s: ExportState): [string, string][] {
-  const list = (xs: readonly Finding[], none: string) => (xs.length ? [`${xs.length}.`, ...xs.slice(0, SHOWN).map((x) => x.text), ...(xs.length > SHOWN ? [`And ${xs.length - SHOWN} more: see “What is still open”.`] : [])].join(' ') : none);
+  const list = (xs: readonly Finding[], none: string) => (xs.length ? [`${xs.length}.`, ...xs.slice(0, SHOWN).map((x) => x.text), ...(xs.length > SHOWN ? [`And ${xs.length - SHOWN} more: see “What is still open” and the lists after it.`] : [])].join(' ') : none);
   const of = (k: Finding['severity'][], can?: boolean) => s.findings.filter((x) => k.includes(x.severity) && (can === undefined || canCorrect(x.rule) === can));
   const pro = new Map<FindingCategory, number>();
   for (const x of of(['professional'])) pro.set(x.category, (pro.get(x.category) ?? 0) + 1);
@@ -134,6 +138,8 @@ export function stateSummary(s: ExportState): [string, string][] {
     ['Critical and unresolved', list(of(['critical']), 'None found by the program. That is not a finding that the design is safe or complies.')],
     ['For the owner to decide', list(of(['warning', 'missing'], false), 'Nothing found.')],
     ['The program can correct', list(of(['warning', 'missing'], true), 'Nothing found.')],
+    ['Not confirmed', list(s.findings.filter((x) => x.severity === 'info' && stateOf(x) !== 'advisory'), 'Nothing listed.')],
+    ['Advice', list(s.findings.filter((x) => x.severity === 'info' && stateOf(x) === 'advisory'), 'None.')],
     ['For professionals to review', pro.size ? `${[...pro.values()].reduce((a, b) => a + b, 0)} points: ${[...pro].map(([c, n]) => `${FINDING_CATEGORIES[c].toLowerCase()} ${n}`).join(', ')}.` : 'None listed. The work still needs their design and approval.'],
     ['Changed by corrections', done.length ? `${done.length}: ${done.slice(-SHOWN).map((c) => c.label).join('; ')}${done.length > SHOWN ? `; and ${done.length - SHOWN} before` : ''}.` : 'Nothing: no correction was applied.'],
   ];

@@ -1,10 +1,10 @@
 /** What the plans say about the state of the design they were made from (directive 2026-12-27, phase 18). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
+import { sampleDesign, validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { setEnergy, startInsulation } from '@contain3r/editor-core';
 import { computeTakeoffV2 } from '@contain3r/engine';
-import { answerEffect, correctAll, corrections, finishHome, exportState, findings, planCost, stateLines, stateSections } from '../src/index.js';
+import { answerEffect, correctAll, corrections, finishHome, exportState, findings, planCost, stateLines, stateSections, stateSummary } from '../src/index.js';
 
 const v = validateDesign(JSON.parse(readFileSync(new URL('./fixtures/reference-pinwheel.json', import.meta.url), 'utf8')));
 const d = (v as { design: Design }).design;
@@ -33,7 +33,7 @@ describe('the state of a design when its plans are made', () => {
     const c = { at: '2026-12-27T10:00:00.000Z', finding: 'Toilet too close', findingId: 'F-ABC123', label: 'Move the toilet', beforeMm: 259, afterMm: 438, requiredMm: 381 };
     const s = stateSections(exportState({ ...d, corrections: [c] }));
     // open points and notes together: none is left out, none is in both
-    expect([...s[0]!.table!.rows, ...(s.find((x) => x.heading === 'Notes')?.table!.rows ?? [])].map((r) => r[0]).sort()).toEqual(findings(d).map((x) => x.id).sort());
+    expect([...s[0]!.table!.rows, ...s.filter((x) => x.heading === 'Not confirmed' || x.heading === 'Advice').flatMap((x) => x.table!.rows)].map((r) => r[0]).sort()).toEqual(findings(d).map((x) => x.id).sort());
     expect(s[1]!.table!.rows).toEqual([['2026-12-27', 'F-ABC123', 'Toilet too close', 'Move the toilet', 'Not recorded', '0\'-10 3/16"', '1\'-5 1/4"', null]]);
     // what it added to the estimate: a figure, no change, or not recorded
     const cost = (costCents?: number) => stateSections(exportState({ ...d, corrections: [{ ...c, ...(costCents === undefined ? {} : { costCents }) }] }))[1]!.table!.rows[0]!.at(-1);
@@ -51,6 +51,16 @@ describe('what is still open in a finished home', () => {
     return x;
   };
   const group = (x: Design, id: string) => exportState(x, o(x)).groups.find((g) => g.id === id)!;
+  it('what could not be confirmed is not called advice, and nothing is called settled', () => {
+    const home = finishHome(sampleDesign('pinwheel-eight')!, { electrical: true, hvac: true, space: false }).design;
+    const x = exportState(home, { takeoff: computeTakeoffV2(home) });
+    const of = (h: string) => stateSections(x).find((s) => s.heading === h)!;
+    expect(of('Not confirmed').table!.rows.some((r) => /outlet and switch boxes|lining is fastened/.test(String(r[2])))).toBe(true);
+    expect(of('Advice').table!.rows.some((r) => /dining chairs/.test(String(r[2])))).toBe(true);
+    expect(of('Advice').table!.rows.some((r) => /^Not confirmed/.test(String(r[2])))).toBe(false);
+    expect(JSON.stringify(stateSections(x))).not.toMatch(/nothing has to be decided/i);
+    expect(stateSummary(x).find(([k]) => k === 'Not confirmed')![1]).toMatch(/^\d+\. /);
+  });
   it('never says that the program can correct what only the owner can choose', () => {
     expect(group(home, 'systems').of.map((x) => x.rule)).toEqual(['electrical.no-circuit']);
     expect(group(home, 'correctable').items).toEqual([]);

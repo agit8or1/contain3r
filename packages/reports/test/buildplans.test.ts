@@ -146,7 +146,7 @@ describe('build plans', () => {
     const d = sampleDesign('garden-studio')!;
     const r = plans(d, ['cuts']);
     expect([...r.sheets.keys()].every((k) => k.startsWith('cutting-'))).toBe(true);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Notes').slice(0, 5)).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Not confirmed' && h !== 'Advice').slice(0, 5)).toEqual(['Summary', 'Design health', 'What is still open', 'Corrections made', BUILD_PLAN_PARTS.cuts]);
     expect(() => plans(emptyDesign('Empty'))).not.toThrow();
   });
 

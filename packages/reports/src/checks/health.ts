@@ -93,7 +93,7 @@ export function healthArea(x: Pick<Finding, 'rule' | 'category' | 'ids'>, d?: De
 const STATE: Readonly<Record<Finding['severity'], HealthState>> = { critical: 'failed', warning: 'warning', missing: 'missing', professional: 'professional', info: 'advisory' };
 /** notes that are more than advice: something could not be confirmed, or is not entered */
 const NOTE_STATE: readonly (readonly [RegExp, HealthState])[] = [[/^services\..*-open$|^shell\.unverified$/, 'unverified'], [/^electrical\.undecided$/, 'missing']];
-const stateOf = (x: Pick<Finding, 'severity' | 'rule'>): HealthState => (x.severity === 'info' && NOTE_STATE.find(([r]) => r.test(x.rule))?.[1]) || STATE[x.severity];
+export const stateOf = (x: Pick<Finding, 'severity' | 'rule'>): HealthState => (x.severity === 'info' && NOTE_STATE.find(([r]) => r.test(x.rule))?.[1]) || STATE[x.severity];
 const ORDER = Object.keys(HEALTH_STATES) as HealthState[];
 const AREAS = Object.keys(HEALTH_AREAS) as HealthAreaId[];
 /** what an engineer or a licensed trade designs, whatever the program finds */

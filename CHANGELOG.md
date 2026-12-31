@@ -328,6 +328,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Design health no longer shows “Passed” for a part that still has open notes. It says “Advice open” or “Unverified” instead, in the Checks tab, the wizard and the plans, and places too narrow or too low count for “Geometry”.
+- Build plans: what the program could not confirm and what is only advice are two lists of their own, also on the summary page. Before, both were called notes for which nothing has to be decided.
 - Build plans: the geometry check gives lengths and areas in the units of the plan, no longer millimetres in a plan in feet.
 - Plans: trash and recycling bins are named “Bins” where the whole name would be too small to read.
 - A landing with a linen closet is still called a landing.
