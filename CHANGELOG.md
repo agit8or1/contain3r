@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Conflicts between trades have a kind, from physical intersection to unverified route and required penetration, and the build plans list which systems are tested against each other and which are not.
+- An interior wall that meets the pocket of a pocket door is pointed out: there is no full stud to fasten it to.
 - Build plans: missing information can be answered in the list before the plans are made. A choice such as the roof, the foundation or an electric or gas water heater says what it settles and what it brings before you use it, and the list is worked out again after every answer. The questions for the engineer can be saved there, and prices from quotes entered.
 - 3D view of a home with several floors: a button for each upper floor hides it and shows it again, so that you can look into the floor below, and “From above” looks straight down. Before, this was only in the menu “More 3D tools”.
 - Wall details: two more, a window at its top and sill, and the steel rails at roof and floor. They name what is still open there for water, air and warmth.
@@ -326,10 +328,6 @@ All notable changes to Contain3r. Dates are ISO 8601.
   decides it, how much rests on weak sources, and what each correction added. Overhead, profit and a reserve entered under Rates
   are shown on top of the total. Exterior French doors have a rate; exterior finishes, drainage and tax are listed as not priced.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
-
-### Added
-- Conflicts between trades have a kind, from physical intersection to unverified route and required penetration, and the build plans list which systems are tested against each other and which are not.
-- An interior wall that meets the pocket of a pocket door is pointed out: there is no full stud to fasten it to.
 
 ### Changed
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
