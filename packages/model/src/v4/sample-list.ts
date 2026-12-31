@@ -8,6 +8,7 @@ import { addSampleStorage } from './sample-storage.js';
 import { clearDoorways, clearPockets, clearWindows } from './clearances.js';
 import { DRAWN_SAMPLES, type SampleDesign } from './samples.js';
 import { ROW_SAMPLE_DESIGNS } from './row-samples.js';
+import { PINWHEEL_VARIANTS } from './pinwheel-variants.js';
 import { COURTYARD_SIX, COURTYARD_TEN } from './courtyard-homes.js';
 import { PINWHEEL, PINWHEEL_SIXTEEN } from './pinwheel.js';
 import { SHORT_HOME } from './short-home.js';
@@ -106,7 +107,7 @@ const WIZARD_SAMPLES: readonly SampleDesign[] = [
   }),
 ];
 
-export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, COURTYARD_SIX, COURTYARD_TEN, SHORT_HOME, PINWHEEL, PINWHEEL_SIXTEEN, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
+export const SAMPLE_DESIGNS: readonly SampleDesign[] = /* @__PURE__ */ DRAWN_SAMPLES.concat(THREE_STOREY, COURTYARD_SIX, COURTYARD_TEN, SHORT_HOME, PINWHEEL, PINWHEEL_VARIANTS, PINWHEEL_SIXTEEN, ROW_SAMPLE_DESIGNS, WIZARD_SAMPLES);
 
 /** A fresh copy of a sample (new design id and dates). */
 /** drawn as separate buildings or units, or with an outdoor stair, as their descriptions say */

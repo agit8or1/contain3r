@@ -440,6 +440,42 @@ export function narrowestMm(rects: readonly Rect[], recess = 450): number {
   return Number.isFinite(best) ? best : 0;
 }
 
+/**
+ * The part of a room it is used as: of all free rectangles in it with at least `least` mm² of floor, the one whose shorter
+ * side is longest (the largest of these). A recess or the end of an L does not make a wide room narrow. A room smaller
+ * than that is judged by the largest rectangle in it.
+ */
+export function mainPart(rects: readonly Rect[], least = MAIN_MM2): { widthMm: number; lengthMm: number; areaMm2: number; rect: Rect } | null {
+  const xs = [...new Set(rects.flatMap((r) => [r.minX, r.maxX]))].sort((a, b) => a - b);
+  const ys = [...new Set(rects.flatMap((r) => [r.minY, r.maxY]))].sort((a, b) => a - b);
+  const [nx, ny] = [xs.length - 1, ys.length - 1];
+  const free = Array.from({ length: Math.max(0, nx) }, (_, i) => Array.from({ length: Math.max(0, ny) }, (_, j) => rects.some((r) => inside(r, (xs[i]! + xs[i + 1]!) / 2, (ys[j]! + ys[j + 1]!) / 2))));
+  let best: { widthMm: number; lengthMm: number; areaMm2: number; rect: Rect } | null = null;
+  const better = (a: NonNullable<typeof best>) => {
+    if (!best) return true;
+    const [ok, was] = [a.areaMm2 >= least, best.areaMm2 >= least];
+    if (ok !== was) return ok;
+    return ok && Math.abs(a.widthMm - best.widthMm) > 0.5 ? a.widthMm > best.widthMm : a.areaMm2 > best.areaMm2;
+  };
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < ny; j++) {
+      // from this corner to the right, as deep as every column so far allows
+      let deep = ny;
+      for (let a = i; a < nx && free[a]![j]; a++) {
+        let e = j;
+        while (e < deep && free[a]![e]) e++;
+        deep = e;
+        // a wide piece may be better short: every depth counts only at its largest, for a rectangle's sides only grow with it
+        const [w, h] = [xs[a + 1]! - xs[i]!, ys[deep]! - ys[j]!];
+        const found = { widthMm: Math.min(w, h), lengthMm: Math.max(w, h), areaMm2: w * h, rect: { minX: xs[i]!, maxX: xs[a + 1]!, minY: ys[j]!, maxY: ys[deep]! } };
+        if (better(found)) best = found;
+      }
+    }
+  return best;
+}
+/** 70 sq ft: what a room to live in has at least in most codes */
+const MAIN_MM2 = 6.5032e6;
+
 function makeRoom(
   d: Design,
   sp: Space,

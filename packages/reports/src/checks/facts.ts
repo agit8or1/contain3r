@@ -36,6 +36,8 @@ export interface RoomFacts {
   /** free floor too narrow to use */
   cornersMm2: number;
   narrowMm: number | null;
+  /** shorter side of the part it is used as */
+  mainMm: number | null;
   /** finished floor to finished ceiling, mm; the lowest where containers differ */
   ceilingMm: number;
 }
@@ -93,6 +95,7 @@ export function designFacts(d: Design): Facts {
       openings: openings.filter((o) => o.a === room || o.b === room),
       areaMm2: sr.usableMm2,
       narrowMm: sr.narrowMm || null,
+      mainMm: sr.mainMm || null,
       ceilingMm: sr.ceilingMm,
       halls: sr.floor?.halls ?? [],
       cornersMm2: sr.floor?.cornersMm2 ?? 0,

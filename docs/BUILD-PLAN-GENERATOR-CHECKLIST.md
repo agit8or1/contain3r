@@ -109,6 +109,8 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 3 | Areas by what they count as add up to the finished floor, in all samples; each room says its habitable part | Tested | `floorClasses`, `room-types.test.ts` |
 | 3 | No part of a room is “not known”; a room without a use says so on the plan | Tested | `buildplans.ts`, `room-types.test.ts` |
 | 4 | One fraction for every length in a set of plans, selectable; whole millimetres in metric | Tested | `units.ts`, `one-precision.test.ts` |
+| 4 | A recess does not make a usable room narrow | Tested | `mainPart`, `main-part.test.ts` |
+| 26 | Three versions of the Pinwheel beside the unchanged first one, compared on one basis | Tested | `pinwheel-variants.ts`, `pinwheel-versions.test.ts`, `docs/PINWHEEL-VERSIONS.md` |
 | 20 | No strip of board thinner than 6 in where the piece before it can share its width | Tested | `shares.ts` |
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |

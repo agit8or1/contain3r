@@ -8,14 +8,14 @@ import { SampleBuilder, type SampleDesign } from './samples.js';
 import type { Design } from './types.js';
 import { facing } from './wizard-rooms.js';
 
-const ROW = 2438;
-const FAR = 2 * ROW;
+export const ROW = 2438;
+export const FAR = 2 * ROW;
 /** from the middle of the courtyard to the outside of a wing, and the length of a wing */
 const OUT = 8534;
-const LONG = 12192;
-const END = 160;
-const SIDE = 125;
-const IN = 61;
+export const LONG = 12192;
+export const END = 160;
+export const SIDE = 125;
+export const IN = 61;
 const SIDES = ['N', 'E', 'S', 'W'] as const;
 type Front = 'out' | 'in' | 'up' | 'down';
 
@@ -23,7 +23,7 @@ type Front = 'out' | 'in' | 'up' | 'down';
  * A wing, `turn` quarter turns clockwise from the north one. `u` runs along it from its free end, or with `back` from the
  * end at the next wing; `v` across it from the outside, or with `back` from the courtyard.
  */
-class Wing extends Band {
+export class Wing extends Band {
   constructor(readonly b: SampleBuilder, readonly turn: number, readonly back = false, readonly leaf: OpeningType = 'pocketDoor', readonly storey = 0) {
     super({ b, box: () => '', outside: () => true, closed: [] }, 0, 'W', 0, 2);
   }
@@ -33,7 +33,7 @@ class Wing extends Band {
     for (let k = 0; k < this.turn; k++) [x, y] = [-y, x];
     return [Math.round(x), Math.round(y)];
   }
-  private side(f: Front) {
+  side(f: Front) {
     const plain = f === 'up' ? 0 : f === 'down' ? 2 : f === 'out' ? 3 : 1;
     return SIDES[(plain + this.turn + (this.back ? 2 : 0)) % 4]!;
   }
@@ -68,20 +68,20 @@ class Wing extends Band {
 }
 
 /** the wall of the hall in the west wing, from the outside: 3′ 9″ clear beside it */
-const HALL_V = FAR - 1310;
+export const HALL_V = FAR - 1310;
 /** from the free end of the west wing: the bedroom across its end, then bathroom, bedroom and laundry beside the hall */
-const CORNER = 3650;
-const BATH_TO = CORNER + 2400;
-const BED_TO = BATH_TO + 3660;
+export const CORNER = 3650;
+export const BATH_TO = CORNER + 2400;
+export const BED_TO = BATH_TO + 3660;
 /** the main suite, from the end of the east wing, and the theater, from the free end of the south one */
-const SUITE = 5416;
+export const SUITE = 5416;
 const THEATER = 5900;
 /** beside the front door, from the free end of the north wing: the guest toilet and the pantry */
 const GUEST = 9450;
 const PANTRY = GUEST + 1350;
 
 /** The eight containers of a storey, joined where one walks through. */
-function boxes(b: SampleBuilder, storey: number, names: readonly [string, string, string, string]) {
+export function boxes(b: SampleBuilder, storey: number, names: readonly [string, string, string, string], joined = true) {
   const id = (k: string) => (storey ? `${k}u` : k);
   const [n, e, s, w] = names;
   b.box(id('na'), storey, '40hc', -ROW, -7315, n);
@@ -92,7 +92,7 @@ function boxes(b: SampleBuilder, storey: number, names: readonly [string, string
   b.box(id('sb'), storey, '40hc', ROW, 2 * ROW, 'South wing, yard side');
   b.boxNS(id('wa'), storey, '40hc', -7315, ROW, w);
   b.boxNS(id('wb'), storey, '40hc', -2 * ROW, ROW, 'West wing, yard side');
-  for (const [a, c] of [['na', 'nb'], ['ea', 'eb'], ['sa', 'sb'], ['wa', 'wb'], ['nb', 'eb'], ['sb', 'wb'], ['wb', 'nb']] as const) b.join(id(a), id(c));
+  if (joined) for (const [a, c] of [['na', 'nb'], ['ea', 'eb'], ['sa', 'sb'], ['wa', 'wb'], ['nb', 'eb'], ['sb', 'wb'], ['wb', 'nb']] as const) b.join(id(a), id(c));
 }
 
 function pinwheelEight(): Design {
@@ -180,8 +180,11 @@ function ground(b: SampleBuilder, stairs = false) {
   b.tag(['wa', 'wb'], 'bedroom', 'Bedrooms');
 }
 
-/** a hall along the courtyard to two bedrooms, their bathroom and the laundry, upstairs a store room */
-function west(b: SampleBuilder, storey: number) {
+/**
+ * A hall along the courtyard to two bedrooms, their bathroom and the laundry, upstairs a store room. `steel`: the containers
+ * keep their walls round the laundry and at the ends of the hall, and the caller opens them (pinwheel-variants.ts).
+ */
+export function west(b: SampleBuilder, storey: number, steel = false) {
   const w = new Wing(b, 3, false, 'pocketDoor', storey);
   w.door(w.wall(CORNER, 0, CORNER, FAR), FAR - 620);
   w.put('nightstand', 'in', END, 1130);
@@ -192,14 +195,16 @@ function west(b: SampleBuilder, storey: number) {
   w.sideWindow(false, 1900);
   w.endWindow(4200);
   // the study is beyond it, with its door at the end of the hall, opening into it
-  b.wallDoor(w.wall(ROW, FAR, 2 * ROW, FAR), 1830, 'S', 762);
-  w.wall(LONG, ROW, LONG, HALL_V); // and the kitchen beyond this one
-  const hall = w.wall(CORNER, HALL_V, LONG, HALL_V);
+  if (!steel) {
+    b.wallDoor(w.wall(ROW, FAR, 2 * ROW, FAR), 1830, 'S', 762);
+    w.wall(LONG, ROW, LONG, HALL_V); // and the kitchen beyond this one
+  }
+  const hall = w.wall(CORNER, HALL_V, steel ? BED_TO : LONG, HALL_V);
   w.wall(BATH_TO, 0, BATH_TO, HALL_V);
   w.wall(BED_TO, 0, BED_TO, HALL_V);
   w.door(hall, 750, 762);
   w.door(hall, BED_TO - CORNER - 1200);
-  w.door(hall, BED_TO - CORNER + 1700, 762);
+  if (!steel) w.door(hall, BED_TO - CORNER + 1700, 762);
   w.put('bathtub', 'down', CORNER + IN + 300, SIDE);
   w.put('toilet', 'out', BATH_TO - IN - 762, 1200);
   w.put('vanity', 'out', BATH_TO - IN - 610, 2060);

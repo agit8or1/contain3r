@@ -47,6 +47,7 @@ import {
   interiorHeightMm,
   interiorRect,
   intersectionArea,
+  mainPart,
   narrowestMm,
   openingHost,
   openingPlacement,
@@ -224,6 +225,8 @@ export interface SnapRoom {
   rectangular: boolean;
   /** narrowest way through, between finishes */
   narrowMm: number;
+  /** shorter side of the part it is used as: a recess or the end of an L does not count (geometry: mainPart) */
+  mainMm: number;
   /** finished floor to finished ceiling, the lowest of its containers; beams and ducts are not in it */
   ceilingMm: number;
   furniture: FurnitureEntity[];
@@ -561,6 +564,7 @@ function measure(d: Design): Snapshot {
       depthMm: h,
       rectangular: f?.rectangular ?? false,
       narrowMm: narrow,
+      mainMm: f ? (mainPart(f.rects)?.widthMm ?? 0) : 0,
       ceilingMm: Math.min(...members.map((id) => byId.get(id)!.finished.H), ...(members.length ? [] : room.containerIds.map((id) => byId.get(id)!.finished.H))),
       furniture: fs,
       zones,
@@ -736,7 +740,7 @@ function measure(d: Design): Snapshot {
   for (const r of rooms) {
     if (r.usableMm2 > r.rawMm2 + 1) issues.push({ code: 'area', severity: 'error', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished floor is larger than the space inside the steel.` });
     if (HABITABLE.has(r.use) && r.ceilingMm < 2134) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${Math.round(r.ceilingMm)} mm (${(r.ceilingMm / 304.8).toFixed(1)} ft) above the floor with this build-up.` });
-    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.narrowMm > 0 && r.narrowMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${Math.round(r.narrowMm)} mm (${(r.narrowMm / 304.8).toFixed(1)} ft) clear between finishes at its narrowest.` });
+    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.mainMm > 0 && r.mainMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${Math.round(r.mainMm)} mm (${(r.mainMm / 304.8).toFixed(1)} ft) clear between finishes in the part it is used as.` });
   }
   for (const [k, v] of Object.entries(total)) if (typeof v === 'number' && !Number.isFinite(v)) issues.push({ code: 'number', severity: 'error', levelId: null, ids: [], text: `The ${k} could not be measured.` });
 

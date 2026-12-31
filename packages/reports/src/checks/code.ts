@@ -167,7 +167,11 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   };
   return {
     'room-area': () => rooms.filter((r) => habitable(r) && r.kind !== 'kitchen').map((r) => ({ text: `${r.name}: ${area(r.areaMm2)}`, ok: (p) => r.areaMm2 >= p.minSqft! * SF })),
-    'room-width': () => rooms.filter((r) => habitable(r) && r.kind !== 'kitchen').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
+    // a recess narrower than the rest is for a person to judge; a room whose main part is too narrow is too narrow
+    'room-width': () => rooms.filter((r) => habitable(r) && r.kind !== 'kitchen').map((r) => ({
+      text: `${r.name}: ${r.narrowMm === null || r.mainMm === null ? 'no floor left between the finishes' : r.mainMm - r.narrowMm > 25 ? `${len(r.mainMm)} in its main part, ${len(r.narrowMm)} at its narrowest` : len(r.narrowMm)}`,
+      ok: (p) => (r.narrowMm === null || r.mainMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN ? true : r.mainMm + TOL >= p.minIn! * IN ? null : false),
+    })),
     ceiling: () => ceiling(rooms.filter((r) => habitable(r) || r.use === 'circulation')),
     'ceiling-bath': () => ceiling(rooms.filter((r) => ['bathroom', 'laundry'].includes(r.kind))),
     'escape-count': () => bedrooms.map((r) => {
