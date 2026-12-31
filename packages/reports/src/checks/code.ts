@@ -129,6 +129,28 @@ const TOL = 0.5;
 /** by the use in the room schedule, so that the plans and the checks mean the same rooms; a room nobody named may be lived in */
 const habitable = (r: RoomFacts) => HABITABLE.has(r.use) || r.use === 'unassigned';
 
+/** the room beside a way through it, from wall to wall across its length, whatever stands there */
+function between(r: RoomFacts, h: RoomFacts['halls'][number]): number {
+  const floor = r.finished?.rects ?? [];
+  const along = h.bounds.maxX - h.bounds.minX >= h.bounds.maxY - h.bounds.minY ? 'x' : 'y';
+  const [lo, hi, a, b] = along === 'x' ? (['minX', 'maxX', 'minY', 'maxY'] as const) : (['minY', 'maxY', 'minX', 'maxX'] as const);
+  const at = [...new Set(floor.flatMap((q) => [q[lo], q[hi]]))].filter((v) => v > h.bounds[lo] && v < h.bounds[hi]);
+  const cuts = [h.bounds[lo], ...at.sort((p, q) => p - q), h.bounds[hi]];
+  const m = (h.bounds[a] + h.bounds[b]) / 2;
+  let least = Infinity;
+  for (let i = 1; i < cuts.length; i++) {
+    const x = (cuts[i - 1]! + cuts[i]!) / 2;
+    // the pieces of floor across this place, joined where they touch, and the one the way is in
+    const strips = floor.filter((q) => q[lo] <= x && q[hi] >= x).map((q) => [q[a], q[b]] as const).sort((p, q) => p[0] - q[0]);
+    let [s, e] = [NaN, NaN];
+    for (const [p, q] of strips) {
+      if (Number.isNaN(s) || p > e + 1) { if (s <= m && e >= m) break; [s, e] = [p, q]; } else e = Math.max(e, q);
+    }
+    if (s <= m && e >= m) least = Math.min(least, e - s);
+  }
+  return Number.isFinite(least) ? least : h.widthMm;
+}
+
 function measures(f: Facts): Record<string, () => Measure[]> {
   const d = f.d;
   const len = (mm: number) => formatLength(mm, d.units);
@@ -183,8 +205,9 @@ function measures(f: Facts): Record<string, () => Measure[]> {
     'escape-size': () => best((o) => Math.min(opens(o).w / 20, opens(o).h / 24), (o) => `${len(opens(o).w)} wide × ${len(opens(o).h)} high, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear opening is not in the design'}`, (o, p) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN))),
     'escape-sill': () => best((o) => -o.sillMm - (clearOf(o)?.fromMm ?? 0), (o) => (clearOf(o)?.fromMm !== undefined ? `opening part starts ${len(o.sillMm + clearOf(o)!.fromMm!)} above the floor, by its data sheet` : `bottom of the ${isDoor(o) ? 'door' : 'unit; its opening part starts higher,'} ${len(o.sillMm)} above the floor`), (o, p) => (o.sillMm + (clearOf(o)?.fromMm ?? 0) > p.maxIn! * IN + TOL ? false : isDoor(o) || clearOf(o)?.fromMm !== undefined ? true : null)),
     'exit-door': () => (exits.length ? exits.map((o) => ({ text: `${OPENING_DEFS[o.type].label}: ${len(opens(o).w)} × ${len(opens(o).h)}, ${opens(o).known ? 'clear, by its data sheet' : 'whole unit; its clear width is not in the design'}`, ids: [o.id], ok: (p: Record<string, number>) => both(atLeast(opens(o).known, opens(o).w, p.minWideIn! * IN), atLeast(opens(o).known, opens(o).h, p.minHighIn! * IN)) })) : [{ text: 'No side-hinged door to the outside on the ground floor', ok: () => false }]),
+    // a way between furniture in a room is an aisle, not a hallway: furniture moves. It is shown, and a person decides
     hall: () => [
-      ...rooms.flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}`, ok: (p: Record<string, number>) => h.widthMm + TOL >= p.minIn! * IN }))),
+      ...rooms.flatMap((r) => r.halls.map((h) => ({ text: `${h.name} in ${r.name}, past the furniture: ${len(h.widthMm)}${between(r, h) - h.widthMm > 25 ? `; between the walls ${len(between(r, h))}` : ''}`, ok: (p: Record<string, number>) => (h.widthMm + TOL >= p.minIn! * IN ? true : r.use !== 'circulation' && between(r, h) + TOL >= p.minIn! * IN ? null : false) }))),
       ...rooms.filter((r) => r.use === 'circulation').map((r) => ({ text: `${r.name}: ${r.narrowMm === null ? 'no floor left between the finishes' : len(r.narrowMm)}`, ok: (p: Record<string, number>) => (r.narrowMm === null ? null : r.narrowMm + TOL >= p.minIn! * IN) })),
     ],
     'stair-width': () => stairs.map((s) => ({ text: `${s.label}: ${len(s.e.widthMm)}`, ids: [s.e.id], ok: (p) => s.e.widthMm + TOL >= p.minIn! * IN })),

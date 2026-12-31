@@ -15,8 +15,8 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 3 | Fix room detection and classification | P0 | Tested |
 | 4 | Correct geometry and dimension calculations | P0 | In progress |
 | 5 | Improve automatic floor plan design | P1 | Not compared yet |
-| 6 | Correct furniture placement and clearances | P1 | Not compared yet |
-| 7 | Improve kitchen and dining design | P1 | Not compared yet |
+| 6 | Correct furniture placement and clearances | P1 | In progress |
+| 7 | Improve kitchen and dining design | P1 | In progress |
 | 8 | Bedroom egress, light and ventilation | P1 | Not compared yet |
 | 9 | Structural container modifications | P1 | Not compared yet |
 | 10 | Foundation and site system | P1 | Not compared yet |
@@ -35,7 +35,7 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 23 | Improve architectural drawings | P2 | Not compared yet |
 | 24 | Improve 3d rendering and walkthrough | P2 | Not compared yet |
 | 25 | Automatic correction engine | P1 | In progress |
-| 26 | Specific pinwheel sample redesign | P1 | Not compared yet |
+| 26 | Specific pinwheel sample redesign | P1 | In progress |
 | 27 | Automated regression testing | P1 | Not compared yet |
 | 28 | Implementation and completion requirements | All | Not compared yet |
 | 29 | Construction sequence and buildability | P1 | Not compared yet |
@@ -111,6 +111,8 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 4 | One fraction for every length in a set of plans, selectable; whole millimetres in metric | Tested | `units.ts`, `one-precision.test.ts` |
 | 4 | A recess does not make a usable room narrow | Tested | `mainPart`, `main-part.test.ts` |
 | 26 | Three versions of the Pinwheel beside the unchanged first one, compared on one basis | Tested | `pinwheel-variants.ts`, `pinwheel-versions.test.ts`, `docs/PINWHEEL-VERSIONS.md` |
+| 6 | A way between furniture is an aisle, not a hallway, before a code rule is applied; seat rows have a target | Tested | `checks/code.ts`, `livability.ts`, `room-types.test.ts` |
+| 7 | Bins at the front door are remarked on | Tested | `livability.ts` |
 | 20 | No strip of board thinner than 6 in where the piece before it can share its width | Tested | `shares.ts` |
 | 20 | Interior walls that cross from one container into the next have the height of the container, not 8 ft | Tested | `takeoff2/engine.ts` |
 | 20 | Board and baseboard follow the wall pieces between doors and removed walls | Tested | `wall-segments.ts` |

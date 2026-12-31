@@ -44,6 +44,15 @@ describe('room types', () => {
       expect(planLabels(bare).some((l) => l.lines[0]!.endsWith('use not said'))).toBe(true);
     }
   });
+  it('a way between furniture is an aisle: shown with the room beside it, and no hallway that is too narrow', () => {
+    const row = codeCheck(pinwheel, editionFor('2027-01-05')).find((r) => r.rule.id === 'hall')!;
+    const aisle = row.measured.find((m) => m.text.includes('Theater'))!;
+    expect(aisle.text).toMatch(/past the furniture: 2'-1".*between the walls 15'/);
+    expect(aisle.short).toBeUndefined();
+    // the landing upstairs is a hallway: what stands in it makes it too narrow
+    const landing = codeCheck(sampleDesign('demonstration-home', now)!, editionFor('2027-01-05')).find((r) => r.rule.id === 'hall')!;
+    expect(landing.measured.find((m) => m.text.includes('Landing') && m.text.includes('furniture'))!.short).toBe(true);
+  });
   it('halls past the furniture stay measured in a landing', () => {
     expect(text(sampleDesign('demonstration-home', now)!, 'hall')).toMatch(/past the furniture/);
   });

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Advice when two rows of theater seats stand closer than 2'-6", and when the trash and recycling bins stand at the front door.
 - Three new versions of the pinwheel home, in the samples beside the first one: A, easier to live in; B, less steel cut; C, less energy and upkeep. Each has over 3 ft between the rows of the theater, room behind every chair, a short way between refrigerator, sink and stove, a guest toilet out of sight, desks without glare and twice the window in the main bedroom. docs/PINWHEEL-VERSIONS.md compares the four.
 - Rooms: primary bedroom, half bathroom, family room, theater, study, entry and garage can be chosen, and “Keep these room types” writes down what the rooms are taken for, so that moving furniture no longer changes them. Areas now also show halls, bathrooms, storage, equipment, floor under furniture and free floor; the parts add up to the finished floor.
 - Build plans: missing information can be answered in the list before the plans are made. A choice such as the roof, the foundation or an electric or gas water heater says what it settles and what it brings before you use it, and the list is worked out again after every answer. The questions for the engineer can be saved there, and prices from quotes entered.
@@ -330,6 +331,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - **Equipment and its connections** in the plans: every appliance and unit with its energy, circuit, water, air and what is open.
 
 ### Fixed
+- Code screening: a way between furniture in a room is shown as an aisle, with the width of the room beside it, and is no longer called a hallway that is too narrow. Halls and landings are judged as before.
 - Geometry: a recess or the end of an L no longer makes a wide room “narrow”; the part it is used as decides, and the code screening shows both widths.
 - Plans: every length in a set is written to the fraction you choose, in drawings, lists, cutting lists and notes. Before, a drawing said 39'-5 3/4" and a list 39'-5 11/16" for the same wall. Metric plans are in whole millimetres throughout.
 - Rooms: storage, closets and landings are no longer checked as rooms to live in. The plans and the checks use one meaning of habitable, and the list of rooms says how much of each counts.

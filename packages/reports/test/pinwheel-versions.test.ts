@@ -39,7 +39,7 @@ describe('the pinwheel home and its versions', () => {
     }
   });
   it('what the review found in the first drawing is gone from the others', () => {
-    const faults = ['livable.chairs', 'livable.kitchen-way', 'livable.glare', 'livable.toilet-view'];
+    const faults = ['livable.chairs', 'livable.kitchen-way', 'livable.glare', 'livable.toilet-view', 'livable.seat-rows'];
     for (const f of faults) {
       expect(old.rules.has(f), f).toBe(true);
       for (const m of [a, b, c]) expect(m.rules.has(f), `${m.id} ${f}`).toBe(false);
@@ -82,6 +82,7 @@ describe('the pinwheel home and its versions', () => {
       row('Window of the main bedroom, whole unit, of its floor', (m) => `${(100 * m.glass).toFixed(1)} %`),
       row('Dining chairs without room behind them', yes('livable.chairs')),
       row('Long way between refrigerator, sink and stove', yes('livable.kitchen-way')),
+      row('Rows of the theater too close', yes('livable.seat-rows')),
       row('Glare at the desks', yes('livable.glare')),
       row('Toilet in view of the table', yes('livable.toilet-view')), '',
     ].join('\n');

@@ -280,6 +280,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.appliance-doors': { category: 'living', correction: 'note', why: 'Only one of them can be open at a time. This is advice of this program, not a rule of a building code.' },
   'livable.door-appliance': { category: 'living', correction: 'note', why: 'Who comes in hits the open oven or machine, or the one who stands there. This is advice of this program, not a rule of a building code.' },
   'livable.chairs': { category: 'living', correction: 'note', why: 'People have to get in and out while others sit. This is advice of this program, not a rule of a building code.' },
+  'livable.seat-rows': { category: 'living', correction: 'note', why: 'People pass those who sit, and seats lie back. This is advice of this program, not a rule.' },
+  'livable.bins-door': { category: 'living', correction: 'note', why: 'What smells and leaks is better not the first thing at the door. This is advice of this program, not a rule.' },
   'livable.noise': { category: 'living', correction: 'note', why: 'Machines hum and shake the steel floor. This is advice of this program, not a rule of a building code.' },
   'livable.through-laundry': { category: 'living', correction: 'note', why: 'People pass running machines and baskets on their way to bed. This is advice of this program, not a rule of a building code.' },
   'livable.split-floor': { category: 'living', correction: 'auto', why: 'At night, with children or with laundry the way over the floor below is long. This is advice of this program, not a rule of a building code.' },

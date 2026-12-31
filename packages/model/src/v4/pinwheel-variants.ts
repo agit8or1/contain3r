@@ -13,8 +13,8 @@ import type { Design } from './types.js';
 import { starterWeatherproofing } from './weatherproofing.js';
 
 /** the theater, from the free end of the south wing: two rows with more than 3 ft between them and behind the second */
-const THEATER = 6400;
-const ROWS = [2700, 4650] as const;
+const THEATER = 6500;
+const ROWS = [2560, 4510] as const;
 /** from the free end of the north wing: the toilet for guests, wide enough to stand its toilet beside the door, and the pantry */
 const GUEST = 9200;
 const PANTRY = 10850;

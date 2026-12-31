@@ -42,6 +42,10 @@ const PUT_DOWN_MM = 1219;
 const COOK_MM = 762;
 /** behind a chair, to sit down */
 const CHAIR_MM = 457;
+/** between two rows of theater seats: past knees, with a seat laid back a little; how far one reclines is on its data sheet */
+const SEAT_ROW_MM = 762;
+/** as near the front door as this, the bins are what a guest meets first */
+const BINS_DOOR_MM = 1219;
 /** floor of one who prepares food, and room between two of them */
 const WORKER_MM = 762;
 /** this many people at home and more cook together now and then */
@@ -306,6 +310,19 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
       return !ground.some((q) => containsPt(q, p)) || solid.some((q) => intersectionArea(q, back) > 20_000);
     });
     if (tight.length) say('chairs', `${r.name}: less than ${len(CHAIR_MM)} behind ${tight.length === 1 ? 'a dining chair' : `${tight.length} dining chairs`} to sit down and get up.`, [r], tight.map((e) => e.id));
+    // the way along a row of theater seats: free floor before each seat, up to the back of the row in front
+    const seats = has(/^theaterSeats/);
+    const rows = seats.flatMap((e) => {
+      const g = furnitureFront(e.type, e.rot);
+      const q = box(e);
+      const before = seats.filter((x) => {
+        const b = box(x);
+        const beside = g.x ? Math.min(q.maxY, b.maxY) - Math.max(q.minY, b.minY) : Math.min(q.maxX, b.maxX) - Math.max(q.minX, b.minX);
+        return x.id !== e.id && beside > 300 && (x.cx - e.cx) * g.x + (x.cy - e.cy) * g.y > 0;
+      }).map((x) => ({ x, mm: gap(q, box(x)) })).sort((a, b) => a.mm - b.mm)[0];
+      return before && before.mm < SEAT_ROW_MM ? [{ e, ...before }] : [];
+    });
+    if (rows.length) say('seat-rows', `${r.name}: ${len(Math.min(...rows.map((q) => q.mm)))} between two rows of seats. ${len(SEAT_ROW_MM)} or more lets people pass those who sit; a seat that lies back needs what its data sheet says.`, [r], [...new Set(rows.flatMap((q) => [q.e.id, q.x.id]))]);
   }
 
   // the bathroom: a towel within reach, and no gap that cannot be cleaned
@@ -357,6 +374,11 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
   const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);
   if (shutIn.length) say('window-reach', `Nobody can stand within ${len(reachOf(d).windowMm)} of a window to open it, for what stands before it: ${[...new Set(shutIn.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label.toLowerCase()))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, shutIn.map((w) => w.room), shutIn.flatMap((w) => [w.o.id, ...w.ids]));
+
+  // the front door: a leaf, not the glass doors to a terrace
+  const front1 = f.openings.filter((o) => o.outside && o.passage && o.o.type === 'door');
+  const smelt = front1.length === 1 ? of(/^trashBins$/).filter((q) => q.e.levelId === front1[0]!.o.levelId && toRect(front1[0]!.at, box(q.e)) < BINS_DOOR_MM) : [];
+  if (smelt.length) say('bins-door', `The trash and recycling bins stand within ${len(BINS_DOOR_MM)} of the front door in ${names(smelt.map((q) => q.r))}. Farther into the kitchen, or outside, they are out of the way of guests.`, smelt.map((q) => q.r), smelt.map((q) => q.e.id));
 
   const loud = of(/^(washer|dryer|hvac)$/).filter((q) => beds.some((b) => b.e.levelId === q.e.levelId && gap(box(b.e), box(q.e)) < NOISE_MM));
   if (loud.length) say('noise', `A machine stands within ${len(NOISE_MM)} of a bed, in ${names(loud.map((q) => q.r))}: it is heard at night, through a wall as well.`, loud.map((q) => q.r), loud.map((q) => q.e.id));
