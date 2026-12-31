@@ -25,6 +25,9 @@ import {
   type DeviceEntity,
   type Design,
   type DrawingPrecision,
+  chainToleranceMm,
+  drawingPrecision,
+  parseLength,
   type Entity,
   type OpeningEntity,
 } from '@contain3r/model/v4';
@@ -35,10 +38,21 @@ import { containerRect, entityRect, furnitureRect, interiorRect, openingHost, op
 export const DRAWING_ATTRIBUTION = 'Contain3r · originated from the Container Home Layout Tool by Oasis Engineering · © 2025 Oasis Engineering, © 2026 Dewey Straughn (MIT License)';
 export const DRAWING_NOTICE = 'PRELIMINARY — planning information only. Not for construction, not engineering, not a permit approval. Verify all dimensions on site; container interiors are typical published sizes.';
 
+/** What a printed dimension stands for: it is compared with this when the sheet is looked over. */
+export interface DimOf {
+  mm: number;
+  /** all parts of its string, exact, as measured in the design */
+  string: readonly number[];
+  /** what may differ because boxes are stored in whole millimetres */
+  slackMm: number;
+  units: 'imperial' | 'metric';
+  precision: DrawingPrecision;
+}
+
 export type Prim =
   | { t: 'line'; x1: number; y1: number; x2: number; y2: number; w: number; dash?: number[]; phase?: number; color?: string }
   | { t: 'poly'; pts: Pt[]; closed: boolean; w: number; stroke?: string; fill?: string; dash?: number[]; phase?: number }
-  | { t: 'text'; x: number; y: number; text: string; size: number; anchor: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; color?: string };
+  | { t: 'text'; x: number; y: number; text: string; size: number; anchor: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; color?: string; dim?: DimOf };
 
 // `phase`: paper mm of the dash pattern already used up where the line begins, so pieces of one line stay in step
 export interface PaperSize {
@@ -510,7 +524,7 @@ export function planSheet(d: Design, levelId: string, o: SheetOptions = {}): She
 
   const title = `${o.title ?? 'Floor plan'} — ${level?.name ?? ''}`;
   const number = o.sheetNumber ?? `A-${101 + Math.max(0, li)}`;
-  titleBlock(prims, d, paper, { letters: L, title, scale: scale.label, number, date: o.date, notice: o.notice });
+  titleBlock(prims, d, paper, { letters: L, title, scale: scale.label, number, date: o.date, notice: o.notice, precision: o.precision });
   return { widthMm: W, heightMm: H, scale, origin: { x: ox, y: oy }, title, number, prims: lettered() };
 }
 
@@ -821,6 +835,8 @@ export interface TitleBlock {
   date?: string | undefined;
   /** planning notice of a trade's sheet, in place of the general one */
   notice?: string | undefined;
+  /** the fraction of an inch its dimensions are written to */
+  precision?: DrawingPrecision | undefined;
 }
 /** Where the middle and the last column of a title block begin. */
 const titleColumns = (W: number): [number, number] => {
@@ -849,7 +865,7 @@ export function titleBlock(prims: Prim[], d: Pick<Design, 'name' | 'units'>, pap
   const mid = c2 - c1 - 5;
   text({ x: c1 + 3, y: tbY + 6 }, `Scale  ${t.scale}`, fit(`Scale  ${t.scale}`, 2.4, mid), 'start');
   text({ x: c1 + 3, y: tbY + 11 }, `Sheet size  ${paper.label}`, fit(`Sheet size  ${paper.label}`, 2, mid), 'start');
-  text({ x: c1 + 3, y: tbY + 16 }, `Units  ${d.units === 'metric' ? 'millimetres' : 'feet and inches'}`, 2, 'start');
+  text({ x: c1 + 3, y: tbY + 16 }, `Units  ${d.units === 'metric' ? 'millimetres' : `feet and inches, each to ${(t.precision ?? drawingPrecision()) === 1 ? '1' : `1/${t.precision ?? drawingPrecision()}`}"`}`, 2, 'start');
   text({ x: c1 + 3, y: tbY + 21 }, `Date  ${t.date ?? new Date().toISOString().slice(0, 10)}`, 2, 'start');
   text({ x: c1 + 3, y: tbY + 26 }, 'Containers: ISO 668 external sizes', fit('Containers: ISO 668 external sizes', 1.8, mid), 'start');
   const c3 = (c2 + W - MARGIN) / 2;
@@ -936,6 +952,7 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
   const used: Record<1 | -1, number> = { 1: -Infinity, [-1]: -Infinity };
   const drawn = [...prims];
   const words: Extract<Prim, { t: 'text' }>[] = [];
+  const string = vals.slice(1).map((v, i) => Math.abs(v - vals[i]!));
   /** stretches with lettering, by side: an extension line stops short of it */
   const lettered: { side: 1 | -1; a: number; b: number }[] = [];
   for (const [n, { i, a, b }] of gaps.entries()) {
@@ -950,7 +967,7 @@ function dimChain(prims: Prim[], vals: number[], toPaper: (v: number) => number,
     used[side] = mid + w / 2;
     const p = pt(mid, base(side));
     lettered.push({ side, a: mid - w / 2 - 0.3, b: mid + w / 2 + 0.3 });
-    words.push({ t: 'text', x: p.x, y: p.y, text: s, size: DIM_TEXT, anchor: 'middle', ...(axis === 'y' ? { rot: -90 } : {}) });
+    words.push({ t: 'text', x: p.x, y: p.y, text: s, size: DIM_TEXT, anchor: 'middle', ...(axis === 'y' ? { rot: -90 } : {}), dim: { mm, string, slackMm: o.boxes && units !== 'metric' ? 0.4 * o.boxes + 0.01 : 0, units, precision: o.precision ?? drawingPrecision() } });
   }
   ps.forEach((p) => {
     const reach = (side: 1 | -1, full: number) => at + side * (lettered.some((q) => q.side === side && p > q.a && p < q.b) ? 0.7 : full);
@@ -1300,6 +1317,36 @@ export function sheetToSvg(s: Sheet): string {
   return out.join('\n');
 }
 
+/**
+ * Dimensions that do not say what was measured: a number farther from its length than rounding explains, or a string
+ * whose printed parts come to more or less than its true total by more than half a step for each of them.
+ */
+export function dimensionFaults(ref: string, prims: readonly Prim[]): string[] {
+  const out: string[] = [];
+  const strings = new Map<readonly number[], { said: number; words: string[]; dim: DimOf }>();
+  for (const p of prims) {
+    if (p.t !== 'text' || !p.dim) continue;
+    const { dim } = p;
+    const said = dim.units === 'metric' ? Number(p.text) : parseLength(p.text);
+    const step = dim.units === 'metric' ? 1 : 25.4 / dim.precision;
+    if (said === null || !(Math.abs(said - dim.mm) <= step / 2 + dim.slackMm + 0.01)) {
+      out.push(`${ref}: “${p.text}” is written on a length of ${dim.mm.toFixed(1)} mm`);
+      continue;
+    }
+    const had = strings.get(dim.string) ?? { said: 0, words: [], dim };
+    had.said += said;
+    had.words.push(p.text);
+    strings.set(dim.string, had);
+  }
+  for (const [string, { said, words, dim }] of strings) {
+    // a part too short for its number, or left out where it is crowded: the rest says nothing about the total
+    if (words.length < 2 || words.length !== string.length) continue;
+    const total = string.reduce((a, b) => a + b, 0);
+    if (Math.abs(said - total) > chainToleranceMm(string.length, dim.units, dim.precision) + dim.slackMm * string.length) out.push(`${ref}: ${words.join(' + ')} do not come to ${total.toFixed(1)} mm`);
+  }
+  return out;
+}
+
 /** What is wrong with the lettering of a sheet: words over words, words off the paper. The same test looks at every sheet size. */
 export function drawingFaults(ref: string, s: Sheet): string[] {
   const out: string[] = [];
@@ -1330,6 +1377,7 @@ export function drawingFaults(ref: string, s: Sheet): string[] {
       if (over) out.push(`${ref}: a line runs through “${over.s}”`);
     }
   }
+  out.push(...dimensionFaults(ref, s.prims));
   // a mark of the plan is not drawn into the title block
   const ring = s.prims.flatMap((p) => (p.t === 'text' && /^[AB]$/.test(p.text) ? [textBox(p)] : []));
   if (/^plan-/.test(ref)) for (const b of ring) if (b.maxY > s.heightMm - 40) out.push(`${ref}: a section mark is in the title block`);

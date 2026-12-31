@@ -61,6 +61,8 @@ export function atPrecision<T>(precision: DrawingPrecision, f: () => T): T {
     shown = before;
   }
 }
+/** The fraction lengths are written to where none is asked for: that of the plans being made, else the usual one. */
+export const drawingPrecision = (): DrawingPrecision => shown ?? DEFAULT_PRECISION;
 /** A length as printed on a drawing. Metric drawings are in whole millimetres whatever the precision. */
 export const formatDimension = (mm: number, units: UnitSystem, precision: DrawingPrecision = shown ?? DEFAULT_PRECISION): string => (units === 'metric' ? (Number.isFinite(mm) ? String(Math.round(mm) || 0) : '—') : formatFtIn(mm, precision));
 /** Largest difference between a string of `n` printed dimensions and its printed overall: half a step for each, and for the overall. */
