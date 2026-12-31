@@ -387,12 +387,22 @@ export interface LevelAreas {
 }
 export type AreaKey = Exclude<keyof LevelAreas, 'levelId' | 'name'>;
 
+/** 7 ft: below this the finished ceiling of a room to live in is pointed out */
+export const LOW_CEILING_MM = 2134;
+/** below this a room to live in is pointed out as narrow; a planning value of this program */
+export const NARROW_ROOM_MM = 2000;
 export interface GeometryIssue {
   code: 'chain' | 'overlap' | 'gap' | 'corner-post' | 'opening-head' | 'area' | 'finish' | 'broken-join' | 'number' | 'low-ceiling' | 'narrow';
   severity: 'error' | 'warning';
   levelId: string | null;
   ids: string[];
   text: string;
+  /** the room it is about, and where that is */
+  roomKey?: string;
+  at?: Pt;
+  measured?: { what: string; mm: number; requiredMm: number };
+  /** tells apart what has no part of its own: the side of a floor, the name of a figure */
+  about?: string;
 }
 
 export interface Snapshot {
@@ -568,7 +578,7 @@ function measure(d: Design): Snapshot {
       const own = !MIXED.has(use);
       return { containerId: id, label: box.label, use: own ? use : inferUse(here, share, box.finished.W, share / Math.max(1, box.finished.W)), uses: own ? [] : signs(here), areaMm2: share };
     });
-    if (!f) issues.push({ code: 'finish', severity: 'error', levelId: room.levelId, ids: room.containerIds, text: 'The wall build-up leaves no floor in a room.' });
+    if (!f) issues.push({ code: 'finish', severity: 'error', levelId: room.levelId, ids: room.containerIds, text: 'The wall build-up leaves no floor in a room.', roomKey: room.key, at: room.labelAt });
     return {
       key: room.key,
       mark: `${(order.get(room.levelId) ?? 0) + 1}${String(n).padStart(2, '0')}`,
@@ -768,11 +778,11 @@ function measure(d: Design): Snapshot {
   checkBoxes(d, containers, issues);
   for (const e of es) if (e.kind === 'join' && !cuts.some((c) => c.ownerId === e.id && c.pieces.length)) issues.push({ code: 'broken-join', severity: 'error', levelId: e.levelId, ids: [e.id, e.a, e.b], text: `${cMark.get(e.a)} and ${cMark.get(e.b)} are marked as joined but share no wall.` });
   for (const r of rooms) {
-    if (r.usableMm2 > r.rawMm2 + 1) issues.push({ code: 'area', severity: 'error', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished floor is larger than the space inside the steel.` });
-    if (HABITABLE.has(r.use) && r.ceilingMm < 2134) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${say(r.ceilingMm)} above the floor with this build-up.` });
-    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.mainMm > 0 && r.mainMm < 2000) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${say(r.mainMm)} clear between finishes in the part it is used as.` });
+    if (r.usableMm2 > r.rawMm2 + 1) issues.push({ code: 'area', severity: 'error', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished floor is larger than the space inside the steel.`, roomKey: r.key, at: r.room.labelAt });
+    if (HABITABLE.has(r.use) && r.ceilingMm < LOW_CEILING_MM) issues.push({ code: 'low-ceiling', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: the finished ceiling is only ${say(r.ceilingMm)} above the floor with this build-up.`, roomKey: r.key, at: r.room.labelAt, measured: { what: 'Finished ceiling above the floor', mm: r.ceilingMm, requiredMm: LOW_CEILING_MM } });
+    if (r.basis !== 'none' && ['bedroom', 'guest', 'living', 'great', 'office', 'multi'].includes(r.use) && r.mainMm > 0 && r.mainMm < NARROW_ROOM_MM) issues.push({ code: 'narrow', severity: 'warning', levelId: r.levelId, ids: r.room.containerIds, text: `${r.name}: only ${say(r.mainMm)} clear between finishes in the part it is used as.`, roomKey: r.key, at: r.room.labelAt, measured: { what: 'Clear width of the main part', mm: r.mainMm, requiredMm: NARROW_ROOM_MM } });
   }
-  for (const [k, v] of Object.entries(total)) if (typeof v === 'number' && !Number.isFinite(v)) issues.push({ code: 'number', severity: 'error', levelId: null, ids: [], text: `The ${k} could not be measured.` });
+  for (const [k, v] of Object.entries(total)) if (typeof v === 'number' && !Number.isFinite(v)) issues.push({ code: 'number', severity: 'error', levelId: null, ids: [], text: `The ${k} could not be measured.`, about: k });
 
   return { datum, finishBasis: d.insulation ? 'insulation-design' : 'assumed', containers, rooms, openings, structural, walls: steelWalls, steelCuts: sum(structural, (x) => x.cuts.length), courtyards, levels, total, marks: { containers: cMark, walls: wMark, openings: oMark, structural: sMark }, issues };
 }
@@ -869,7 +879,7 @@ function checkBoxes(d: Design, cs: readonly SnapContainer[], issues: GeometryIss
       }
     for (const axis of ['x', 'y'] as const) {
       const c = containerChain(here.map((q) => q.rect), axis);
-      if (c.length > 1 && Math.abs(sum(c.slice(1), (v) => v) - (Math.max(...here.map((q) => (axis === 'x' ? q.rect.maxX : q.rect.maxY))) - c[0]!)) > 1e-3 * c.length) issues.push({ code: 'chain', severity: 'error', levelId: l.id, ids: [], text: `The dimensions along ${axis === 'x' ? 'the north side' : 'the west side'} of ${l.name} do not add up to the overall size.` });
+      if (c.length > 1 && Math.abs(sum(c.slice(1), (v) => v) - (Math.max(...here.map((q) => (axis === 'x' ? q.rect.maxX : q.rect.maxY))) - c[0]!)) > 1e-3 * c.length) issues.push({ code: 'chain', severity: 'error', levelId: l.id, ids: [], text: `The dimensions along ${axis === 'x' ? 'the north side' : 'the west side'} of ${l.name} do not add up to the overall size.`, about: axis });
     }
   }
 }

@@ -21,6 +21,7 @@ import { accessRemarks } from './accessible.js';
 import { bodyRemarks } from './body.js';
 import { wallRemarks } from './service-space.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
+import { geometryRemarks, wayRemarks } from './measured.js';
 import type { CheckItem } from './types.js';
 
 export const FINDING_SEVERITY = {
@@ -257,6 +258,19 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'livable.bath-door': { category: 'living', correction: 'note', why: 'Smells, sounds and looks go both ways. This is advice of this program, not a rule of a building code.' },
   'livable.toilet-view': { category: 'living', correction: 'note', why: 'People forget to close the door. This is advice of this program, not a rule of a building code.' },
   'livable.bedroom-door': { category: 'living', correction: 'note', why: 'A bedroom should be a quiet place while others are up. This is advice of this program, not a rule of a building code.' },
+  'measured.chain': { category: 'layout', correction: 'note', why: 'Dimensions that do not add up cannot be built from. It is a fault of the program or of the file, not of the design: please report it.' },
+  'measured.number': { category: 'layout', correction: 'note', why: 'A figure that cannot be measured is missing from every total. It is a fault of the program or of the file, not of the design: please report it.' },
+  'measured.area': { category: 'layout', correction: 'redesign', why: 'Areas that are counted twice make the quantities and the cost wrong.' },
+  'measured.finish': { category: 'layout', correction: 'redesign', action: INSULATION, why: 'A room without floor between its finished walls cannot be used.' },
+  'measured.overlap': { category: 'layout', correction: 'redesign', why: 'Two containers cannot stand in the same place.' },
+  'measured.gap': { category: 'layout', correction: 'redesign', why: 'Water and dirt collect in a gap this small, and it can be neither sealed nor reached.' },
+  'measured.broken-join': { category: 'layout', correction: 'redesign', why: 'A wall can only be removed between containers that touch.' },
+  'measured.corner-post': { category: 'openings', correction: 'redesign', action: OPENING, why: 'The corner posts carry the container and cannot be cut.' },
+  'measured.opening-head': { category: 'openings', correction: 'redesign', action: OPENING, why: 'The top rail carries the roof and what stands on it.' },
+  'measured.low-ceiling': { category: 'rooms', correction: 'redesign', action: INSULATION, why: 'A room to live in needs height. The build-up of floor and ceiling decides it; the building code has its own least height.' },
+  'measured.narrow': { category: 'rooms', correction: 'redesign', why: 'Furniture leaves no way past it in a room this narrow. This is a planning value of this program, not a rule of a building code.' },
+  'livable.narrow-way': { category: 'living', correction: 'note', why: 'It is walked every day, also in the dark and with something in the hands. This is a planning value of this program, not a rule of a building code.' },
+  'livable.door-swing': { category: 'living', correction: 'note', why: 'The door does not open all the way, or hits what stands there. This is advice of this program, not a rule of a building code.' },
   'livable.halls': { category: 'living', correction: 'note', why: 'Hall costs as much to build as a room. This is advice of this program, not a rule of a building code.' },
   'livable.dead-end': { category: 'living', correction: 'note', why: 'It is built, heated and cleaned, and used for nothing. This is advice of this program, not a rule of a building code.' },
   'livable.stair-landing': { category: 'living', correction: 'note', why: 'People stop and turn there, often carrying something. This is advice of this program, not a rule of a building code.' },
@@ -481,6 +495,8 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const x of serviceRemarks(d, f)) add(x);
   for (const x of accessRemarks(d, f)) add(x);
   for (const x of bodyRemarks(d, f)) add(x);
+  // what the measuring itself finds, after the checks that may have named it already
+  for (const x of geometryRemarks(snap, out.values())) add(x);
   if (o.takeoff && f.rooms.length) {
     const open = FIRST_CONDITIONS.filter((id) => id !== 'facingDeg' && !d.conditions?.[id]);
     if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => CONDITIONS[id].label.toLowerCase()).join(', ')}.` });
@@ -489,7 +505,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   if (o.takeoff) {
     items(structureCheck(d, o.takeoff));
     // what is not designed is missing, never in order
-    for (const x of [...envelopeRemarks(d), ...wallRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f)]) add(x);
+    for (const x of [...envelopeRemarks(d), ...wallRemarks(d), ...lightRemarks(d, f), ...livabilityRemarks(d, f), ...wayRemarks(d, f)]) add(x);
   }
   const roots = rootCauses([...out.values()]);
   for (const [id, root] of roots) out.set(id, { ...out.get(id)!, follows: root });

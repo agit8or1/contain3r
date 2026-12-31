@@ -4,7 +4,6 @@
  * entered or looked at is missing, never passed; a part the design does not have is not applicable.
  */
 import { drawingFaults, planSheet } from '@contain3r/render2d';
-import { designSnapshot } from '@contain3r/engine';
 import type { Design } from '@contain3r/model/v4';
 import { planCost } from '../costs.js';
 import type { Section } from '../doc.js';
@@ -57,13 +56,14 @@ export interface HealthArea {
 export const HEALTH_NOTICE = 'Automated checks of this program on this design. They are not engineering, not a code approval and not a permission to build.';
 
 /** advice about living in a home, by what it is about; the rest is about furnishing */
-const ADVICE: Readonly<Record<string, HealthAreaId>> = { noise: 'privacy', 'bath-door': 'privacy', 'bedroom-door': 'privacy', halls: 'circulation', 'seat-rows': 'circulation', 'dead-end': 'circulation', 'stair-landing': 'circulation', corners: 'rooms', entry: 'circulation', 'kitchen-way': 'circulation', 'dining-far': 'circulation', 'toilet-far': 'circulation', 'split-floor': 'circulation', 'window-way': 'circulation' };
+const ADVICE: Readonly<Record<string, HealthAreaId>> = { noise: 'privacy', 'bath-door': 'privacy', 'bedroom-door': 'privacy', halls: 'circulation', 'narrow-way': 'circulation', 'door-swing': 'circulation', 'seat-rows': 'circulation', 'dead-end': 'circulation', 'stair-landing': 'circulation', corners: 'rooms', entry: 'circulation', 'kitchen-way': 'circulation', 'dining-far': 'circulation', 'toilet-far': 'circulation', 'split-floor': 'circulation', 'window-way': 'circulation' };
 /** The area a finding belongs to: every one has exactly one. */
 export function healthArea(x: Pick<Finding, 'rule' | 'category' | 'ids'>, d?: Design): HealthAreaId {
   const { rule } = x;
   // these rules are named after what they say (render3d/src/sense.ts)
   if (/^rooms\.(bedroom-open|bed-standing|reached-only-through|its-toilet-is-through|toilet-without-a-room)/.test(rule)) return 'privacy';
   if (rule.startsWith('sound.')) return 'privacy';
+  if (rule.startsWith('measured.')) return 'geometry';
   if (/^accessible\.(toilet|shower|grab-bars)/.test(rule)) return 'bathrooms';
   if (/^accessible\.reach/.test(rule)) return 'electrical';
   if (/^rooms\..*toilet|^rooms\..*(bath|basin)/.test(rule)) return 'bathrooms';
@@ -119,12 +119,6 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
   /* what is no finding of one part of the design, but keeps an area from passing */
   const nameless = f.rooms.filter((r) => r.kind === 'other' && !r.room.tag.name && (r.room.tag.use as string) === 'unassigned');
   say('rooms', 'missing', nameless.length, `${n(nameless.length, 'room has', 'rooms have')} no use: neither the furniture nor an entry says what it is.`);
-  // what the measuring itself finds is no finding of its own yet: an area must not pass over it
-  const measured = built ? designSnapshot(d).issues.filter((x) => !(x.code === 'overlap' && list.some((y) => y.rule === 'layout.overlap'))) : [];
-  for (const [s, state] of [['error', 'failed'], ['warning', 'warning']] as const) {
-    const own = measured.filter((x) => x.severity === s);
-    say('geometry', state, own.length, own.slice(0, 3).map((x) => x.text).join(' ') + (own.length > 3 ? ` And ${own.length - 3} more.` : ''));
-  }
   if (!o.takeoff) for (const a of ['structure', 'foundation', 'envelope'] as const) say(a, 'missing', 1, 'Not looked at in this check.');
   if (built) {
     const cost = planCost(d);

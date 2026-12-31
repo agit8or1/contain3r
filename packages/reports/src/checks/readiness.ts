@@ -9,6 +9,7 @@ import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design } 
 import { codeCheck, editionFor, type RuleReviews } from './code.js';
 import { conflicts, type Conflict } from './conflicts.js';
 import { designFacts } from './facts.js';
+import { geometryRemarks } from './measured.js';
 import { planCheck } from './plan.js';
 import { structureCheck } from './structure.js';
 import type { Section } from '../doc.js';
@@ -173,7 +174,8 @@ export function readiness(i: ReadinessInput): Readiness {
 
   /* geometry */
   checked('geometry', 'Containers and walls');
-  for (const x of snap.issues) needs.geometry.push({ state: x.severity === 'error' ? 'error' : 'warning', text: x.text, ids: x.ids, ...(x.levelId ? { levelId: x.levelId } : {}) });
+  // the very findings of the Checks tab: what the plan check named is not listed again
+  for (const x of geometryRemarks(snap, plan.map((c) => ({ rule: c.rule ?? '', ids: c.ids ?? [] })))) needs.geometry.push({ state: x.severity === 'critical' ? 'error' : 'warning', text: x.text, ids: x.ids, ...(x.levelId ? { levelId: x.levelId } : {}) });
   if (!snap.issues.length) needs.geometry.push({ state: 'met', text: 'Dimensions add up; no gaps or overlaps were found.' });
   say('geometry', snap.finishBasis !== 'assumed', 'Finished sizes come from the insulation design.', 'assumed', 'The lining of walls and ceilings is assumed: finished room sizes change with the insulation design.', { where: 'insulation' });
 

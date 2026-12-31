@@ -26,9 +26,11 @@ export interface NarrowPlace {
   widthMm: number;
   /** the free floor across it */
   rect: Rect;
+  /** what it is between: things on one side or both, none between two walls; a doorway names its door */
+  ids: string[];
 }
 /** Free length through a point along one axis, over floor and between things; null off the floor. */
-function span(floor: readonly Rect[], things: readonly Rect[], p: Pt, along: 'x' | 'y'): [number, number] | null {
+function span(floor: readonly Rect[], things: readonly (Rect & { id: string })[], p: Pt, along: 'x' | 'y'): { lo: number; hi: number; ids: string[] } | null {
   const [s, t] = along === 'x' ? [p.x, p.y] : [p.y, p.x];
   const of = (r: Rect) => (along === 'x' ? [r.minX, r.maxX, r.minY, r.maxY] : [r.minY, r.maxY, r.minX, r.maxX]) as [number, number, number, number];
   const over = floor.map(of).filter(([, , u, v]) => t >= u && t <= v);
@@ -42,19 +44,23 @@ function span(floor: readonly Rect[], things: readonly Rect[], p: Pt, along: 'x'
         grown = true;
       }
   }
-  for (const [a, b, u, v] of things.map(of)) {
+  let [low, high]: (string | null)[] = [null, null];
+  for (const q of things) {
+    const [a, b, u, v] = of(q);
     if (t <= u || t >= v) continue;
-    if (b <= s) lo = Math.max(lo, b);
-    else if (a >= s) hi = Math.min(hi, a);
-    else return null;
+    if (b <= s) {
+      if (b > lo) [lo, low] = [b, q.id];
+    } else if (a >= s) {
+      if (a < hi) [hi, high] = [a, q.id];
+    } else return null;
   }
-  return [lo, hi];
+  return { lo, hi, ids: [...new Set([low, high].filter((x) => x !== null))] as string[] };
 }
 
 export function narrowPlaces(f: Facts, routes: readonly Route[]): NarrowPlace[] {
   const on = new Map(f.d.levels.map((l) => {
     const rooms = f.rooms.filter((r) => r.room.levelId === l.id);
-    return [l.id, { floor: rooms.flatMap((r) => r.finished?.rects ?? r.room.rects), things: rooms.flatMap((r) => r.furniture.map((e) => entityRect(f.d, e)!)) }] as const;
+    return [l.id, { floor: rooms.flatMap((r) => r.finished?.rects ?? r.room.rects), things: rooms.flatMap((r) => r.furniture.map((e) => ({ ...entityRect(f.d, e)!, id: e.id }))) }] as const;
   }));
   const found: NarrowPlace[] = [];
   for (const { points } of routes) {
@@ -66,10 +72,10 @@ export function narrowPlaces(f: Facts, routes: readonly Route[]): NarrowPlace[] 
       const { floor, things } = on.get(q.levelId)!;
       const [x, y] = [span(floor, things, q, 'x'), span(floor, things, q, 'y')];
       if (!x || !y) continue;
-      const across = x[1] - x[0] < y[1] - y[0];
-      const widthMm = Math.round(Math.min(x[1] - x[0], y[1] - y[0]));
+      const across = x.hi - x.lo < y.hi - y.lo;
+      const widthMm = Math.round(Math.min(x.hi - x.lo, y.hi - y.lo));
       if (widthMm >= NARROW_WAY_MM) continue;
-      found.push({ levelId: q.levelId, at: { x: q.x, y: q.y }, widthMm, rect: across ? { minX: x[0], maxX: x[1], minY: q.y - 60, maxY: q.y + 60 } : { minX: q.x - 60, maxX: q.x + 60, minY: y[0], maxY: y[1] } });
+      found.push({ levelId: q.levelId, at: { x: q.x, y: q.y }, widthMm, rect: across ? { minX: x.lo, maxX: x.hi, minY: q.y - 60, maxY: q.y + 60 } : { minX: q.x - 60, maxX: q.x + 60, minY: y.lo, maxY: y.hi }, ids: across ? x.ids : y.ids });
     }
   }
   const doors = f.openings.filter((o) => o.passage && o.o.widthMm < NARROW_WAY_MM && !o.outside);
@@ -78,7 +84,7 @@ export function narrowPlaces(f: Facts, routes: readonly Route[]): NarrowPlace[] 
     const p = openingPlacement(o.o, openingHost(f.d, o.o))!;
     const flat = Math.abs(p.dir.x) > 0.5;
     const h = o.o.widthMm / 2;
-    found.push({ levelId: o.o.levelId, at: o.at, widthMm: Math.round(o.o.widthMm), rect: { minX: o.at.x - (flat ? h : 60), maxX: o.at.x + (flat ? h : 60), minY: o.at.y - (flat ? 60 : h), maxY: o.at.y + (flat ? 60 : h) } });
+    found.push({ levelId: o.o.levelId, at: o.at, widthMm: Math.round(o.o.widthMm), rect: { minX: o.at.x - (flat ? h : 60), maxX: o.at.x + (flat ? h : 60), minY: o.at.y - (flat ? 60 : h), maxY: o.at.y + (flat ? 60 : h) }, ids: [o.o.id] });
   }
   // the narrowest of each place
   const out: NarrowPlace[] = [];
