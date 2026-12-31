@@ -25,7 +25,7 @@ P0 comes first. Where the brief does not place a section in a priority group by 
 | 13 | Insulation and non-penetrating interior walls | P1 | Not compared yet |
 | 14 | Interior framing and pocket doors | P1 | In progress |
 | 15 | Electrical system corrections | P1 | Not compared yet |
-| 16 | Plumbing system corrections | P1 | Not compared yet |
+| 16 | Plumbing system corrections | P1 | In progress |
 | 17 | Hvac and ventilation corrections | P1 | In progress |
 | 18 | Multi-trade collision detection | P1 | Not compared yet |
 | 19 | Florida building code screening | P1 | Not compared yet |
@@ -132,3 +132,5 @@ Sections 66 to 85 have their own priority groups (section 85); their P0 is the P
 | 17 | Floor area beside each unit is that of the room schedule | Tested | `hvac.ts`, `line-sets.test.ts` |
 | 17 | Limits of length and height, pairing and capacity | Requires external information | equipment data |
 | 17 | Fall of condensate lines, humidity control, whole-house ventilation rate | Not started | |
+| 16 | Elevation of the sewer or septic inlet and its distance can be entered; the fall there is and the fall needed are worked out, and too little is a finding | Tested | `conditions.ts`, `drain-space.ts`, `surroundings.test.ts` |
+| 16 | Vents, condensate and recirculation drawn; crossings of rails and joists with an approved provision | Not started | |

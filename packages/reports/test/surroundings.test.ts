@@ -149,6 +149,25 @@ describe('room for the drains', () => {
     for (const x of [at(), at(14, 10)]) expect(x.text).toContain('sewer or septic inlet decides the rest');
     expect(at().deepestMm).toBeGreaterThan(114);
   });
+  it('the fall to the sewer is worked out from entered elevations only (brief 2026-12-31, section 16)', () => {
+    const to = (sewerFt: number, sewerAwayFt?: number) => {
+      const d = structuredClone(sampleDesign('two-bedroom')!);
+      const own = (value: number) => ({ value, source: 'own' as const });
+      d.conditions = { floorFt: own(14), gradeFt: own(10), sewerFt: own(sewerFt), ...(sewerAwayFt === undefined ? {} : { sewerAwayFt: own(sewerAwayFt) }) };
+      return { x: drainSpace(d, plumbingPlan(d))!, found: findings(d).filter((f) => f.rule === 'plumbing.sewer-fall') };
+    };
+    expect(to(5).x.outside).toBeNull();
+    const ok = to(5, 48);
+    // 48 ft at 1/4 in per foot is 12 in
+    expect(ok.x.outside!.needMm).toBe(305);
+    // frame above ground, less the drain under it, and 5 ft from the ground down to the inlet
+    expect(ok.x.outside!.fallMm).toBe(ok.x.spaceMm! - ok.x.deepestMm + 1524);
+    expect(ok.found).toEqual([]);
+    const far = to(9.9, 400);
+    expect(far.x.text).toMatch(/can fall .* and at 1\/4 in per foot it needs 8'-4"/);
+    expect(far.found).toHaveLength(1);
+    expect(to(14, 48).found[0]!.text).toMatch(/higher than the drain/);
+  });
 });
 
 describe('wet rooms above each other', () => {
