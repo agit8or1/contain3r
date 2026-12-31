@@ -101,7 +101,7 @@ export const PLAN_AVERAGES = {
   'plan.cutDoor': a('steel', 'Door opening in a container wall', 'ea', 400, 2500, 1085, 'Cut and framed. The door is not included.', '1,000; 600; 1,650', [HAMMERIO, YES, COMPASS]),
   'plan.cutWindow': a('steel', 'Window opening in a container wall', 'ea', 300, 2000, 965, 'Cut and framed. The window is not included.', '1,400; 500; 1,000', [HAMMERIO, YES, COMPASS]),
   'plan.cutLarge': a('steel', 'Large opening in a container wall', 'ea', 600, 5000, 2600, 'Cut and framed, for sliding doors, picture windows and other openings 5 ft wide or more.', '3,500; 1,050; 3,250', [HAMMERIO, YES, s('Container Reference', 'containerreference.com/modifications', '2026-08')], DISAGREE),
-  'plan.wallRemoved': a('steel', 'Wall removed between two containers', 'ea', 3000, 20000, 9750, 'Cutting, with a beam. Openings wider than 8 ft count as one. The engineer’s design decides the steel.', '14,000; 5,500', [HAMMERIO, COMPASS], DISAGREE),
+  'plan.wallRemoved': a('steel', 'Wall removed between two containers', 'ea', 3000, 20000, 9750, 'Cutting, with a beam. Openings wider than 8 ft count as one. Each is priced by its length: from the source that prices an opening ($3,000 to $8,000), taken at 8 ft, to the one that prices a whole side wall ($8,000 to $20,000), taken at 40 ft. Neither source gives a length: that is an assumption of this estimate. The engineer’s design decides the steel.', '14,000; 5,500', [HAMMERIO, COMPASS], 'One source for each end of the scale, and neither states a length or lists the steel.'),
 
   'plan.pier': a('base', 'Concrete pier', 'ea', 350, 1000, 745, 'Pier large enough to carry a container corner.', '800; 687', [lc('concrete-pier-foundation-cost-installation-pricing', '2026-10-22'), lc('shipping-container-home-foundation-cost-2', '2026-10-15'), YES], 'Two of the inputs are job totals divided by the number of piers.'),
   'plan.slab': a('base', 'Slab foundation', 'sf', 4, 22, 11.8, 'Poured slab, per square foot.', '9; 13; 9.60; 15.60', [fixr('concrete-foundation', '2026-02-13'), lc('shipping-container-home-foundation-cost-2', '2026-10-15'), BV_CONT, HAMMERIO]),
@@ -133,6 +133,17 @@ export const OWN_SUMS = {
   'plan.sumFees': { group: 'fees', label: 'Impact fees and long utility runs', what: 'they depend on the authority and the lot' },
   'plan.sumTax': { group: 'fees', label: 'Sales tax', what: 'not added: the rates do not part materials from work' },
 } as const satisfies Readonly<Record<string, { group: PlanGroup; label: string; what: string }>>;
+/** Dollars for a removed wall at the two lengths its sources are taken at (see plan.wallRemoved), and in between by length. */
+const WALL_AT = [
+  { mm: 2438, low: 3000, mid: 5500, high: 8000 },
+  { mm: 12192, low: 8000, mid: 14000, high: 20000 },
+] as const;
+export function wallRemovedRate(lengthMm: number): { low: number; mid: number; high: number } {
+  const [a, b] = WALL_AT;
+  const t = Math.min(1, Math.max(0, (lengthMm - a.mm) / (b.mm - a.mm)));
+  const at = (k: 'low' | 'mid' | 'high') => Math.round((a[k] + t * (b[k] - a[k])) / 50) * 50;
+  return { low: at('low'), mid: at('mid'), high: at('high') };
+}
 export type OwnSumKey = keyof typeof OWN_SUMS;
 export const OWN_SUM_KEYS = Object.keys(OWN_SUMS) as OwnSumKey[];
 export type PlanRateKey = keyof typeof PLAN_AVERAGES;

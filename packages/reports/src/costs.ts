@@ -7,8 +7,8 @@
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
 import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
-import { containerRect, containsPt, entityRect, rectsIntersect } from '@contain3r/geometry';
-import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
+import { containerRect, containsPt, entityRect, joinCut, rectsIntersect } from '@contain3r/geometry';
+import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
 /** how the quantity of a line was got; the rate is another matter */
@@ -142,9 +142,9 @@ export function planCost(d: Design): PlanCost {
   });
   // the rest of the build: counted from the design, at the averages of cost-averages.ts or the owner's rate
   const es = Object.values(d.entities);
-  const put = (key: PlanRateKey, quantity: number, label?: string) => {
+  const put = (key: PlanRateKey, quantity: number, label?: string, rate?: { low: number; mid: number; high: number }) => {
     if (!(quantity > 0)) return;
-    const m = PLAN_AVERAGES[key];
+    const m = { ...PLAN_AVERAGES[key], ...rate };
     const own = d.allowances[key];
     const at = (dollars: number) => Math.round(quantity * dollars * 100);
     const cents = own ? Math.round(quantity * own.rateCents) : at(m.mid);
@@ -233,16 +233,25 @@ export function planCost(d: Design): PlanCost {
   put('plan.washer', kindOf('washer').length);
   put('plan.dryer', kindOf('dryer').length);
 
-  const cut = { door: 0, window: 0, large: 0, beam: 0 };
+  const cut = { door: 0, window: 0, large: 0 };
+  /** removed walls by their length in feet: a short one does not cost what a long one does */
+  const gone = new Map<number, number[]>();
   for (const e of es) {
-    if (e.kind === 'join') cut[!e.removal || e.removal.widthMm > BEAM_CUT_MM ? 'beam' : 'large']++;
+    if (e.kind === 'join') {
+      const [a, b] = [d.entities[e.a], d.entities[e.b]];
+      const c = a?.kind === 'container' && b?.kind === 'container' ? joinCut(a, b, e) : null;
+      const long = c ? c.to - c.from : (e.removal?.widthMm ?? BEAM_CUT_MM);
+      if (e.removal && e.removal.widthMm <= BEAM_CUT_MM) cut.large++;
+      else gone.set(Math.round(long / 304.8), [...(gone.get(Math.round(long / 304.8)) ?? []), long]);
+    }
     if (e.kind !== 'opening' || e.hostId === null || d.entities[e.hostId]?.kind !== 'container') continue;
     cut[e.widthMm >= LARGE_CUT_MM ? 'large' : OPENING_DEFS[e.type].kind === 'window' ? 'window' : 'door']++;
   }
   put('plan.cutDoor', cut.door);
   put('plan.cutWindow', cut.window);
   put('plan.cutLarge', cut.large);
-  put('plan.wallRemoved', cut.beam);
+  if (d.allowances['plan.wallRemoved']) put('plan.wallRemoved', sum([...gone.values()].map((x) => x.length)));
+  else for (const [ft, xs] of [...gone].sort((p, q) => q[0] - p[0])) put('plan.wallRemoved', xs.length, `${PLAN_AVERAGES['plan.wallRemoved'].label}, ${ft} ft long`, wallRemovedRate(sum(xs) / xs.length));
 
   if (boxes) {
     const system = d.foundation?.system ?? 'piers';
@@ -462,7 +471,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       out.push({
         heading: 'What each rate includes, and its sources',
         level: 2,
-        table: { columns: [col('i', 'Item', 22), col('w', 'Includes', 44), col('s', 'Sources', 44)], rows: known.map((r): Cell[] => [r.label, `${rateOf(r.key)!.includes}${rateOf(r.key)!.weak ? ` ${rateOf(r.key)!.weak}` : ''}`, rateOf(r.key)!.sources.map((s) => `${s.title.replace(/:.*/, '')} (${s.date})`).join('; ')]) },
+        table: { columns: [col('i', 'Item', 22), col('w', 'Includes', 44), col('s', 'Sources', 44)], rows: known.filter((r, i) => known.findIndex((q) => q.key === r.key) === i).map((r): Cell[] => [known.some((q) => q !== r && q.key === r.key) ? PLAN_AVERAGES[r.key as PlanRateKey].label : r.label, `${rateOf(r.key)!.includes}${rateOf(r.key)!.weak ? ` ${rateOf(r.key)!.weak}` : ''}`, rateOf(r.key)!.sources.map((s) => `${s.title.replace(/:.*/, '')} (${s.date})`).join('; ')]) },
       });
   }
   if (entered) {

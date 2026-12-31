@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MARKET_AVERAGES, SAMPLE_DESIGNS, defaultAllowances, emptyDesign, sampleDesign, starterFoundation, validateDesign, type Design } from '@contain3r/model/v4';
 import { computeTakeoffV2, plumbingPlan, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
-import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS } from '../src/cost-averages.js';
+import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, wallRemovedRate } from '../src/cost-averages.js';
 import { costByWork, costConfidence, costSections, planCost } from '../src/costs.js';
 import { buildPlans } from '../src/index.js';
 
@@ -213,11 +213,33 @@ it('an opening between containers wider than 8 ft costs what a removed wall cost
     const { removal: _r, ...j } = d.entities[id] as Extract<Design['entities'][string], { kind: 'join' }>;
     void _r;
     const c = planCost({ ...d, entities: { ...d.entities, [id]: widthMm === null ? j : { ...j, removal: { offsetMm: 600, widthMm, sillMm: 0, headMm: 2134 } } } });
-    return ['plan.wallRemoved', 'plan.cutLarge'].map((k) => c.rows.find((r) => r.key === k)?.quantity ?? 0);
+    return ['plan.wallRemoved', 'plan.cutLarge'].map((k) => c.rows.filter((r) => r.key === k).reduce((s, r) => s + r.quantity, 0));
   };
   const [walls, large] = n(null) as [number, number];
   expect(n(5000)).toEqual([walls, large]);
   expect(n(1829)).toEqual([walls - 1, large + 1]);
+});
+
+it('a removed wall is priced by its length, not all at one sum (brief of 2026-12-31, section 21)', () => {
+  const walls = (d: Design) => planCost(d).rows.filter((r) => r.key === 'plan.wallRemoved');
+  const d = SAMPLE_DESIGNS.map((s) => sampleDesign(s.id)!).find((x) => walls(x).length > 1)!;
+  const rows = walls(d);
+  const ft = (r: { label: string }) => Number(/, (\d+) ft long$/.exec(r.label)![1]);
+  expect(rows.map(ft)).toEqual([...rows.map(ft)].sort((a, b) => b - a));
+  for (const [i, r] of rows.entries()) {
+    expect(r.lowCents).toBeLessThan(r.cents);
+    expect(r.cents).toBeLessThan(r.highCents);
+    if (i) expect(r.rateCents).toBeLessThan(rows[i - 1]!.rateCents);
+  }
+  expect(wallRemovedRate(2438)).toEqual({ low: 3000, mid: 5500, high: 8000 });
+  expect(wallRemovedRate(12192).mid).toBe(14000);
+  expect(wallRemovedRate(20000).mid).toBe(14000);
+  // the owner's own rate is for each wall, whatever its length
+  const mine = walls({ ...d, allowances: { ...d.allowances, 'plan.wallRemoved': { rateCents: 1234500, source: 'own' } as never } });
+  expect(mine).toHaveLength(1);
+  expect(mine[0]).toMatchObject({ rateCents: 1234500, quantity: rows.reduce((n, r) => n + r.quantity, 0), own: true });
+  // its sources are named once
+  expect(JSON.stringify(costSections(planCost(d), null, 'Cost')).match(/taken at 8 ft/g)).toHaveLength(1);
 });
 
 describe('prices of a region (directive 2026-12-27 part 2, section 16.10)', () => {
