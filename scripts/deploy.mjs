@@ -151,6 +151,21 @@ const hasApi = (() => {
   }
 })();
 if (hasApi) {
+  // the service runs the server program of one folder, which need not be the checkout that is deployed: put the new one there
+  const runs = /argv\[\]=[^;]*?(\/[^\s;]*\/apps\/api\/dist)\/server\.mjs/.exec(execFileSync('systemctl', ['--user', 'show', 'contain3r-api.service', '-p', 'ExecStart', '--value'], { encoding: 'utf8' }))?.[1];
+  const built = join(ROOT, 'apps/api/dist');
+  if (!runs) {
+    console.error('The API service does not run an apps/api/dist/server.mjs, so its program cannot be replaced. Build number not recorded.');
+    process.exit(1);
+  }
+  if (runs !== built) {
+    await rm(`${runs}.new`, { recursive: true, force: true });
+    await cp(built, `${runs}.new`, { recursive: true });
+    await rm(`${runs}.old`, { recursive: true, force: true });
+    await rename(runs, `${runs}.old`);
+    await rename(`${runs}.new`, runs);
+    console.log(`API program put in ${runs}; the one before it is in ${runs}.old`);
+  }
   execFileSync('systemctl', ['--user', 'restart', 'contain3r-api.service'], { stdio: 'inherit' });
   let health = null;
   for (let i = 0; i < 30 && health?.version !== release.version; i++) {
