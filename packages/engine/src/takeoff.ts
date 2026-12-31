@@ -19,6 +19,7 @@ import {
   FURNITURE_DEFS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
+  type OutdoorEntity,
   WALL_DEFS,
   containerDims,
   deviceDef,
@@ -30,7 +31,7 @@ import {
   type Design,
   type Entity,
 } from '@contain3r/model/v4';
-import { containerRect, unionArea, wallLength } from '@contain3r/geometry';
+import { containerRect, outdoorFloor, unionArea, wallLength } from '@contain3r/geometry';
 
 export type QuantityUnit = 'ea' | 'lf' | 'sf';
 export type QuantityClass = 'design-quantity' | 'preliminary-engineering';
@@ -134,6 +135,7 @@ export class TakeoffEngine {
     this.lastLevelsRecomputed = 0;
     const agg = new Map<string, Contribution>();
     const perLevel = new Map<string, ContainerEntity[]>();
+    const floors: OutdoorEntity[] = [];
     let openings = 0;
     let doors = 0;
     let windows = 0;
@@ -150,7 +152,11 @@ export class TakeoffEngine {
         this.cache.set(e, c);
         this.lastRecomputed++;
       }
-      if (c) {
+      // a deck or patio is measured against the containers beside it, once these are all known
+      if (c && e.kind === 'outdoor' && c.unit !== 'ea' && OUTDOOR_DEFS[e.type].kind === 'deck') {
+        floors.push(e);
+        if (!agg.has(c.key)) agg.set(c.key, { ...c, q: 0 });
+      } else if (c) {
         const a = agg.get(c.key);
         if (a) a.q += c.q;
         else agg.set(c.key, { ...c });
@@ -181,6 +187,9 @@ export class TakeoffEngine {
           break;
       }
     }
+
+    const boxes = new Map([...perLevel].map(([id, cs]) => [id, cs.map(containerRect)]));
+    for (const e of floors) agg.get(`outdoor.${e.type}`)!.q += sqMmToSqFt(outdoorFloor(doc, e, boxes.get(e.levelId) ?? []).areaMm2);
 
     const levels: LevelSummary[] = [];
     let footprintMm2 = 0;

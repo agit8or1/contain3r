@@ -15,8 +15,8 @@
  * elsewhere; quantities that exclude courtyards say so.
  */
 import { containerDims, type ContainerEntity, type Design } from '@contain3r/model/v4';
-import { containersOnLevel, sharedFace, TOUCH_TOL } from './analysis.js';
-import { containerRect, type Rect } from './footprint.js';
+import { containersOnLevel, sharedFace, TOUCH_TOL, unionArea } from './analysis.js';
+import { containerRect, expand, type Rect } from './footprint.js';
 
 export interface Courtyard {
   /** stable within one design state: the level and the courtyard's lowest grid cell */
@@ -28,7 +28,7 @@ export interface Courtyard {
   rects: Rect[];
   /** containers whose walls face the courtyard */
   containerIds: string[];
-  /** the courtyard is one rectangle (its area equals its bounds) */
+  /** the courtyard is one rectangle */
   rectangular: boolean;
 }
 
@@ -187,11 +187,14 @@ export function envelope(d: Design, levelId: string, tol = TOUCH_TOL): Envelope 
     } else walls.push({ ...w });
   }
 
+  // the cells find what is a courtyard; its area is that between the walls as they stand, which the merged lines miss by a millimetre or two
+  const covered = unionArea(rects);
+  const exact = (cells: readonly Rect[]) => unionArea([...cells.map((c) => expand(c, tol)), ...rects]) - covered;
   const courtyards: Courtyard[] = yards.map((y) => {
     const bounds = { minX: y.minX, minY: y.minY, maxX: y.maxX, maxY: y.maxY };
     return {
       id: `${levelId}:courtyard:${y.first}`,
-      areaMm2: y.area,
+      areaMm2: exact(y.rects),
       perimeterMm: y.perim,
       bounds,
       rects: y.rects,
@@ -203,11 +206,9 @@ export function envelope(d: Design, levelId: string, tol = TOUCH_TOL): Envelope 
 
   let shared = 0;
   for (let a = 0; a < rects.length; a++) for (let b = a + 1; b < rects.length; b++) shared += sharedFace(rects[a]!, rects[b]!, tol)?.length ?? 0;
-  let gross = 0;
-  for (let i = 1; i < nx - 1; i++) for (let j = 1; j < ny - 1; j++) if (owner[i * ny + j] !== -1) gross += cw(i) * ch(j);
   return {
     levelId,
-    grossMm2: gross,
+    grossMm2: covered,
     bounds: { minX: xs[0]!, minY: ys[0]!, maxX: xs[xs.length - 1]!, maxY: ys[ys.length - 1]! },
     outerPerimeterMm: outer,
     courtyards,

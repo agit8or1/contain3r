@@ -64,6 +64,10 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   SERVICE_POINT_LABELS,
   servicePoints,
   wiringRuns,
+  AIR_STATES,
+  AIR_STATE_LABELS,
+  AIR_STATE_NOTES,
+  servedFloor,
 } from '@contain3r/engine';
 import { DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
@@ -440,7 +444,7 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['grossMm2', 'Gross floor area', 'Outside faces of the containers, floor by floor; what overlaps is counted once'],
   ['enclosedMm2', 'Enclosed, inside the steel', 'Interior walls included'],
   ['finishedMm2', 'Finished usable floor', 'All rooms, between the finished faces, less openings over stairs'],
-  ['conditionedMm2', 'Heated and cooled', 'Finished floor of the containers not marked as unheated'],
+  ['thermalMm2', 'Inside the insulated shell', 'Finished floor of the containers not marked as unheated (the thermal envelope); which rooms a unit serves is below'],
   ['habitableMm2', 'Habitable', 'Part of the finished floor: living, sleeping, eating, cooking and working, without the halls through these rooms'],
   ['circulationMm2', 'Halls and entries', 'Part of the finished floor: hallways, landings, mudrooms, and the halls through open rooms'],
   ['wetMm2', 'Bathrooms and laundry', 'Part of the finished floor'],
@@ -453,7 +457,7 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['shellMm2', 'Steel walls and linings', 'Gross floor area less the floor between the finishes'],
   ['stairVoidMm2', 'Open over stairs', 'Not usable floor'],
   ['courtyardMm2', 'Courtyards', 'Outside, enclosed by containers; not in any area above'],
-  ['deckMm2', 'Decks and patios', 'Outside'],
+  ['deckMm2', 'Decks and patios', 'Outside; where two lie over each other the ground is counted once'],
   ['patioMm2', 'Patios', 'Part of decks and patios'],
   ['terraceMm2', 'Roof terraces', 'Part of decks and patios: on the roof of the floor below'],
   ['coveredMm2', 'Under separate roofs', 'Outside, may lie over a deck'],
@@ -486,6 +490,11 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
     },
   };
 }
+/** The floor inside the shell by what serves it; nothing is called heated because its container is insulated. */
+function airRows(d: Design, levels: readonly string[], area: (mm2: number) => string): string[][] {
+  const f = servedFloor(d);
+  return AIR_STATES.filter((k) => f.total[k] > 0.5).map((k) => [`Heating and cooling: ${AIR_STATE_LABELS[k].toLowerCase()}`, `Part of the finished floor. ${AIR_STATE_NOTES[k]}`, ...(levels.length > 1 ? levels.map((l) => area(f.byLevel.get(l)![k])) : []), area(f.total[k])]);
+}
 /** How much of the lot the building covers: only with the size of the lot entered. */
 function coverageRow(s: Snapshot, d: Design, floors: number): string[] {
   const lot = Number(d.conditions?.lotSf?.value ?? 0) * 92903.04;
@@ -504,7 +513,13 @@ function measured(s: Snapshot, d: Design, len: (mm: number) => string): Section[
       paragraphs: [FINISH_NOTE[s.finishBasis], 'Measured from the outline of each space, never from the rectangle around it. The gross floor area is the finished floor, the interior walls, the openings over stairs and the steel walls with their linings, added together. The finished floor is the habitable floor, halls and entries, bathrooms and laundry, storage, equipment rooms and what has no use said, added together. The list of rooms says how much of each counts as habitable.'],
       table: {
         columns: [col('a', 'Area', 28), col('w', 'What it is', 60), ...(used.length > 1 ? used.map((l, n) => col(`l${n}`, l.name, 14)) : []), col('t', 'Whole building', 16)],
-        rows: AREAS.filter(([k]) => s.total[k] > 0.5 || ['finishedMm2', 'habitableMm2'].includes(k)).map(([k, label, what]) => [label, what, ...(used.length > 1 ? used.map((l) => (k === 'groundMm2' ? '' : area(l[k]))) : []), area(s.total[k])]).concat([coverageRow(s, d, used.length)]),
+        rows: [
+          ...AREAS.filter(([k]) => s.total[k] > 0.5 || ['finishedMm2', 'habitableMm2'].includes(k)).flatMap(([k, label, what]) => [
+            [label, what, ...(used.length > 1 ? used.map((l) => (k === 'groundMm2' ? '' : area(l[k]))) : []), area(s.total[k])],
+            ...(k === 'thermalMm2' ? airRows(d, used.map((l) => l.levelId), area) : []),
+          ]),
+          coverageRow(s, d, used.length),
+        ],
       },
     },
     {
@@ -1128,8 +1143,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Rooms heated and cooled',
         level: 2,
-        paragraphs: ['A unit or grille serves the room it is in. Air reaches the other rooms only through open doors: with the door closed they are not heated or cooled. A closed closet stays damp in a humid climate: a door that lets air through, or a grille, is for the contractor to choose.'],
-        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('u', 'Served by', 40)], rows: [...h.zones.map((z) => [at(z.room), z.name, z.marks.join(', ')]), ...h.indirect.map((z) => [at(z.room), z.name, 'No unit of its own'])] },
+        paragraphs: ['A unit or grille serves the room it is in. A room with only a door between it and a served room is listed as not served: with the door closed it is neither heated nor cooled. A closed closet stays damp in a humid climate: a door that lets air through, or a grille, is for the contractor to choose.'],
+        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('s', 'State', 24), col('u', 'Served by', 24), col('a', 'Finished floor', 14)], rows: servedFloor(d).rooms.map(({ room, state }) => [at(room.room), room.name, AIR_STATE_LABELS[state], h.zones.find((z) => z.room.key === room.key)?.marks.join(', ') ?? 'No unit of its own', formatArea(room.usableMm2, d.units)]) },
       });
     if (h.ends.length)
       sections.push({

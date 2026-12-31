@@ -3,6 +3,7 @@ export * from './footprint.js';
 export * from './spatial.js';
 export * from './snap.js';
 export * from './analysis.js';
+export * from './outdoor-floor.js';
 export * from './rooms.js';
 export * from './floor-use.js';
 export * from './envelope.js';

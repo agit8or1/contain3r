@@ -51,6 +51,7 @@ import {
   narrowestMm,
   openingHost,
   openingPlacement,
+  outdoorFloor,
   roomAt,
   sharedFace,
   spaceFloor,
@@ -357,7 +358,8 @@ export interface LevelAreas {
   partitionMm2: number;
   /** open to the floor below, over a stair */
   stairVoidMm2: number;
-  conditionedMm2: number;
+  /** rooms in containers that are insulated and not marked as unheated: the thermal envelope, not what a unit serves (served.ts) */
+  thermalMm2: number;
   habitableMm2: number;
   /** hallways, entries and mudrooms, and the halls through open rooms */
   circulationMm2: number;
@@ -751,7 +753,7 @@ function measure(d: Design): Snapshot {
       shellMm2: env.grossMm2 - floor,
       partitionMm2: partition,
       stairVoidMm2: stair,
-      conditionedMm2: sum(here, (r) => (r.conditioned ? r.usableMm2 : 0)),
+      thermalMm2: sum(here, (r) => (r.conditioned ? r.usableMm2 : 0)),
       habitableMm2: sum(here, (r) => floorClasses(r).habitable),
       circulationMm2: sum(here, (r) => floorClasses(r).circulation),
       storageMm2: sum(here, (r) => floorClasses(r).storage),
@@ -761,8 +763,8 @@ function measure(d: Design): Snapshot {
       furnishedMm2: sum(here, (r) => r.furnishedMm2),
       freeMm2: sum(here, (r) => Math.max(0, r.usableMm2 - r.furnishedMm2)),
       courtyardMm2: sum(env.courtyards, (y) => y.areaMm2),
-      deckMm2: outside(at('deck')),
-      patioMm2: outside(outdoor.filter((e) => e.levelId === l.id && e.type === 'patio').map((e) => entityRect(d, e)!)),
+      deckMm2: outside(outdoor.filter((e) => e.levelId === l.id && OUTDOOR_DEFS[e.type].kind === 'deck').map((e) => outdoorFloor(d, e, shells).rect)),
+      patioMm2: outside(outdoor.filter((e) => e.levelId === l.id && e.type === 'patio').map((e) => outdoorFloor(d, e, shells).rect)),
       terraceMm2: onRoof.length ? unionArea(onRoof) : 0,
       coveredMm2: outside(at('roof')),
       groundMm2: unionArea([...below, ...shells]) - unionArea(below),
@@ -771,7 +773,7 @@ function measure(d: Design): Snapshot {
   const total = levels.reduce<LevelAreas>((t, l) => {
     for (const k of Object.keys(t) as (keyof LevelAreas)[]) if (typeof t[k] === 'number') (t as unknown as Record<string, number>)[k]! += l[k] as number;
     return t;
-  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, conditionedMm2: 0, habitableMm2: 0, circulationMm2: 0, storageMm2: 0, mechanicalMm2: 0, wetMm2: 0, unknownMm2: 0, furnishedMm2: 0, freeMm2: 0, courtyardMm2: 0, deckMm2: 0, patioMm2: 0, terraceMm2: 0, coveredMm2: 0, groundMm2: 0 });
+  }, { levelId: '', name: 'Whole building', nominalMm2: 0, grossMm2: 0, enclosedMm2: 0, finishedMm2: 0, shellMm2: 0, partitionMm2: 0, stairVoidMm2: 0, thermalMm2: 0, habitableMm2: 0, circulationMm2: 0, storageMm2: 0, mechanicalMm2: 0, wetMm2: 0, unknownMm2: 0, furnishedMm2: 0, freeMm2: 0, courtyardMm2: 0, deckMm2: 0, patioMm2: 0, terraceMm2: 0, coveredMm2: 0, groundMm2: 0 });
 
   /* consistency */
   const say = printed(d);

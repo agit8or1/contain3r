@@ -20,7 +20,7 @@ import { openingUnitKey, openingUnitLabel } from '@contain3r/catalog';
 import {
   CONTAINER_SPECS,
   FURNITURE_DEFS,
-  OPENING_DEFS,
+  OPENING_DEFS, OUTDOOR_DEFS,
   MEMBER_ROLE_LABELS,
   PROJECT_ELEMENT,
   engineeredElements,
@@ -48,7 +48,7 @@ import {
   type WallEntity,
 } from '@contain3r/model/v4';
 import { frameWall, hostOfWall, type WallFrame } from '../framing.js';
-import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, sideNames, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
+import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, outdoorFloor, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, sideNames, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
 import { insulationAssemblyFor } from '../insulation.js';
 import { connectionFacts, cutGeometry, memberFacts } from '../structure.js';
 import { WEATHERPROOFING_BASIS, jointAssembly, penetrationAssembly, protectionAssembly, sealLabel, weatherproofingSurvey } from '../weatherproofing.js';
@@ -1103,19 +1103,23 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const slot = OUTDOOR_SLOT[e.type];
     if (!slot) continue;
     const { rs, deps } = use(e.id, [slot]);
+    // a floor is measured as in the area table; a roof as drawn, for it may lie over containers
+    const floor = OUTDOOR_DEFS[e.type].kind === 'deck' ? outdoorFloor(doc, e, grids.has(e.levelId) ? containers.filter((c) => c.levelId === e.levelId).map((c) => rect.get(c)!) : []) : null;
+    const [w, h] = floor ? [floor.rect.maxX - floor.rect.minX, floor.rect.maxY - floor.rect.minY] : [e.widthMm, e.depthMm];
+    const area = floor?.areaMm2 ?? w * h;
     out.push({
       key: `outdoor:${e.id}`,
       kind: 'outdoor',
       id: e.id,
       label: e.type,
       levelId: e.levelId,
-      deps: [e, ...deps],
+      deps: [e, w, h, area, ...deps],
       slots: rs,
       facts: () => ({
         values: {
-          A: fv(sf(e.widthMm * e.depthMm), 'sf', 'plan width × depth'),
-          long: fv(ft(Math.max(e.widthMm, e.depthMm)), 'ft', 'longer plan side'),
-          short: fv(ft(Math.min(e.widthMm, e.depthMm)), 'ft', 'shorter plan side'),
+          A: fv(sf(area), 'sf', floor && area < w * h - 1 ? 'plan width × depth, less what containers stand on' : 'plan width × depth'),
+          long: fv(ft(Math.max(w, h)), 'ft', 'longer plan side'),
+          short: fv(ft(Math.min(w, h)), 'ft', 'shorter plan side'),
         },
         sources: [{ entityId: e.id }],
         names: {},

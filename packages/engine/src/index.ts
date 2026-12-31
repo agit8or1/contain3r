@@ -39,6 +39,7 @@ export * from './live-place.js';
 export * from './service-points.js';
 export * from './device-places.js';
 export * from './hvac.js';
+export * from './served.js';
 export * from './plumbing.js';
 export * from './pipe-crossings.js';
 export * from './utilities.js';

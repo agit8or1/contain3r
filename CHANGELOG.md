@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Areas and heating plan: floor inside the insulated shell, floor with heating and cooling in the room, rooms served only through an opening without a door, rooms not served, rooms left unheated on purpose and rooms not decided yet are told apart, for each room and in total. The cost per square foot follows the same figures.
 - Checks: a door or cut-out drawn twice in the wall two containers share, once in each container, is pointed out, and Auto-Correct takes the spare cut-out away. One opening there already goes through both walls; the second was another entry in the steel schedule.
 - Sheet sizes under Quantities: the narrowest piece of board to cut and the shortest offcut to keep can be set for a project. The cutting diagrams, the number of sheets to buy and the build plans follow them, and the plans say which limits were used.
 - Build plans: the first page says what kind of document it is and what is open before building, by trade: foundation, steel around the openings, roof, waterproofing, insulation, electrical, plumbing, heating and cooling, and the drainage of a closed courtyard. The summary names the first open point of each.
@@ -344,6 +345,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- The whole finished floor was called heated and cooled when its containers were insulated, also rooms with no unit.
+- A patio or deck had up to three sizes in one set of plans. The area table, the takeoffs and the estimate now measure it in one place, to the container walls it was drawn against, and without what containers stand on.
+- Gross floor and courtyards were up to 2 mm off along a wall, so gross floor and the ground covered differed in a home of one floor.
 - Build plans: a long line on the first page goes on in the next line instead of running off the paper, and a heading no longer stands alone at the foot of a page when the first row of its table is tall.
 - Pinwheel home B: two doors between containers were drawn twice, as a door and as a cut-out in the same place, so their steel was counted and priced twice.
 - Checks: the ways through a home go around a squeeze where a wider way is about as long, so a narrow place is named only where it cannot well be avoided.
