@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText, type MarketAverage } from '@contain3r/model/v4';
-import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanRateKey } from '@contain3r/reports';
+import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanAverage } from '@contain3r/reports';
+import { CostChoices } from './CostChoices';
 import { resetAllowances, clearAllowance, setAllowanceRate } from '@contain3r/editor-core';
 import { SAMPLES, preloadSamples, type SampleInfo } from '../samples';
 import { money } from '../format';
@@ -222,8 +223,9 @@ export function AllowancesContent() {
   return (
     <>
       <div className="note warn" id="allowances-disclaimer">
-        <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER} The rates from “{PLAN_AVERAGES['plan.wiring'].label}” on were researched {PLAN_RESEARCHED} and are used in the build plans’ cost pages only.
+        <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER} The rates from “{PLAN_AVERAGES['plan.wiring'].label}” on were researched {PLAN_RESEARCHED} or on the day beside them, and are used in the build plans’ cost pages only.
       </div>
+      <CostChoices />
       <table className="qty" style={{ marginTop: 10 }} id="allowances-table">
         <thead>
           <tr>
@@ -236,7 +238,7 @@ export function AllowancesContent() {
         </thead>
         <tbody>
           {[...ALLOWANCE_KEYS, ...PLAN_RATE_KEYS].map((k) => {
-            const plan = (PLAN_AVERAGES as Readonly<Record<string, (typeof PLAN_AVERAGES)[PlanRateKey]>>)[k];
+            const plan = (PLAN_AVERAGES as Readonly<Record<string, PlanAverage>>)[k];
             const m: MarketAverage | undefined = plan ?? MARKET_AVERAGES[k];
             const own = s.doc.allowances[k];
             const a = plan ? { label: plan.label, unit: plan.unit, rateCents: own?.rateCents ?? Math.round(plan.mid * 100), source: own?.source ?? ('market-average' as const), updatedAt: own?.updatedAt } : own!;
@@ -268,7 +270,7 @@ export function AllowancesContent() {
                 </td>
                 <td>
                   <span className={`tag${a.source === 'user' ? ' user' : ''}`} data-role="source">
-                    {plan && !own ? `published average ${PLAN_RESEARCHED}` : allowanceSourceText({ source: a.source, ...(a.updatedAt ? { updatedAt: a.updatedAt } : {}) })}
+                    {plan && !own ? `published average ${plan.researched ?? PLAN_RESEARCHED}` : allowanceSourceText({ source: a.source, ...(a.updatedAt ? { updatedAt: a.updatedAt } : {}) })}
                   </span>
                 </td>
                 <td className="fine" data-role="market">

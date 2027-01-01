@@ -18,6 +18,7 @@ import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { costingSchema, type Costing } from './costing.js';
 import { ISSUE_KEY, ISSUE_LIMITS, issueMarkSchema, type IssueMark } from './issues.js';
 import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
 import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
@@ -805,6 +806,11 @@ export function validateDesign(input: unknown): ValidateResult {
       else kept[k] = p.data as IssueMark;
     }
     if (Object.keys(kept).length) design.issues = kept;
+  }
+  if (root.costing !== undefined) {
+    const p = costingSchema.safeParse(root.costing);
+    if (!p.success) warn('costing', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+    else if (Object.keys(p.data).length) design.costing = p.data as Costing;
   }
   if (root.quietAdvice !== undefined) {
     const all = Array.isArray(root.quietAdvice) ? root.quietAdvice : [];

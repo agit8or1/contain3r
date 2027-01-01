@@ -395,6 +395,8 @@ export interface Design {
   quietAdvice?: string[];
   /** What was decided about single findings of the design check, by the name of the finding (issues.ts); never takes one away. */
   issues?: Record<string, import('./issues.js').IssueMark>;
+  /** How the estimate is made: methods, level of finish, who does the work, overlaps settled (costing.ts). */
+  costing?: import('./costing.js').Costing;
   /** How easy the home has to be to get about in (access.ts); without it: not looked at. */
   access?: import('./access.js').AccessGoal;
   /** How large the people are who live here (body.ts); without it: not looked at. */

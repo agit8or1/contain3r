@@ -15,8 +15,8 @@ Written by `packages/reports/test/reference-home.test.ts` (`UPDATE_REPORT=1`) fr
 | Beds | 4 | 4 |
 | Finished floor | 1,762.2 sq ft | 1,757.3 sq ft |
 | Use of the floor, of 100 | 79 | 79 |
-| Estimated cost, from averages | $289,850 | $330,678 |
-| Range of the estimate | $145,928 to $505,366 | $165,107 to $580,702 |
+| Estimated cost, from averages | $324,009 | $372,900 |
+| Range of the estimate | $181,735 to $527,838 | $206,633 to $618,777 |
 
 The cost rises by what the first plan had left out (outlets, lights, heating, hot water, fans) and by two walls with doors for the beds that stood in the open room.
 

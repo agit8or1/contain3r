@@ -7,9 +7,10 @@
  * `weak`: few sources, or sources that disagree by about 2x or more. Never supplier prices or quotes.
  */
 import type { AllowanceUnit, MarketAverage, MarketSource } from '@contain3r/model/v4';
+import { FINISH_AVERAGES } from './costing/finish-averages.js';
 
 export const PLAN_RESEARCHED = '2026-12-23';
-export type PlanGroup = 'outside' | 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'roof' | 'fees';
+export type PlanGroup = 'outside' | 'inside' | 'electrical' | 'plumbing' | 'hvac' | 'kitchen' | 'steel' | 'base' | 'roof' | 'fees' | 'finish' | 'walls' | 'envelope' | 'shell' | 'during';
 export const PLAN_GROUPS: Readonly<Record<PlanGroup, string>> = {
   outside: 'Doors and windows',
   inside: 'Interior doors',
@@ -21,11 +22,18 @@ export const PLAN_GROUPS: Readonly<Record<PlanGroup, string>> = {
   base: 'Foundation, delivery and crane',
   roof: 'Roof covering and gutters',
   fees: 'Engineering, permits and utility connections',
+  finish: 'Interior finish',
+  walls: 'Interior walls',
+  envelope: 'Insulation',
+  shell: 'Outside walls',
+  during: 'While it is built',
 };
 export interface PlanAverage extends MarketAverage {
   label: string;
   unit: AllowanceUnit;
   group: PlanGroup;
+  /** when it was looked up, where that is not PLAN_RESEARCHED */
+  researched?: string;
 }
 
 const s = (title: string, url: string, date: string): MarketSource => ({ title, url: `https://${url}`, date });
@@ -58,10 +66,12 @@ const BATH_TODAY = s('Today’s Homeowner', 'todayshomeowner.com/bathroom/cost/b
 const a = (group: PlanGroup, label: string, unit: AllowanceUnit, low: number, high: number, mid: number, includes: string, figures: string, sources: MarketSource[], weak?: string): PlanAverage => ({
   group, label, unit, low, high, mid, includes, method: `Mean of the sources’ averages or midpoints (${figures}), rounded.`, sources, ...(weak ? { weak } : {}),
 });
+const later = (x: PlanAverage): PlanAverage => ({ ...x, researched: '2027-01-01' });
 const DISAGREE = 'The sources disagree widely.';
 
 const THUMB = (page: string) => s('Thumbtack', `www.thumbtack.com/p/${page}`, '2026-06-16');
 export const PLAN_AVERAGES = {
+  ...FINISH_AVERAGES,
   // looked up 2026-12-28; four other guides give no figure for exterior pairs
   'plan.doorFrench': a('outside', 'French door, exterior pair', 'ea', 1250, 6500, 3190, 'Exterior French doors, installed in an opening that is ready. The opening in the steel is counted apart.', '3,500; 2,875', [lc('french-door-cost-estimator-typical-prices-installation', '2026-10-04'), s('Bob Vila', 'www.bobvila.com/articles/cost-to-install-french-doors/', '2023-03-28')], 'Two sources only, and one does not say whether its figure is for a pair.'),
   'plan.doorInside': a('inside', 'Interior door, hinged', 'ea', 200, 940, 595, 'Prehung interior door about 30 to 34 × 80 in, installed. Not an exterior door.', '550; 667; 536; 620', [lc('cost-install-interior-prehung-door-complete-price', '2026-08-17'), hw('prehung_door'), fixr('install-interior-door', '2025-01-31'), THUMB('interior-door-installation-cost')]),
@@ -120,6 +130,23 @@ export const PLAN_AVERAGES = {
   'plan.electricService': a('fees', 'Electric connection', 'ea', 250, 15000, 3850, 'Connection to a line near the lot. A pole, transformer or long run costs much more.', '4,000; 7,500; 875; 3,000', [LC_UTIL, TP_UTIL, BV_CONT, CONEX_HOME], DISAGREE),
   'plan.waterService': a('fees', 'City water connection', 'ea', 1000, 12000, 3750, 'Main near the lot. Two guides put a well at about $8,750 instead.', '4,000; 3,500', [LC_UTIL, TP_UTIL]),
   'plan.sewerService': a('fees', 'City sewer connection', 'ea', 1420, 15000, 5900, 'Main near the lot. Five guides put a septic system at about $9,650 instead.', '5,000; 6,200; 3,464; 9,000', [LC_UTIL, TP_UTIL, ctb('septic-systems-vs-city-sewer'), s('Septic Tank Hub', 'www.septictankhub.com/blog/septic-vs-sewer/', '2026-04-16')], DISAGREE),
+  // looked up 2027-01-01 (docs/PRICE-RESEARCH-2027-01-01.md)
+  'plan.roughHalf': later(a('plumbing', 'Half bathroom pipes', 'ea', 1000, 3000, 2000, 'Supply, drain and vent pipes for a toilet and a basin. No fixtures.', 'the middle of 1,000 and 3,000', [lc('cost-rough-bathroom-plumbing-price', '2026')], 'One source only.')),
+  'plan.laundrySink': later(a('plumbing', 'Laundry, utility or bar sink', 'ea', 792, 1282, 1037, 'Laundry sink put on pipes that are there.', 'the middle of 792 and 1,282', [s('Homewyse', 'www.homewyse.com/services/cost_to_install_laundry_sink.html', '2026-05')], 'One source only, for a laundry sink.')),
+  'plan.tubShower': later(a('plumbing', 'Tub with shower', 'ea', 2990, 8150, 5570, 'Tub and shower in one, installed.', 'the middle of 2,990 and 8,150', [s('Modernize', 'modernize.com/?p=57601', '2026-10-30')], 'One source; another has 1,513 to 1,845 for a one-piece unit.')),
+  'plan.vanityWall': later(a('plumbing', 'Wall-hung basin', 'ea', 681, 2206, 1350, 'Basin on the wall, installed. What holds it in a container wall is not in it.', '1,310 to 1,390; range from the other source', [s('homeyou', 'www.homeyou.com/bathroom-vanity-installation-cost', '2026-12-07'), s('Fixr', 'fixr.com/comparisons/wall-hung-vs-floor-mounted-vanity', 'no date stated')])),
+  'plan.heaterHeatPump': later(a('plumbing', 'Water heater, heat pump', 'ea', 1800, 5000, 3250, 'About 50 gallons, installed.', 'the middle of the average range 2,500 to 4,000', [s('PickHVAC', 'www.pickhvac.com/heat-pump-water-heater-installation-cost/', '2025-07-02'), fixr('install-water-heater', '2026-01-27')])),
+  'plan.freshAir': later(a('hvac', 'Fresh air unit with heat recovery', 'ea', 1800, 4500, 3150, 'Unit, ducts and work in a new home.', 'the middle of 1,800 and 4,500; two others 1,900 to 2,500 and 1,200 to 8,000', [s('Rise', 'www.buildwithrise.com/stories/whole-home-erv-hrv-installation-cost-guide', '2026-12-16'), s('Trane', 'www.trane.com/residential/en/resources/blog/is-a-whole-house-ventilator-right-for-my-home/', '2026-05-15'), s('PickHVAC', 'www.pickhvac.com/erv-hrv-fresh-air-ventilation-system-cost-estimates/', '2026-05-22')])),
+  'plan.recessed': later(a('electrical', 'Recessed light', 'ea', 176, 529, 245, 'Light and work. The sources do not say how much of the wiring is in it.', '225; 245; 340', [ic('recessed-lighting-cost-guide', '2023'), fixr('recessed-lighting-installation', '2025-01-31'), s('homeyou', 'www.homeyou.com/recessed-lighting-installation-cost', '2026-09-24')])),
+  'plan.alarm': later(a('electrical', 'Smoke alarm, wired', 'ea', 70, 250, 112, 'Alarm and work. One that also warns of carbon monoxide costs more.', '112', [fixr('smoke-detector-installation', '2025-01-31'), lc('cost-install-smoke-detector-homewyse-prices-estimates', '2026')])),
+  'plan.groundCover': later(a('base', 'Ground cover under the containers', 'sf', 2, 4, 3, 'Sheet on the ground against moisture, laid.', 'the middle of 2 and 4', [tp('how-much-does-crawl-space-vapor-barrier-cost', '2026-10-30')], 'One source only. The sheet alone is $0.05 to $0.60.')),
+  'plan.survey': later(a('fees', 'Survey of the lot', 'ea', 1000, 2000, 1500, 'Survey for a new building.', 'the middle of 1,000 and 2,000', [toh('home-finances/land-survey-cost', '2026-04-06')])),
+  'plan.soilReport': later(a('fees', 'Soil test and report', 'ea', 1000, 5000, 2700, 'Borings and the report of a soil engineer.', '2,700', [s('Cost To Build House', 'www.costtobuildhouse.com/geotechnical-report-cost', '2026')], 'One source only.')),
+  'plan.septic': later(a('base', 'Septic system', 'ea', 3480, 11625, 7500, 'Tank and field of an ordinary system. Aerobic ones cost $10,000 to $20,000, difficult lots more.', '7,500', [toh('plumbing/septic-tank-installation', '2026-03-12')], 'One source only.')),
+  'plan.well': later(a('base', 'Well with pump and tank', 'ea', 8000, 25000, 15000, 'Drilling, pump and pressure tank. Depth decides the price.', '15,000', [lc('water-well-system-cost-drilling-pump-installation-prices', '2026'), toh('plumbing/well-installation-cost', '2026-03-30')], DISAGREE)),
+  'plan.toiletRent': later(a('during', 'Portable toilet, a month', 'ea', 75, 500, 150, 'Rent with weekly service.', 'the upper end of one guide, inside the range of the other', [s('RentalHawk', 'rentalhawk.com/equipment/portable-toilets/portable-toilets-cost-guide', '2026-02'), fixr('portable-toilets', '2025-01-31')])),
+  'plan.tempPower': later(a('during', 'Temporary power', 'ea', 1000, 4000, 2000, 'A temporary connection with its meter.', '2,000', [fixr('temporary-power', '2025-01-31')], 'One source only.')),
+  'plan.dumpster': later(a('during', 'Waste container, 20 yd, each time', 'ea', 345, 1362, 679, 'Rent, hauling and dump fee within its weight.', '679', [s('Dumpsters.com', 'www.dumpsters.com/pricing', '2026-09'), THUMB('dumpster-rental-prices')])),
 } as const satisfies Record<string, PlanAverage>;
 /**
  * Work every home may need that has no published average here: the owner enters one sum for each, from a quote or
@@ -129,7 +156,7 @@ export const OWN_SUMS = {
   'plan.sumSteel': { group: 'steel', label: 'Extra steel from the engineer', what: 'columns, beams and connections beyond the openings above' },
   'plan.sumSite': { group: 'base', label: 'Soil test and site work', what: 'clearing, grading, driveway, planting; land is not part of it' },
   'plan.sumDrainage': { group: 'base', label: 'Rain drainage around the home', what: 'it depends on the lot and the soil' },
-  'plan.sumOutside': { group: 'base', label: 'Outside paint or cladding, roof covering and gutters', what: 'no rate is on record' },
+  'plan.sumOutside': { group: 'base', label: 'Outside paint or cladding, roof covering and gutters', what: 'your own sum takes the place of the prices for paint, siding, roof covering and gutters' },
   'plan.sumFees': { group: 'fees', label: 'Impact fees and long utility runs', what: 'they depend on the authority and the lot' },
   'plan.sumTax': { group: 'fees', label: 'Sales tax', what: 'not added: the rates do not part materials from work' },
 } as const satisfies Readonly<Record<string, { group: PlanGroup; label: string; what: string }>>;

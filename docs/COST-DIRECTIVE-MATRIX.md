@@ -7,23 +7,23 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 6 | 78 | 1 |
-| testing | 7 | 77 | 1 |
-| verification | 84 | 0 | 1 |
+| implementation | 3 | 81 | 1 |
+| testing | 4 | 77 | 4 |
+| verification | 81 | 0 | 4 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
 | 1 | Audit the existing implementation | partial | open | open |
 | 2 | Reproduce the current build 107 example | done | done | done |
 | 3 | Rebuild the cost estimation engine | partial | partial | open |
-| 4 | Eliminate double counting | open | open | open |
-| 5 | Interior finishing overhaul | open | open | open |
+| 4 | Eliminate double counting | partial | done | done |
+| 5 | Interior finishing overhaul | partial | done | done |
 | 6 | Structural steel pricing overhaul | open | open | open |
 | 7 | Container purchasing options | partial | partial | open |
 | 8 | Regional and local pricing | partial | partial | open |
 | 9 | Pricing source quality | partial | partial | open |
 | 10 | Labor estimation | open | open | open |
-| 11 | DIY and owner-builder modes | open | open | open |
+| 11 | DIY and owner-builder modes | partial | done | done |
 | 12 | Materials and purchasing optimization | partial | partial | open |
 | 13 | Complete project cost categories | partial | partial | open |
 | 14 | Estimate presentation and accuracy | partial | partial | open |
@@ -115,24 +115,24 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 3 Rebuild the cost estimation engine
 
-- There: see section 78 of the R3 checklist: see section 22 of the directive of 2026-12-31 (cost estimation)
-- Missing, and remaining limits: owner-builder/contractor/hybrid scenarios, escalation, optional upgrades and owner-supplied split in the plan estimate; waste and tax only if entered
-- Files: none yet
-- Tests: none yet
+- There: every line says how its amount was got; the interior and the outside walls come from the material list
+- Missing, and remaining limits: the full record of each line (location, checked date, inclusions, overrides) as one export; one model for this and the project estimate
+- Files: `packages/reports/src/costs.ts`, `packages/reports/src/costing/interior.ts`
+- Tests: `packages/reports/test/cost-directive.test.ts`
 
 ## 4 Eliminate double counting
 
-- There: one code for a line priced twice in the project estimate (“double”); none in the estimate of the plans
-- Missing, and remaining limits: scopes of each price, overlaps found and shown, a way to settle each
-- Files: none yet
-- Tests: none yet
+- There: overlaps found and shown with the money at stake, settled by the owner, undone like any change: interior walls, casing, shower walls, recessed lights, engineer’s steel, delivery, deck over patio, percentages
+- Missing, and remaining limits: HVAC connections and contractors’ quotes with overhead in them; the project estimate has its own check
+- Files: `packages/reports/src/costing/overlaps.ts`, `apps/web/src/ui/CostChoices.tsx`
+- Tests: `packages/reports/test/cost-directive.test.ts`, `tests/e2e/cost-choices.spec.ts`
 
 ## 5 Interior finishing overhaul
 
-- There: the takeoff has board, paint, flooring, base, framing and insulation; the estimate ignores them and takes $40 a sq ft
-- Missing, and remaining limits: all of it
-- Files: none yet
-- Tests: none yet
+- There: framing, lining, insulation, board, paint, floors, tile, base and casing from the material list at sourced prices; the price for the floor as a choice and for comparison; six levels; floors and tile by what is chosen
+- Missing, and remaining limits: air sealing, subfloor repair, door paint, transition strips and primer have no price of their own (named); own specifications by own rates only
+- Files: `packages/reports/src/costing/interior.ts`, `packages/reports/src/costing/finish-averages.ts`, `packages/model/src/v4/costing.ts`
+- Tests: `packages/reports/test/cost-directive.test.ts`, `packages/reports/test/costs.test.ts`, `tests/e2e/cost-choices.spec.ts`
 
 ## 6 Structural steel pricing overhaul
 
@@ -157,10 +157,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 9 Pricing source quality
 
-- There: see section 82 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
-- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
-- Files: none yet
-- Tests: none yet
+- There: each price with title, address, date, what it includes, its method, weakness and the day it was read; the whole reading in docs/PRICE-RESEARCH-2027-01-01.md
+- Missing, and remaining limits: quality score, expiry and review dates, freshness limits, sample size
+- Files: `docs/PRICE-RESEARCH-2027-01-01.md`, `packages/reports/src/costing/finish-averages.ts`
+- Tests: `packages/reports/test/costs.test.ts`
 
 ## 10 Labor estimation
 
@@ -171,10 +171,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 11 DIY and owner-builder modes
 
-- There: none
-- Missing, and remaining limits: all of it
-- Files: none yet
-- Tests: none yet
+- There: contractors, part or most of the inside by the owner, or trade by trade; only the material is counted where a source prices it, otherwise the contractor’s price stays and is named
+- Missing, and remaining limits: owner’s hours, tools, rentals, value of own labor, schedule, prefabricated and materials-only ways
+- Files: `packages/model/src/v4/costing.ts`, `packages/reports/src/costs.ts`
+- Tests: `packages/reports/test/cost-directive.test.ts`, `tests/e2e/cost-choices.spec.ts`
 
 ## 12 Materials and purchasing optimization
 
@@ -185,10 +185,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 13 Complete project cost categories
 
-- There: see section 80 of the R3 checklist: see section 49 of the directive of 2026-12-31 (complete land development cost)
-- Missing, and remaining limits: land amount, closing, environmental, septic, well, architecture, security, temporary services, insurance, fencing, financing as lines; survey, clearing, grading, driveway, landscaping only lumped or unpriced; land/total-project/optional split
-- Files: none yet
-- Tests: none yet
+- There: outside walls, half bathrooms, lights, alarms, septic, well, survey and soil report have prices now; what has none is named
+- Missing, and remaining limits: a state for each category of the list; land, financing, insurance
+- Files: `packages/reports/src/costs.ts`, `packages/reports/src/cost-averages.ts`
+- Tests: `packages/reports/test/costs.test.ts`
 
 ## 14 Estimate presentation and accuracy
 
@@ -654,10 +654,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 80 Required cost regression tests
 
-- There: cost-directive.test.ts
-- Missing, and remaining limits: see the tests marked “todo” there
+- There: tests 1 to 19 and 22 in cost-directive.test.ts (5 by its amounts)
+- Missing, and remaining limits: 20: rankings; 21: kept estimates
 - Files: none yet
-- Tests: none yet
+- Tests: `packages/reports/test/cost-directive.test.ts`
 
 ## 81 Reference design acceptance test
 

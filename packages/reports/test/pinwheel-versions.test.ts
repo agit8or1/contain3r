@@ -62,9 +62,13 @@ describe('the pinwheel home and its versions', () => {
     expect(old.glass).toBeLessThan(0.07);
     for (const m of [a, b, c]) expect(m.glass, m.id).toBeGreaterThan(1.9 * old.glass);
   });
-  it('B cuts less steel and costs less than A by the same estimate', () => {
+  it('B cuts less steel than A; its openings cost less, and the lining of the walls it keeps takes that back', () => {
     expect(b.steelMm).toBeLessThan(a.steelMm);
-    expect(b.cost.totalCents).toBeLessThan(a.cost.totalCents);
+    const of = (c: typeof a.cost, re: RegExp) => c.rows.filter((r) => re.test(r.key)).reduce((t, r) => t + r.cents, 0);
+    const inside = /^plan\.fin(Lining|Board(Wall|Ceiling)|Paint)/;
+    expect(of(b.cost, /^plan\.(cut|wallRemoved)/)).toBeLessThan(of(a.cost, /^plan\.(cut|wallRemoved)/));
+    expect(of(b.cost, inside)).toBeGreaterThan(of(a.cost, inside));
+    expect(Math.abs(b.cost.totalCents / a.cost.totalCents - 1)).toBeLessThan(0.01);
   });
   it('“less steel cut” is a fact: B takes out at least 15% less than the first drawing, in area and in the length along the walls', () => {
     const [was, now] = [steelMeasure(old.d), steelMeasure(b.d)];

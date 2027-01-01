@@ -5,6 +5,10 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The estimate counts the interior part by part from the material list: framing, lining, insulation, drywall, paint, floors, tile, base and casing, each at its own published price with sources. The one price for each square foot of floor can still be chosen, for comparison or instead; the two are never both in the total. Existing homes get another total by this; stored estimates stay as they were.
+- The estimate has prices for work that it only named before: outside paint, siding, battens and house wrap, half bathroom pipes, recessed lights, wired alarms, fresh air units, heat-pump water heaters, utility sinks, wall-hung basins, tubs with shower, ground cover, septic systems, wells, and the survey and soil report.
+- Quantities → Rates of the estimate: choose how the interior is counted, the level of finish and who does the work. With your own work only the material is counted, where a source gives its price.
+- Prices that have, or may have, the same work in them are found and shown with the money it is about. You settle each one; nothing is taken off by itself.
 - Notes on findings: give one to a professional, put it off with a reason, or say with evidence that it does not apply. The history stays, the plans print it, and a note never takes a safety finding away.
 - The list of findings says how many things there are to settle, and how many only follow from another.
 - Plans on A2 and A0 sheets.

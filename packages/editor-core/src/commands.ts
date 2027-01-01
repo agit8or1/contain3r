@@ -160,7 +160,9 @@ import { inText,
   type JoinRemoval, foundationBasis, recorded, upliftBasis
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
-import { ISSUE_KEY, ISSUE_LIMITS, ISSUE_STATES, clearProblem, issueWants, type DeviceEntity, type IssueState, type OpeningClear } from '@contain3r/model/v4';
+import { ISSUE_KEY, ISSUE_LIMITS, ISSUE_STATES,
+  costingSchema,
+  type Costing, clearProblem, issueWants, type DeviceEntity, type IssueState, type OpeningClear } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -1406,6 +1408,21 @@ export function setIssue(id: string, about: { rule: string; text: string }, e: {
       }
       if (Object.keys(all).length) d.issues = all;
       else delete d.issues;
+    },
+  };
+}
+
+/** Choose how the estimate is made; a value of undefined takes the choice back. */
+export function setCosting(change: { [K in keyof Costing]?: Costing[K] | undefined }, label = 'Change how the estimate is made'): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      const next = { ...d.costing, ...change } as Record<string, unknown>;
+      for (const [k, v] of Object.entries(next)) if (v === undefined || (v && typeof v === 'object' && !Object.keys(v).length)) delete next[k];
+      const r = costingSchema.safeParse(next);
+      if (!r.success) throw new CommandError('this cannot be read: enter amounts of zero or more');
+      if (Object.keys(r.data).length) d.costing = r.data as Costing;
+      else delete d.costing;
     },
   };
 }

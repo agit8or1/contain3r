@@ -1,0 +1,75 @@
+/**
+ * Published prices for the parts of the interior and the envelope (cost directive of 2027-01-01, sections 5 and 9),
+ * read on 2027-01-01; the whole reading, with what was turned down and why, is in docs/PRICE-RESEARCH-2027-01-01.md.
+ * Each is for work with its material, for the quantity in place: the sources count waste in their price, so none is
+ * added. `bare` is the material alone, where a source gives it: for work the owner does. Never quotes.
+ */
+import type { AllowanceUnit, MarketAverage, MarketSource, WorkTrade } from '@contain3r/model/v4';
+
+export const FINISH_RESEARCHED = '2027-01-01';
+export type FinishGroup = 'finish' | 'walls' | 'envelope' | 'shell';
+export interface FinishAverage extends MarketAverage {
+  label: string;
+  unit: AllowanceUnit;
+  group: FinishGroup;
+  trade: WorkTrade;
+  researched: string;
+  /** the material alone, dollars a unit, and where that is from */
+  bare?: { low: number; mid: number; high: number; from: string };
+}
+const s = (title: string, url: string, date: string): MarketSource => ({ title, url: `https://${url}`, date });
+const hw = (page: string) => s('Homewyse', `www.homewyse.com/services/cost_to_${page}.html`, '2026-05');
+const NED = s('Nedes Estimating', 'nedesestimating.com/drywall-installation-cost/', '2026-06-25');
+const IT = s('Inspect and Test', 'inspectandtest.net/guides/drywall-installation-cost/', '2026-11-26');
+const EST = s('USA Estimators', 'estimators.us/drywall-installation-cost/', '2026-11-23');
+const TOH_P = s('This Old House', 'www.thisoldhouse.com/painting/interior-painting-cost', '2026-04-20');
+const MOD_F = s('Modernize', 'modernize.com/flooring/installation-cost', '2026-08-12');
+const BD = s('BuildDirect', 'www.builddirect.com/blogs/expert-advice-on-flooring/how-much-does-new-flooring-cost', '2026-08-18');
+const TP_B = s('ThePricer', 'www.thepricer.org/baseboards-cost/', '2026-10-05');
+const LC_T = s('LatestCost', 'latestcost.com/trim-price-per-foot-materials-installation/', '2026-09-30');
+const MOD_I = s('Modernize', 'modernize.com/insulation/cost-guide', '2026-08-12');
+const ONE = 'One source only.';
+
+const f = (group: FinishGroup, trade: WorkTrade, label: string, unit: AllowanceUnit, [low, mid, high]: readonly [number, number, number], includes: string, method: string, sources: MarketSource[], more: { weak?: string; bare?: FinishAverage['bare'] } = {}): FinishAverage => ({
+  group, trade, label, unit, low, mid, high, includes, method, sources, researched: FINISH_RESEARCHED, ...more,
+});
+const bare = (low: number, high: number, from: string, mid = (low + high) / 2) => ({ low, mid, high, from });
+const MEANS = 'Means of the sources’ low ends, middles and high ends';
+
+export const FINISH_AVERAGES = {
+  'plan.finPartition': f('walls', 'framing', 'Interior wall framing, wood studs', 'sf', [3.88, 5.25, 6.62], 'Studs at 16 in, plates, blocking and fasteners, by the area of the wall. No board, no paint.', 'The low and high of one guide, and their middle.', [hw('frame_interior_wall')], { weak: ONE }),
+  'plan.finPartitionSteel': f('walls', 'framing', 'Interior wall framing, steel studs', 'sf', [3.75, 4.88, 6], 'Light steel studs and track that carry no load, by the area of the wall. No board, no paint.', `${MEANS} (3.50 to 5; 4 to 7).`, [s('Today’s Homeowner', 'todayshomeowner.com/general/cost/how-much-do-metal-studs-cost/', '2025-09-03'), s('ThePricer', 'www.thepricer.org/metal-framing-cost/', '2026-11-08')], { bare: bare(2, 2.5, 'Today’s Homeowner, steel studs, material only') }),
+  'plan.finLining': f('finish', 'framing', 'Furring on outside walls', 'sf', [2.69, 2.95, 3.21], 'Wood strips fixed to the wall for the board, by the area of the wall. How they are held without drilling the steel is not in it.', 'The low and high of one guide, and their middle. It is for strips on an ordinary wall.', [hw('install_furring')], { weak: ONE }),
+  'plan.finLiningSteel': f('finish', 'framing', 'Stud lining on outside walls', 'sf', [3.75, 4.88, 6], 'A frame of light studs in front of the steel, by the area of the wall.', `${MEANS} for light steel studs (3.50 to 5; 4 to 7).`, [s('Today’s Homeowner', 'todayshomeowner.com/general/cost/how-much-do-metal-studs-cost/', '2025-09-03'), s('ThePricer', 'www.thepricer.org/metal-framing-cost/', '2026-11-08')], { bare: bare(2, 2.5, 'Today’s Homeowner, steel studs, material only') }),
+  'plan.finCeilingFrame': f('finish', 'framing', 'Furring on ceilings', 'sf', [2.69, 2.95, 3.21], 'Wood strips on the ceiling for the board.', 'No guide read prices this for a ceiling: this is the price for a wall. Work overhead can cost more.', [hw('install_furring')], { weak: 'The price for a wall, for want of one for a ceiling.' }),
+  'plan.finBoardWall': f('finish', 'drywall', 'Drywall on walls, hung, taped and smooth', 'sf', [1.84, 2.51, 3.17], 'Board, fasteners, tape, compound and corner bead with the work, ready to paint. By the area of the board.', `${MEANS} (2.26 to 2.69; 1.60 to 3.75; 1.50 to 2.75; 2 to 3.50).`, [hw('install_drywall'), EST, NED, IT], { bare: bare(0.5, 0.85, 'USA Estimators, materials') }),
+  'plan.finBoardCeiling': f('finish', 'drywall', 'Drywall on ceilings, hung, taped and smooth', 'sf', [2.25, 3.38, 4.5], 'Board, fasteners, tape and compound with the work, ready to paint.', `${MEANS} (2 to 4.50; 2.50 to 4.50).`, [NED, IT], { bare: bare(0.5, 0.85, 'USA Estimators, materials') }),
+  'plan.finPaintWall': f('finish', 'painting', 'Painting walls', 'sf', [1.15, 1.77, 2.39], 'Two coats with the work, by the area painted. A coat of primer of its own on new board may cost extra.', `${MEANS} (1.29 to 2.78; 1 to 2).`, [hw('paint_wall'), TOH_P], { bare: bare(0.45, 0.69, 'this price less the labor LatestCost gives (0.70, 1.10, 1.70)', 0.67) }),
+  'plan.finPaintCeiling': f('finish', 'painting', 'Painting ceilings', 'sf', [1, 1.75, 2.5], 'Paint and work, by the area painted.', 'The low and high of one guide, and their middle.', [TOH_P], { weak: ONE, bare: bare(0.3, 0.8, 'this price less the labor LatestCost gives (0.70, 1.10, 1.70)', 0.65) }),
+  'plan.finFloorLaminate': f('finish', 'flooring', 'Laminate floor', 'sf', [5.3, 8.95, 12.6], 'Boards and work. One source has the underlayment in its price.', `${MEANS} (6.91 to 11.81; 5 to 12; 4 to 14).`, [hw('install_laminate_flooring'), BD, MOD_F], { bare: bare(2.47, 4.59, 'BuildDirect, material') }),
+  'plan.finFloorVinyl': f('finish', 'flooring', 'Vinyl plank floor', 'sf', [4.5, 9.25, 14], 'Planks and work.', `${MEANS} (5 to 12; 4 to 16).`, [BD, MOD_F], { bare: bare(2.45, 5.79, 'BuildDirect, material') }),
+  'plan.finFloorSheet': f('finish', 'flooring', 'Sheet vinyl floor', 'sf', [2.89, 5.26, 7.63], 'Sheet vinyl and work.', `${MEANS} (3.78 to 5.25; 2 to 10).`, [hw('install_sheet_vinyl_flooring'), MOD_F]),
+  'plan.finFloorTile': f('finish', 'tile', 'Tile floor', 'sf', [13.19, 19.4, 25.61], 'Ceramic or porcelain tile with the work; one source has the backer board in its price.', `${MEANS} (16.38 to 20.21; 10 to 31).`, [hw('install_tile_floor'), MOD_F]),
+  'plan.finShowerTile': f('finish', 'tile', 'Tile in the shower', 'sf', [11.48, 18.3, 30], 'Ceramic tile on the walls with the work. Stone and mosaics cost more.', 'Low: the lower guide for wall tile. Typical: the middle of 19.30 and 17.30. High: the upper end of the third source.', [hw('install_wall_tile'), hw('install_bathroom_ceramic_tile'), s('This Old House', 'www.thisoldhouse.com/bathrooms/shower-tile-installation', '2025-12-12'), s('Inch Calculator', 'www.inchcalculator.com/cost-to-tile-shower/', '2023-07-18')]),
+  'plan.finShowerSeal': f('finish', 'tile', 'Waterproofing behind the shower tile', 'sf', [1, 2.5, 4], 'What it adds to the price of the tile.', 'The low and high of one guide, and their middle. Another gives $4 to $15.', [s('This Old House', 'www.thisoldhouse.com/bathrooms/shower-remodel-cost', '2026-06-01')], { weak: 'The sources disagree by several times.' }),
+  'plan.finBacksplash': f('finish', 'tile', 'Tile behind the counter', 'sf', [11.48, 18.3, 30], 'Ceramic tile on a wall with the work.', 'The price of tile on a shower wall, of the same sources.', [hw('install_wall_tile'), hw('install_bathroom_ceramic_tile'), s('This Old House', 'www.thisoldhouse.com/bathrooms/shower-tile-installation', '2025-12-12')]),
+  'plan.finBase': f('finish', 'trim', 'Baseboard, fitted and painted', 'lf', [7.64, 12.74, 18.84], 'Board and work (about 9.45) and its paint (about 3.30).', `${MEANS} for fitting (8.96 to 13.71; 6 to 14; 3 to 14) and for painting (2.30 to 4.88; 1 to 5). Another source’s whole jobs come to $5 to $7 a foot for 160 ft: long runs can cost less.`, [hw('install_baseboard'), TP_B, LC_T, hw('paint_baseboards')], { weak: 'The sources disagree widely.', bare: bare(1.44, 1.44, 'ThePricer, a primed board at a store, without paint') }),
+  'plan.finCasingDoor': f('finish', 'trim', 'Casing round doors, fitted and painted', 'lf', [7.56, 12.02, 18.46], 'Casing and work (about 9.50) and its paint (about 2.50).', `${MEANS} for fitting (7.92 to 12.14; 4 to 18), and one source for painting (1.60 to 3.39).`, [hw('install_door_casing'), LC_T, hw('paint_trim_molding')]),
+  'plan.finCasingWindow': f('finish', 'trim', 'Casing round windows, fitted and painted', 'lf', [8.57, 13.3, 20.02], 'Casing and work (about 10.80) and its paint (about 2.50).', `${MEANS} for fitting (9.94 to 15.26; 4 to 18), and one source for painting (1.60 to 3.39).`, [hw('install_window_casing'), LC_T, hw('paint_trim_molding')]),
+  'plan.finBoardFoam': f('envelope', 'insulation', 'Insulation board, the first inch', 'sf', [2.26, 3.02, 3.77], 'Foam board of 1 in with the work.', 'The low and high of one guide, and their middle.', [hw('install_rigid_insulation')], { weak: ONE }),
+  'plan.finBoardMore': f('envelope', 'insulation', 'Insulation board, each further inch', 'sf', [0.25, 1.13, 2], 'Thicker board on work already counted: one square foot, one inch thick.', 'The low and high of one guide for foam by the board foot, and their middle. It does not say whether work is in it.', [MOD_I], { weak: 'One source, and it does not say what is in the price.' }),
+  'plan.finBattWool': f('envelope', 'insulation', 'Mineral wool batts', 'sf', [1.4, 1.75, 2.1], 'Batts; the source does not say whether work is in the price.', 'The low and high of one guide, and their middle.', [MOD_I], { weak: 'One source, and it does not say what is in the price.' }),
+  'plan.finBattGlass': f('envelope', 'insulation', 'Fiberglass batts', 'sf', [1.67, 2.22, 2.76], 'Batts of R-11 with the work. Thicker ones cost more.', 'The low and high of one guide for R-11, and their middle; no source read has a price for R-13 or R-15.', [hw('install_batt_wall_insulation')], { weak: ONE }),
+  'plan.finFoam': f('envelope', 'insulation', 'Closed-cell spray foam', 'sf', [1.13, 1.66, 2.2], 'Foam and work for one square foot, one inch thick. The least charge for a small job is not in it.', `${MEANS} (1 to 1.50; 1.25 to 2.90).`, [s('Modernize', 'modernize.com/insulation/types/spray-foam', '2026-08-12'), s('This Old House', 'www.thisoldhouse.com/roofing/spray-foam-insulation-cost', '2026-11-12')]),
+  'plan.finFloorHardwood': f('finish', 'flooring', 'Hardwood floor', 'sf', [6, 12, 18], 'Hardwood boards and work.', 'The low and high of one guide, and their middle; another has 13.19 to 16.72 for red oak with underlayment.', [s('This Old House', 'www.thisoldhouse.com/flooring/hardwood-flooring-cost', '2026-06-05'), hw('install_hardwood_floor')]),
+  'plan.finFloorCarpet': f('finish', 'flooring', 'Carpet', 'sf', [3, 5.5, 8], 'Carpet, pad and work.', 'What most pay after one guide, and its middle; another has 5.27 to 7.72 with the pad.', [s('Modernize', 'modernize.com/flooring/carpet', '2026-11-19'), hw('install_carpet')]),
+  'plan.finFloorSeal': f('finish', 'flooring', 'Sealer on a concrete floor', 'sf', [0.85, 0.97, 1.6], 'Sealer and work on concrete that is there. The concrete is not in it.', 'Low and high of one guide, typical the middle of another (0.89 to 1.04).', [hw('apply_penetrating_concrete_sealer'), s('Bob Vila', 'www.bobvila.com/articles/polished-concrete-floor-cost/', '2022-11-30')]),
+  'plan.outSidingCement': f('shell', 'exterior', 'Fiber cement siding', 'sf', [5, 9, 14.69], 'Siding and work, by the area of the wall. How it is held through insulation outside the steel is not in it.', 'Low of one guide, the average another states, high of a third.', [s('Fixr', 'www.fixr.com/costs/siding-replacement', '2026-01-23'), s('This Old House', 'www.thisoldhouse.com/siding/siding-replacement-cost', '2026-12-09'), hw('install_fiber_cement_siding')], { bare: bare(5.37, 5.37, 'This Old House, material') }),
+  'plan.outSidingVinyl': f('shell', 'exterior', 'Vinyl siding', 'sf', [3, 6.13, 12.51], 'Siding and work, by the area of the wall.', 'Low of one guide, the average another states, high of a third.', [s('Fixr', 'www.fixr.com/costs/siding-replacement', '2026-01-23'), s('This Old House', 'www.thisoldhouse.com/siding/siding-replacement-cost', '2026-12-09'), hw('install_vinyl_siding')], { bare: bare(3.16, 3.16, 'This Old House, material') }),
+  'plan.outSidingMetal': f('shell', 'exterior', 'Metal siding', 'sf', [4, 11.75, 16], 'Metal panels and work, by the area of the wall.', 'Low and high of one guide, typical the middle of another (8.82 to 14.67).', [s('Fixr', 'www.fixr.com/costs/metal-siding-installation', '2026-04-02'), hw('install_metal_siding')]),
+  'plan.outSidingWood': f('shell', 'exterior', 'Wood siding', 'sf', [4, 9, 16.4], 'Boards and work, by the area of the wall.', 'The average and the low one guide states, high of another.', [s('Fixr', 'www.fixr.com/costs/wood-siding-installation', '2026-03-20'), hw('install_wood_siding')]),
+  'plan.outPaint': f('shell', 'exterior', 'Painting the steel outside', 'sf', [1.5, 3.14, 4.2], 'Paint and work, by the flat area of the wall. Blasting and rust repair are not in it, and the folds of the steel take more paint.', 'Low of one guide for metal siding, typical the middle of another (2.10 to 4.17), high of a third.', [hw('paint_aluminum_siding'), s('This Old House', 'www.thisoldhouse.com/painting/exterior-painting-cost', '2026-03-06'), s('LatestCost', 'latestcost.com/how-much-does-it-cost-paint-metal-siding/', '2026')]),
+  'plan.outWrap': f('shell', 'exterior', 'Air and water barrier on walls', 'sf', [0.5, 0.78, 1], 'House wrap and work. Sheets that stick, and liquid ones, cost more.', 'Low and high of one guide, typical the middle of another (0.70 to 0.86).', [s('This Old House', 'www.thisoldhouse.com/siding/siding-replacement-cost', '2026-12-09'), hw('install_house_wrap')]),
+  'plan.outBattens': f('shell', 'exterior', 'Battens behind the siding', 'sf', [2.69, 2.95, 3.21], 'Wood strips and work, by the area of the wall. Vents and insect screen are not in it.', 'The low and high of one guide for furring, and their middle.', [hw('install_furring')], { weak: 'One source, and it is for ordinary furring.' }),
+} as const satisfies Record<string, FinishAverage>;
+export type FinishRateKey = keyof typeof FINISH_AVERAGES;

@@ -36,34 +36,53 @@
    "implementation": "partial",
    "testing": "partial",
    "verification": "open",
-   "existing": "see section 78 of the R3 checklist: see section 22 of the directive of 2026-12-31 (cost estimation)",
-   "missing": "owner-builder/contractor/hybrid scenarios, escalation, optional upgrades and owner-supplied split in the plan estimate; waste and tax only if entered",
-   "files": [],
-   "tests": []
+   "existing": "every line says how its amount was got; the interior and the outside walls come from the material list",
+   "missing": "the full record of each line (location, checked date, inclusions, overrides) as one export; one model for this and the project estimate",
+   "files": [
+    "packages/reports/src/costs.ts",
+    "packages/reports/src/costing/interior.ts"
+   ],
+   "tests": [
+    "packages/reports/test/cost-directive.test.ts"
+   ]
   },
   {
    "section": 4,
    "title": "Eliminate double counting",
    "line": 235,
-   "implementation": "open",
-   "testing": "open",
-   "verification": "open",
-   "existing": "one code for a line priced twice in the project estimate (“double”); none in the estimate of the plans",
-   "missing": "scopes of each price, overlaps found and shown, a way to settle each",
-   "files": [],
-   "tests": []
+   "implementation": "partial",
+   "testing": "done",
+   "verification": "done",
+   "existing": "overlaps found and shown with the money at stake, settled by the owner, undone like any change: interior walls, casing, shower walls, recessed lights, engineer’s steel, delivery, deck over patio, percentages",
+   "missing": "HVAC connections and contractors’ quotes with overhead in them; the project estimate has its own check",
+   "files": [
+    "packages/reports/src/costing/overlaps.ts",
+    "apps/web/src/ui/CostChoices.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/cost-directive.test.ts",
+    "tests/e2e/cost-choices.spec.ts"
+   ]
   },
   {
    "section": 5,
    "title": "Interior finishing overhaul",
    "line": 294,
-   "implementation": "open",
-   "testing": "open",
-   "verification": "open",
-   "existing": "the takeoff has board, paint, flooring, base, framing and insulation; the estimate ignores them and takes $40 a sq ft",
-   "missing": "all of it",
-   "files": [],
-   "tests": []
+   "implementation": "partial",
+   "testing": "done",
+   "verification": "done",
+   "existing": "framing, lining, insulation, board, paint, floors, tile, base and casing from the material list at sourced prices; the price for the floor as a choice and for comparison; six levels; floors and tile by what is chosen",
+   "missing": "air sealing, subfloor repair, door paint, transition strips and primer have no price of their own (named); own specifications by own rates only",
+   "files": [
+    "packages/reports/src/costing/interior.ts",
+    "packages/reports/src/costing/finish-averages.ts",
+    "packages/model/src/v4/costing.ts"
+   ],
+   "tests": [
+    "packages/reports/test/cost-directive.test.ts",
+    "packages/reports/test/costs.test.ts",
+    "tests/e2e/cost-choices.spec.ts"
+   ]
   },
   {
    "section": 6,
@@ -108,10 +127,15 @@
    "implementation": "partial",
    "testing": "partial",
    "verification": "open",
-   "existing": "see section 82 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)",
-   "missing": "order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)",
-   "files": [],
-   "tests": []
+   "existing": "each price with title, address, date, what it includes, its method, weakness and the day it was read; the whole reading in docs/PRICE-RESEARCH-2027-01-01.md",
+   "missing": "quality score, expiry and review dates, freshness limits, sample size",
+   "files": [
+    "docs/PRICE-RESEARCH-2027-01-01.md",
+    "packages/reports/src/costing/finish-averages.ts"
+   ],
+   "tests": [
+    "packages/reports/test/costs.test.ts"
+   ]
   },
   {
    "section": 10,
@@ -129,13 +153,19 @@
    "section": 11,
    "title": "DIY and owner-builder modes",
    "line": 659,
-   "implementation": "open",
-   "testing": "open",
-   "verification": "open",
-   "existing": "none",
-   "missing": "all of it",
-   "files": [],
-   "tests": []
+   "implementation": "partial",
+   "testing": "done",
+   "verification": "done",
+   "existing": "contractors, part or most of the inside by the owner, or trade by trade; only the material is counted where a source prices it, otherwise the contractor’s price stays and is named",
+   "missing": "owner’s hours, tools, rentals, value of own labor, schedule, prefabricated and materials-only ways",
+   "files": [
+    "packages/model/src/v4/costing.ts",
+    "packages/reports/src/costs.ts"
+   ],
+   "tests": [
+    "packages/reports/test/cost-directive.test.ts",
+    "tests/e2e/cost-choices.spec.ts"
+   ]
   },
   {
    "section": 12,
@@ -156,10 +186,15 @@
    "implementation": "partial",
    "testing": "partial",
    "verification": "open",
-   "existing": "see section 80 of the R3 checklist: see section 49 of the directive of 2026-12-31 (complete land development cost)",
-   "missing": "land amount, closing, environmental, septic, well, architecture, security, temporary services, insurance, fencing, financing as lines; survey, clearing, grading, driveway, landscaping only lumped or unpriced; land/total-project/optional split",
-   "files": [],
-   "tests": []
+   "existing": "outside walls, half bathrooms, lights, alarms, septic, well, survey and soil report have prices now; what has none is named",
+   "missing": "a state for each category of the list; land, financing, insurance",
+   "files": [
+    "packages/reports/src/costs.ts",
+    "packages/reports/src/cost-averages.ts"
+   ],
+   "tests": [
+    "packages/reports/test/costs.test.ts"
+   ]
   },
   {
    "section": 14,
@@ -960,10 +995,12 @@
    "implementation": "partial",
    "testing": "partial",
    "verification": "open",
-   "existing": "cost-directive.test.ts",
-   "missing": "see the tests marked “todo” there",
+   "existing": "tests 1 to 19 and 22 in cost-directive.test.ts (5 by its amounts)",
+   "missing": "20: rankings; 21: kept estimates",
    "files": [],
-   "tests": []
+   "tests": [
+    "packages/reports/test/cost-directive.test.ts"
+   ]
   },
   {
    "section": 81,

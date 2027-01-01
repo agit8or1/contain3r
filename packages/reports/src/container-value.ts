@@ -44,7 +44,7 @@ export function containerValues(d: Design, c: PlanCost): ContainerValue[] {
     return { b, e, wallMm2: 2 * (L + W) * H, removedMm2, floorMm2 };
   });
   const group = (label: string) => sum(c.rows.filter((r) => r.group === label).map((r) => r.cents));
-  const [cutting, finish] = [group('Cutting and framing container steel'), group('Interior finish')];
+  const [cutting, finish] = [group('Cutting and framing container steel'), group('Interior finish') + group('Insulation')];
   const [removed, floor] = [sum(list.map((x) => x.removedMm2)), sum(list.map((x) => x.floorMm2))];
   const delivery = c.rows.find((r) => r.key === 'plan.delivery');
   return list.map(({ b, e, wallMm2, removedMm2, floorMm2 }) => {

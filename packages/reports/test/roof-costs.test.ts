@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDesign, starterRoofing, type Design, type RoofingDesign } from '@contain3r/model/v4';
-import { OWN_SUMS } from '../src/cost-averages.js';
 import { costByWork, planCost, roofQuantities } from '../src/costs.js';
 
 /** two 40 ft containers side by side: 40 × 16 ft of roof */
@@ -32,7 +31,7 @@ describe('the roof covering in the estimate', () => {
   it('without a covering chosen the total is as it was, and the gap is named', () => {
     const c = planCost(two());
     expect(c.rows.some((r) => /^plan\.(roof|gutter)/.test(r.key))).toBe(false);
-    expect(c.excluded.find((x) => x.label === OWN_SUMS['plan.sumOutside'].label)!.what).toMatch(/no rate is on record/);
+    expect(c.excluded.find((x) => x.label === 'Roof covering and gutters')!.what).toMatch(/no covering is chosen/);
   });
   it('a roof drawn on the plan is not paid for twice', () => {
     const all = roof(two({}), 'roofFlat', 12192);
@@ -67,7 +66,9 @@ describe('the roof covering in the estimate', () => {
     const own: Design = { ...d, allowances: { ...d.allowances, 'plan.sumOutside': { label: 'Outside', unit: 'ea', rateCents: 900_000, source: 'user', updatedAt: '2026-12-30T00:00:00Z' } } };
     const c = planCost(own);
     expect(c.rows.some((r) => /^plan\.(roof|gutter)/.test(r.key))).toBe(false);
-    expect(c.totalCents).toBe(planCost(two()).totalCents + 900_000);
+    const bare = planCost(two());
+    expect(c.rows.some((r) => r.key === 'plan.outPaint')).toBe(false);
+    expect(c.totalCents).toBe(bare.totalCents - bare.rows.find((r) => r.key === 'plan.outPaint')!.cents + 900_000);
   });
   it('is a kind of work of its own, and the kinds still come to the total', () => {
     const c = planCost(two({}));

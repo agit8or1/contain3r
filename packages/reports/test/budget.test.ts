@@ -27,7 +27,7 @@ describe('cheaper parts', () => {
     expect(s.savedCents).toBeGreaterThan(0);
     expect(s.changes).toHaveLength(2);
     expect(s.changes[0]).toMatch(/hinged door, about \$930 less/);
-    expect(s.changes[1]).toMatch(/4'-0" wide.*about \$1,640 less/);
+    expect(s.changes[1]).toMatch(/4'-0" wide.*about \$1,590 less/);
     expect(validateDesign(JSON.parse(JSON.stringify(s.next)))).toMatchObject({ ok: true, issues: [] });
     expect(JSON.stringify(d)).toBe(was);
   });

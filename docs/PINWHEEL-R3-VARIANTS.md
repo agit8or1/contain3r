@@ -14,11 +14,11 @@ The ranges of the estimates overlap: which of these plans costs least is not cer
 
 | Place | Plan | Steel | Cost | Services | Living in it | Ahead of all others in | Behind all others in |
 |---|---|---|---|---|---|---|---|
-| 1 | C: lowest estimate | 1.0 | 1.0 | 1.3 | 2.8 | all that has a price: $390,601 | nothing |
-| 2 | B: less steel removed | 1.0 | 2.0 | 1.3 | 2.3 | nothing | nothing |
-| 3 | A: corrected original | 2.3 | 2.0 | 1.3 | 1.5 | advice about living in it: 0 | nothing |
-| 4 | E: most for living in | 2.3 | 2.0 | 1.0 | 2.0 | cable, as drawn: 3,683 ft | nothing |
-| 5 | R3, first drawing | 2.3 | 2.0 | 2.7 | 2.0 | rooms to live in: 1,816.5 sq ft; halls and ways through rooms: 243.3 sq ft | conflicts found between trades: 3; advice about living in it: 6 |
+| 1 | A: corrected original | 2.3 | 1.0 | 1.0 | 1.5 | advice about living in it: 0 | nothing |
+| 2 | B: less steel removed | 1.0 | 1.0 | 1.7 | 2.3 | nothing | nothing |
+| 3 | E: most for living in | 2.3 | 1.0 | 1.0 | 2.0 | nothing | nothing |
+| 4 | C: lowest estimate | 1.0 | 1.0 | 1.7 | 2.8 | nothing | nothing |
+| 5 | R3, first drawing | 2.3 | 1.0 | 2.3 | 2.0 | rooms to live in: 1,816.5 sq ft; halls and ways through rooms: 243.3 sq ft | conflicts found between trades: 3; advice about living in it: 6 |
 
 ## Size
 
@@ -69,7 +69,7 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Conflicts found between trades | 3 | 2 (−1) | 2 (−1) | 2 (−1) | 2 (−1) |
 | Heating and cooling units indoors | 7 | 7 | 7 | 7 | 7 |
 | Pipe, as drawn | 436 ft | 436 ft | 436 ft | 436 ft | 436 ft |
-| Cable, as drawn | 3,795 ft | 3,766 ft (−30 ft) | 3,788 ft (−7 ft) | 3,788 ft (−7 ft) | 3,683 ft (−112 ft) |
+| Cable, as drawn | 3,700 ft | 3,757 ft (+57 ft) | 3,788 ft (+89 ft) | 3,788 ft (+89 ft) | 3,683 ft (−17 ft) |
 
 ## Estimated cost
 
@@ -79,8 +79,8 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Delivery and crane | $10,285 | $10,285 | $10,285 | $10,285 | $10,285 |
 | Engineering and permits | $7,550 | $7,550 | $7,550 | $7,550 | $7,550 |
 | Foundation and connections | $28,400 | $28,400 | $28,400 | $28,400 | $28,400 |
-| All that has a price | $401,275 | $400,414 (−$861) | $399,226 (−$2,049) | $390,601 (−$10,674) | $402,374 (+$1,099) |
-| Range of the published prices | $197,657 to $702,162 | $197,413 to $700,111 | $193,080 to $705,052 | $191,600 to $681,812 | $197,763 to $703,611 |
+| All that has a price | $482,616 | $482,037 (−$579) | $484,555 (+$1,939) | $476,253 (−$6,363) | $483,728 (+$1,112) |
+| Range of the published prices | $258,422 to $787,862 | $258,388 to $786,361 | $256,900 to $796,379 | $255,600 to $773,541 | $258,590 to $789,529 |
 | Kinds of work without a price | 18 | 18 | 18 | 18 | 18 |
 | Complete budget | not known while work has no price | not known while work has no price | not known while work has no price | not known while work has no price | not known while work has no price |
 | Materials and labor apart | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them |
@@ -93,8 +93,8 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | What | R3, first drawing | A: corrected original | B: less steel removed | C: lowest estimate | E: most for living in |
 |---|---|---|---|---|---|
 | Will not work as drawn | 0 | 0 | 0 | 0 | 0 |
-| Worth a look | 6 | 7 (+1) | 6 | 6 | 6 |
+| Worth a look | 6 | 6 | 6 | 6 | 6 |
 | For a professional | 34 | 34 | 34 | 34 | 34 |
 | Advice about living in it | 6 | 0 (−6) | 1 (−5) | 2 (−4) | 1 (−5) |
 | Use of the floor, out of 100 | 87 | 88 (+0) | 90 (+2) | 90 (+2) | 89 (+1) |
-| What was given up | nothing that was asked for | the guest toilet takes 10 in of the kitchen; the front door moves 12 in | walls and doorways where the first drawing is open from wing to wing | as B; 4 pocket or barn doors indoors become hinged doors, about $3,720 less; 3 windows of 5'-0" or wider become 4'-0" wide: a smaller cut in the steel, about $4,910 less | as much steel is cut as in the first drawing |
+| What was given up | nothing that was asked for | the guest toilet takes 10 in of the kitchen; the front door moves 12 in | walls and doorways where the first drawing is open from wing to wing | as B; 4 pocket or barn doors indoors become hinged doors, about $3,720 less; 3 windows of 5'-0" or wider become 4'-0" wide: a smaller cut in the steel, about $4,580 less | as much steel is cut as in the first drawing |

@@ -28,17 +28,19 @@ const cuts = (d: Design) => {
 
 describe('estimated cost in the build plans', () => {
   it('by hand: two containers and their finish, with the published range', () => {
-    const c = planCost(two());
+    const c = planCost({ ...two(), costing: { interior: 'blanket' } });
     const box = c.rows.find((r) => r.key === 'container.40std')!;
     const m = MARKET_AVERAGES['container.40std']!;
     expect(box).toMatchObject({ quantity: 2, cents: 2 * m.mid * 100, lowCents: 2 * m.low * 100, highCents: 2 * m.high * 100, own: false });
     // 12,192 × 2,438 mm each, at $40 a square foot
     const finish = c.rows.find((r) => r.key === 'finish.interior')!;
     expect(finish.cents).toBe(Math.round(((2 * 12192 * 2438) / 92903.04) * 40 * 100));
-    // nothing drawn inside: 8 piers, 2 deliveries, a crane, engineering, permits and power
-    const rest = c.rows.filter((r) => r.key.startsWith('plan.')).map((r) => [r.key, r.quantity, r.cents]);
-    expect(rest).toEqual([['plan.pier', 8, 596000], ['plan.delivery', 2, 224000], ['plan.crane', 1, 132500], ['plan.engineer', 1, 405000], ['plan.permits', 1, 350000], ['plan.electricService', 1, 385000]]);
-    expect(c.totalCents).toBe(box.cents + finish.cents + 2092500);
+    // nothing drawn inside: paint outside, 8 piers, 2 deliveries, a crane, soil report, survey, engineering, permits and power
+    const paint = c.rows.find((r) => r.key === 'plan.outPaint')!;
+    expect(paint.cents).toBe(Math.round(paint.quantity * 314));
+    const rest = c.rows.filter((r) => r.key.startsWith('plan.') && r !== paint).map((r) => [r.key, r.quantity, r.cents]);
+    expect(rest).toEqual([['plan.pier', 8, 596000], ['plan.delivery', 2, 224000], ['plan.crane', 1, 132500], ['plan.soilReport', 1, 270000], ['plan.survey', 1, 150000], ['plan.engineer', 1, 405000], ['plan.permits', 1, 350000], ['plan.electricService', 1, 385000]]);
+    expect(c.totalCents).toBe(box.cents + finish.cents + paint.cents + 2512500);
     expect(c.excluded.map((x) => x.label)).toEqual(expect.arrayContaining(['Electrical work', 'Heating and cooling']));
   });
   it('counts what is drawn, each thing once', () => {
@@ -48,7 +50,8 @@ describe('estimated cost in the build plans', () => {
     expect(q['plan.toilet']).toBe(n((e) => e.kind === 'furniture' && e.type === 'toilet'));
     expect(q['plan.zoneFirst']! + q['plan.zoneNext']!).toBe(n((e) => e.kind === 'device' && e.type === 'miniSplit'));
     expect((q['plan.cutDoor'] ?? 0) + (q['plan.cutWindow'] ?? 0) + (q['plan.cutLarge'] ?? 0)).toBe(cuts(d));
-    expect(q['plan.wiring']).toBe(q['finish.interior']);
+    expect(q['plan.wiring']).toBe(planCost(d).areaSf);
+    expect(q['finish.interior']).toBeUndefined();
     // doors in interior walls are not priced as exterior doors, and none is left out or counted twice
     const doors = (host: string) => n((e) => e.kind === 'opening' && e.type === 'door' && e.hostId !== null && d.entities[e.hostId]?.kind === host);
     expect([q['opening.door'], q['plan.doorInside']]).toEqual([doors('container'), doors('wall')]);
@@ -116,7 +119,8 @@ describe('estimated cost in the build plans', () => {
     const of = (k: string, x = d) => planCost(x).rows.find((r) => r.key === k)?.basis;
     expect(of('plan.crane')).toBe('assumed');
     expect(of('plan.delivery')).toBe('counted');
-    expect(of('finish.interior')).toBe('calculated');
+    expect(of('finish.interior', { ...d, costing: { interior: 'blanket' } })).toBe('calculated');
+    expect(of('plan.finBoardWall')).toBe('measured');
     // piers under the corners are assumed until a foundation is chosen
     expect(of('plan.pier')).toBe('assumed');
     expect(of('plan.pier', { ...d, foundation: starterFoundation() })).toBe('calculated');
@@ -134,7 +138,7 @@ describe('estimated cost in the build plans', () => {
       expect(new Set(w.map((x) => x.label)).size).toBe(w.length);
       expect(w.every((x) => x.where.length > 5)).toBe(true);
     }
-    const w = costByWork(planCost(home()));
+    const w = costByWork(planCost({ ...home(), costing: { interior: 'blanket' } }));
     const of = (l: string) => w.find((x) => x.label === l)!;
     expect(of('Insulation')).toMatchObject({ cents: null, where: expect.stringMatching(/^part of the interior finish/) });
     expect(of('Corrosion protection').where).toMatch(/not in the total/);
@@ -183,7 +187,7 @@ describe('estimated cost in the build plans', () => {
     const takeoff = computeTakeoffV2(d);
     const r = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date('2026-12-23'), doc: d, takeoff, rooms: [], parts: ['costs'] });
     expect(r.doc.meta.find((m) => m[0] === 'Estimated cost')![1]).toMatch(/^\$[\d,]+, range \$[\d,]+ to \$[\d,]+\. Published averages, not a quote/);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Not confirmed' && h !== 'Advice')).toEqual(['Summary', 'What is known and what is open', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'What the money is for', 'Counted, provisional and added', 'Each kind of work', 'What can move the total most', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources', 'What each container gives, and what it costs']);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Not confirmed' && h !== 'Advice')).toEqual(['Summary', 'What is known and what is open', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'What the money is for', 'Counted, provisional and added', 'Each kind of work', 'How the interior is counted', 'The same work in two prices', 'What can move the total most', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources', 'What each container gives, and what it costs']);
     for (const s of r.doc.sections.filter((x) => x.table)) for (const row of [...s.table!.rows, ...(s.table!.total ? [s.table!.total] : [])]) expect(row.length, s.heading).toBe(s.table!.columns.length);
     const e = projectEstimate({ doc: d, takeoff, prices: null, now: new Date('2026-12-23') });
     const entered = { ...e, totals: { ...e.totals, contractCents: 500000, totalCents: 500000 } };
@@ -195,11 +199,12 @@ describe('estimated cost in the build plans', () => {
   it('the owner’s own sums: missing until entered, then provisional and counted once', () => {
     const d = sampleDesign('garden-studio')!;
     const none = planCost(d);
-    for (const k of OWN_SUM_KEYS) expect(none.excluded.map((x) => x.label)).toContain(OWN_SUMS[k].label);
+    for (const k of OWN_SUM_KEYS) if (k !== 'plan.sumOutside') expect(none.excluded.map((x) => x.label)).toContain(OWN_SUMS[k].label);
     const own = (rateCents: number) => ({ label: 'plan.sumSite', unit: 'ea' as const, rateCents, source: 'user' as const, updatedAt: '2026-12-28T00:00:00.000Z' });
     const some = planCost({ ...d, allowances: { ...d.allowances, 'plan.sumSite': own(1_250_000) } });
-    expect(some.totalCents - none.totalCents).toBe(1_250_000);
-    expect(some.provisionalCents - none.provisionalCents).toBe(1_250_000);
+    // in the place of the published price of a soil report
+    expect(some.totalCents - none.totalCents).toBe(1_250_000 - 270_000);
+    expect(some.provisionalCents - none.provisionalCents).toBe(1_250_000 - 270_000);
     expect(some.excluded.map((x) => x.label)).not.toContain('Soil test and site work');
     expect(some.rows.find((r) => r.key === 'plan.sumSite')).toMatchObject({ own: true, provisional: 'your own allowance' });
     // nothing entered is not nothing to pay
@@ -318,10 +323,11 @@ describe('the total and what stands at the lot (directive of 2026-12-31, section
     const cost = planCost({ ...d, conditions: { ...d.conditions, ...Object.fromEntries(Object.entries(c).map(([k, value]) => [k, { value, source: 'own' as const }])) } });
     return { ...cost, keys: cost.rows.map((r) => r.key), missing: cost.excluded.map((x) => x.label) };
   };
-  it('a well, a septic system and a home off the grid pay for no city connection, and are said to have no price', () => {
+  it('a well, a septic system and a home off the grid pay for no city connection, but for the well and the septic system', () => {
     const c = lot({ waterSupply: 'Well', sewer: 'Septic system', power: 'Off grid' });
     for (const k of ['plan.waterService', 'plan.sewerService', 'plan.electricService']) expect(c.keys).not.toContain(k);
-    expect(c.missing).toEqual(expect.arrayContaining(['Well, pump and pressure tank', 'Septic system', 'Electricity without the grid']));
+    expect(c.keys).toEqual(expect.arrayContaining(['plan.well', 'plan.septic']));
+    expect(c.missing).toContain('Electricity without the grid');
   });
   it('a main that has to be brought there is in the total as far as the connection, and the way to it is named', () => {
     const c = lot({ waterSupply: 'Public, to be extended', sewer: 'None yet', power: 'To be extended' });
