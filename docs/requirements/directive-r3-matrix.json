@@ -234,11 +234,18 @@
    "line": 806,
    "status": "Implemented but incomplete",
    "existing": "see section 11 of the directive of 2026-12-31 (roof design)",
-   "missing": "ventilated and solar-ready options; dedicated roof section drawing; side-by-side roof comparison; openings and penetrations placed on the plan (count only); over-roof frame",
-   "changes": "",
-   "files": [],
+   "missing": "hip, green, deck, canopy and partial roofs; a different system for one container, wing or zone (shape can differ, system not); a picture of each kind; openings placed on the plan",
+   "changes": "Compare roofs: seven kinds side by side for the home as drawn, the original steel roofs first. Each is tried on a copy: what it costs more by average prices, what of it has no price, what it adds, height, upkeep, moisture, solar panels and warmth, and what is not entered yet. Nothing changes until one is chosen, in one step to undo; what was seen on the original roofs stays",
+   "files": [
+    "packages/reports/src/checks/roof-options.ts",
+    "apps/web/src/ui/RoofsContent.tsx",
+    "packages/editor-core/src/commands.ts"
+   ],
    "dependencies": "wind uplift design, manufacturer details",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/roof-options.test.ts",
+    "tests/e2e/roofs.spec.ts"
+   ],
    "testsExisting": "engine/test/roofing.test.ts, reports/test/roof-costs.test.ts, editor-core/test/roofing.test.ts"
   },
   {

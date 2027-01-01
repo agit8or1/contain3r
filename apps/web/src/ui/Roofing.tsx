@@ -100,6 +100,9 @@ export function RoofingSection() {
         </button>{' '}
         <button className="btn small" id="btn-roofing-start" onClick={() => run(startRoofing())}>
           Plan a new roof
+        </button>{' '}
+        <button className="btn small" id="btn-roofs-compare" onClick={() => ed.setUi({ modal: 'roofs' })}>
+          Compare roofs…
         </button>
         {error}
       </div>
@@ -123,6 +126,9 @@ export function RoofingSection() {
         {rf.system === 'over-roof' && <Sel id="rf-over" label="Covering" value={rf.overRoofCovering ?? 'standing-seam'} options={['standing-seam', 'membrane'] as const} onSave={(v) => v && set({ overRoofCovering: v })} />}
         <button className="btn small" id="btn-roofing-remove" onClick={() => run(clearRoofing())} title="The container assembly’s drainage gap and roof coating return">
           Remove roofing design
+        </button>{' '}
+        <button className="btn small" id="btn-roofs-compare" onClick={() => ed.setUi({ modal: 'roofs' })}>
+          Compare roofs…
         </button>
       </div>
       {!factory && <div className="row">

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Compare roofs: seven kinds side by side for your home, from keeping the original steel roofs to a separate roof over it, with the added cost, what has no price, height, upkeep, moisture, solar panels and warmth. Nothing changes until you choose one.
 - The roof sheets have a schedule of the joints between the container roofs: how the containers meet, length, step, whether rain runs to the joint and what was entered to close it. Points where three or more containers meet are named.
 - Rooms without a heating or cooling unit are listed under Spaces. For each you can enter what was decided: air from the next room, exhaust only, or left unheated on purpose. The plans say it, and the layout follows it.
 - Water heater: seven kinds to choose from, among them a heat pump, one without a tank and solar. Circuit, air, condensate, notes, findings and the price follow the choice; a kind without a price on record is named as not priced.

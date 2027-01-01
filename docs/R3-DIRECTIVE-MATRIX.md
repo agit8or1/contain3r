@@ -27,7 +27,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [14](#section-14) | Container library and actual dimensions | Implemented but incomplete |  |
 | [15](#section-15) | Container condition and suitability | Implemented but incomplete |  |
 | [16](#section-16) | Original factory roof support | Implemented but incomplete | yes |
-| [17](#section-17) | Roof configuration wizard | Implemented but incomplete |  |
+| [17](#section-17) | Roof configuration wizard | Implemented but incomplete | yes |
 | [18](#section-18) | Factory roof condition and performance | Implemented but incomplete | yes |
 | [19](#section-19) | Roof drainage and water flow | Implemented but incomplete | yes |
 | [20](#section-20) | Inter-container roof connections | Implemented but incomplete | yes |
@@ -309,11 +309,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Roof configuration wizard** (requirement: line 806 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 11 of the directive of 2026-12-31 (roof design)
-- Missing, and remaining limits: ventilated and solar-ready options; dedicated roof section drawing; side-by-side roof comparison; openings and penetrations placed on the plan (count only); over-roof frame
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: hip, green, deck, canopy and partial roofs; a different system for one container, wing or zone (shape can differ, system not); a picture of each kind; openings placed on the plan
+- Changes: Compare roofs: seven kinds side by side for the home as drawn, the original steel roofs first. Each is tried on a copy: what it costs more by average prices, what of it has no price, what it adds, height, upkeep, moisture, solar panels and warmth, and what is not entered yet. Nothing changes until one is chosen, in one step to undo; what was seen on the original roofs stays
+- Files changed: `packages/reports/src/checks/roof-options.ts`, `apps/web/src/ui/RoofsContent.tsx`, `packages/editor-core/src/commands.ts`
 - Depends on: wind uplift design, manufacturer details
-- Tests added: none
+- Tests added: `packages/reports/test/roof-options.test.ts`, `tests/e2e/roofs.spec.ts`
 - Tests there before: engine/test/roofing.test.ts, reports/test/roof-costs.test.ts, editor-core/test/roofing.test.ts
 
 ## Section 18

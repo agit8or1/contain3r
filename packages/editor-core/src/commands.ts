@@ -2479,6 +2479,10 @@ export function startRoofing(system?: RoofSystem): Mutation {
     },
   };
 }
+/** Another kind of roof, as it was compared: one step to undo. */
+export function chooseRoof(next: RoofingDesign): Mutation {
+  return { label: 'Roofing: choose the roof', recipe: (d) => void (d.roofing = checkedRoofing(JSON.parse(JSON.stringify(next)) as RoofingDesign) as D['roofing']) };
+}
 /** Remove the roofing design: the container assembly's drainage gap and roof coating return. */
 export function clearRoofing(): Mutation {
   return {
