@@ -8,6 +8,7 @@ import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceT
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanAverage } from '@contain3r/reports';
 import { CostChoices } from './CostChoices';
 import { PriceNotes } from './PriceNotes';
+import { SaveMoney } from './SaveMoney';
 import { CostScopesPanel } from './CostScopesPanel';
 import { resetAllowances, clearAllowance, setAllowanceRate } from '@contain3r/editor-core';
 import { SAMPLES, preloadSamples, type SampleInfo } from '../samples';
@@ -228,6 +229,7 @@ export function AllowancesContent() {
         <b>NOT an estimate or a quote.</b> {ALLOWANCE_DISCLAIMER} The rates from “{PLAN_AVERAGES['plan.wiring'].label}” on were researched {PLAN_RESEARCHED} or on the day beside them, and are used in the build plans’ cost pages only.
       </div>
       <CostScopesPanel />
+      <SaveMoney />
       <CostChoices />
       <PriceNotes />
       <table className="qty" style={{ marginTop: 10 }} id="allowances-table">

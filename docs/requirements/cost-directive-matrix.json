@@ -286,24 +286,36 @@
    "title": "Automatic value engineering",
    "line": 936,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 83 of the R3 checklist: see section 23 of the directive of 2026-12-31 (budget-aware redesign)",
-   "missing": "savings for fewer containers, simpler roof or HVAC, finishes, less area, deferred upgrades; a stop on \"within budget\" while work is unpriced (defects 1, 2)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "nine kinds of proposal (used containers, original roofs, doors, windows, steel walls, floors, siding, level, own work), each the whole home changed, checked and priced again, with what it gives up; several worked out together and tried before they are kept; none takes a room or brings a problem",
+   "missing": "fewer or shorter containers, smaller courtyard and other layouts are in Optimize Design, not in this list; simpler foundations, shared wet walls, fewer heads of the air conditioning and standard cabinets have no proposal",
+   "files": [
+    "packages/reports/src/checks/value.ts",
+    "apps/web/src/ui/SaveMoney.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/value.test.ts",
+    "tests/e2e/save-money.spec.ts"
+   ]
   },
   {
    "section": 18,
    "title": "Project budget wizard",
    "line": 995,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 83 of the R3 checklist: see section 23 of the directive of 2026-12-31 (budget-aware redesign)",
-   "missing": "savings for fewer containers, simpler roof or HVAC, finishes, less area, deferred upgrades; a stop on \"within budget\" while work is unpriced (defects 1, 2)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "budget for the building or all in, reserve, money at hand; short, open or within, never within while work has no price; what could be different, without taking it",
+   "missing": "asked before a home is made (the wizard has the budget and compares it after); occupants, style and priorities are asked in the wizard, not here; how long it takes is not worked out",
+   "files": [
+    "packages/reports/src/checks/value.ts",
+    "apps/web/src/ui/SaveMoney.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/value.test.ts",
+    "tests/e2e/save-money.spec.ts"
+   ]
   },
   {
    "section": 19,

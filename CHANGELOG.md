@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Where money can be saved: proposals worked out on the whole home, with what each gives up, several together, tried before you keep them. None takes a room away or brings a new problem.
+- Your budget: for the building or for everything, with a reserve and the money at hand. A budget is never called enough while work has no price.
 - Hours of work from the quantities, by trade and stage, with wages, burden and pace you can change. They stand beside the estimate and are never added to it. Your own hours can have a value, apart from what is paid.
 - Further ways to have it built: a general contractor, you running each trade, materials only, or a supplier who delivers it finished.
 - Prices you collected: read them from CSV, Excel or JSON, look them over, and use them in place of the published ones. A quote for this home goes first, then a price for the place, its state and the country. Old, expired and differing prices are pointed out. They stay in your design file. A list to fill in can be downloaded.

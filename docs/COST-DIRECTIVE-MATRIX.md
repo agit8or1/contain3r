@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 1 | 81 | 3 |
-| testing | 2 | 70 | 13 |
-| verification | 72 | 1 | 12 |
+| testing | 2 | 68 | 15 |
+| verification | 70 | 1 | 14 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -29,8 +29,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 14 | Estimate presentation and accuracy | partial | done | done |
 | 15 | Pricing confidence and uncertainty | partial | done | partial |
 | 16 | Cost layers and construction milestones | done | done | done |
-| 17 | Automatic value engineering | partial | partial | open |
-| 18 | Project budget wizard | partial | partial | open |
+| 17 | Automatic value engineering | partial | done | done |
+| 18 | Project budget wizard | partial | done | done |
 | 19 | Generate five genuinely different designs | partial | partial | open |
 | 20 | Smart design generation pipeline | partial | partial | open |
 | 21 | Automatic design correction | partial | partial | open |
@@ -213,17 +213,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 17 Automatic value engineering
 
-- There: see section 83 of the R3 checklist: see section 23 of the directive of 2026-12-31 (budget-aware redesign)
-- Missing, and remaining limits: savings for fewer containers, simpler roof or HVAC, finishes, less area, deferred upgrades; a stop on "within budget" while work is unpriced (defects 1, 2)
-- Files: none yet
-- Tests: none yet
+- There: nine kinds of proposal (used containers, original roofs, doors, windows, steel walls, floors, siding, level, own work), each the whole home changed, checked and priced again, with what it gives up; several worked out together and tried before they are kept; none takes a room or brings a problem
+- Missing, and remaining limits: fewer or shorter containers, smaller courtyard and other layouts are in Optimize Design, not in this list; simpler foundations, shared wet walls, fewer heads of the air conditioning and standard cabinets have no proposal
+- Files: `packages/reports/src/checks/value.ts`, `apps/web/src/ui/SaveMoney.tsx`
+- Tests: `packages/reports/test/value.test.ts`, `tests/e2e/save-money.spec.ts`
 
 ## 18 Project budget wizard
 
-- There: see section 83 of the R3 checklist: see section 23 of the directive of 2026-12-31 (budget-aware redesign)
-- Missing, and remaining limits: savings for fewer containers, simpler roof or HVAC, finishes, less area, deferred upgrades; a stop on "within budget" while work is unpriced (defects 1, 2)
-- Files: none yet
-- Tests: none yet
+- There: budget for the building or all in, reserve, money at hand; short, open or within, never within while work has no price; what could be different, without taking it
+- Missing, and remaining limits: asked before a home is made (the wizard has the budget and compares it after); occupants, style and priorities are asked in the wizard, not here; how long it takes is not worked out
+- Files: `packages/reports/src/checks/value.ts`, `apps/web/src/ui/SaveMoney.tsx`
+- Tests: `packages/reports/test/value.test.ts`, `tests/e2e/save-money.spec.ts`
 
 ## 19 Generate five genuinely different designs
 

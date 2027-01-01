@@ -47,8 +47,8 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
-/** Says what it looks at; null when nothing can be had cheaper without giving something up. */
-export function* saving(d: Design): Generator<string, SavingsPlan | null> {
+/** Says what it looks at, all kinds or `only` one (0 doors, 1 windows); null when nothing can be had cheaper without giving something up. */
+export function* saving(d: Design, only?: number): Generator<string, SavingsPlan | null> {
   let cur = d;
   const list = findings(d);
   const counts = homeCounts(designFacts(d));
@@ -58,7 +58,7 @@ export function* saving(d: Design): Generator<string, SavingsPlan | null> {
   const changes: string[] = [];
   let cents = planCost(d).totalCents;
   const start = cents;
-  for (const k of KINDS) {
+  for (const k of only === undefined ? KINDS : [KINDS[only]!]) {
     const before = cents;
     let n = 0;
     const all = Object.values(d.entities).filter((e): e is OpeningEntity => e.kind === 'opening' && !e.locked && !chosen.has(e.id) && k.of(d, e)).sort((a, b) => a.id.localeCompare(b.id));

@@ -1427,6 +1427,26 @@ export function setCosting(change: { [K in keyof Costing]?: Costing[K] | undefin
   };
 }
 
+/** Take over what a proposal to save money changed: parts of the drawing, finishes, the roof, the containers and how the estimate is made. */
+export function takeSavings(next: Design, label = 'Save money'): Mutation {
+  return {
+    label,
+    recipe: (d) => {
+      const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+      for (const part of ['entities', 'spaces'] as const) {
+        const [to, from] = [d[part] as Record<string, unknown>, next[part] as Record<string, unknown>];
+        for (const id of Object.keys(to)) if (!Object.hasOwn(from, id)) delete to[id];
+        for (const [id, x] of Object.entries(from)) if (!same(to[id], x)) to[id] = copy(x);
+      }
+      for (const key of ['roofing', 'containerSupply', 'costing'] as const) {
+        if (next[key] === undefined) delete d[key];
+        else if (!same(d[key], next[key])) (d as Record<string, unknown>)[key] = copy(next[key]);
+      }
+    },
+  };
+}
+
 /** Put one kind of advice aside for this project, or hear it again; null: hear all of it again. */
 export function setAdviceQuiet(rule: string | null, quiet: boolean): Mutation {
   return {

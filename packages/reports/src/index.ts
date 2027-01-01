@@ -12,6 +12,7 @@ export { CONTAINER_PRICES, CONTAINER_PRICES_READ } from './costing/container-pri
 export { SCOPE_STATES, STAGES, costPer, costStages, costTotals, openScopes, scopeLines, scopeTrust } from './costing/scopes.js';
 export { PRICE_LINES, priceTemplate, readPriceJson, readPriceRows, readXlsxRows, type PriceList } from './costing/price-list.js';
 export { BURDEN, PACE, WAGES, laborOf } from './costing/labor.js';
+export { budgetChoices, budgetState, valueIdeas, valueTogether, type BudgetState, type ValueIdea, type ValuePlan } from './checks/value.js';
 export { FINISH_AVERAGES } from './costing/finish-averages.js';
 export type { Overlap } from './costing/overlaps.js';
 export { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanAverage, type PlanRateKey } from './cost-averages.js';

@@ -23,6 +23,7 @@ import { placingStorage, type StorageWish } from './checks/storage-unit.js';
 import { storing } from './checks/storage.js';
 import { optimizing, type OptimizeOptions, type PriorityWeights } from './checks/optimize.js';
 import { redesigning } from './checks/redesign.js';
+import { valueIdeas, valueTogether } from './checks/value.js';
 import { keepingSteel } from './checks/steel.js';
 
 type Without<T> = Omit<T, 'takeoff' | 'facts'>;
@@ -77,6 +78,13 @@ export const JOBS = {
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);
+  },
+  /** where money can be saved, and several such changes together */
+  *value(d: Design) {
+    return yield* valueIdeas(d);
+  },
+  *valueTogether(d: Design, ids: readonly string[]) {
+    return yield* valueTogether(d, ids);
   },
   *space(d: Design) {
     yield 'the floor';

@@ -185,6 +185,17 @@ export interface ScopeChoice {
   note?: string;
 }
 
+/** what the budget of the project (`budget.totalCents`) is for */
+export interface BudgetTerms {
+  scope?: 'construction' | 'all-in';
+  /** percent of the budget held back for surprises */
+  reservePct?: number;
+  /** money at hand, cents */
+  cashCents?: number;
+  /** wished for, YYYY-MM-DD: nothing is worked out from it */
+  finishBy?: string;
+}
+
 export interface Costing {
   interior?: InteriorMethod;
   level?: FinishLevel;
@@ -207,6 +218,7 @@ export interface Costing {
   wages?: Partial<Record<LaborTrade, LaborRate>>;
   /** hours for one unit of a line of the estimate, in the place of the published ones */
   paces?: Record<string, number>;
+  budget?: BudgetTerms;
 }
 
 const keysOf = <T extends object>(x: T) => z.enum(Object.keys(x) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]]);
@@ -231,6 +243,12 @@ export const costingSchema = z.object({
   prices: z.optional(z.array(priceNoteSchema).check(z.maxLength(PRICE_NOTE_LIMIT))),
   freshDays: z.optional(z.int().check(z.minimum(1), z.maximum(3650))),
   wages: z.optional(z.partialRecord(keysOf(LABOR_TRADES), z.object({ cents: z.int().check(z.minimum(1), z.maximum(1_000_000)), full: z.optional(z.literal(true)) }))),
+  budget: z.optional(z.object({
+    scope: z.optional(z.enum(['construction', 'all-in'])),
+    reservePct: z.optional(z.number().check(z.minimum(0), z.maximum(50))),
+    cashCents: z.optional(z.int().check(z.minimum(0), z.maximum(100_000_000_000))),
+    finishBy: z.optional(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
+  })),
   paces: z.optional(z.record(z.string().check(z.regex(PRICE_KEY)), z.number().check(z.gt(0), z.lte(10_000)))),
 });
 
