@@ -1,5 +1,5 @@
 /**
- * One plan for each goal (directive 2026-12-28, section 17): ten things a home can be best at, and what makes
+ * One plan for each goal (directive 2026-12-28, section 17; 2026-12-31, section 3): things a home can be best at, and what makes
  * two plans different. Plans are told apart by where their rooms are, however the home is turned or mirrored,
  * so that a moved closet never counts as another layout. What is tried besides the usual layouts follows from
  * a number, the seed: the same design and the same number always give the same plans.
@@ -9,7 +9,7 @@ import { wizardContainerCounts, type WizardLayout, type WizardOptions } from '@c
 import type { Facts } from './facts.js';
 import type { MeasureId } from './optimize.js';
 
-export type GoalId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J';
+export type GoalId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N';
 export const GOALS: Readonly<Record<GoalId, { label: string; measure: MeasureId }>> = {
   A: { label: 'Most usable floor', measure: 'space' },
   B: { label: 'Most comfortable bedrooms', measure: 'bedrooms' },
@@ -21,7 +21,23 @@ export const GOALS: Readonly<Record<GoalId, { label: string; measure: MeasureId 
   H: { label: 'Easiest to get about in', measure: 'access' },
   I: { label: 'Most window for the floor', measure: 'light' },
   J: { label: 'Balanced, recommended', measure: 'score' },
+  K: { label: 'Least outside surface to heat and cool', measure: 'energy' },
+  L: { label: 'Shortest pipes', measure: 'plumbing' },
+  M: { label: 'Fewest pieces of work, for building it yourself', measure: 'simple' },
+  N: { label: 'Fewest holes for pipes, cables and ducts', measure: 'crossings' },
 };
+/** the set of plans that is looked for unless the owner chooses other goals */
+export const FIVE_GOALS: readonly GoalId[] = ['C', 'D', 'A', 'K', 'J'];
+export const MOST_GOALS = 5;
+/** asked for in the same directive, and not offered: a drawing does not tell them, and the program does not guess */
+export const GOALS_NOT_MEASURED: readonly (readonly [string, string])[] = [
+  ['Shortest time to build', 'no working hours are on record for all of the work'],
+  ['Resale', 'it depends on the market at the place'],
+  ['Least upkeep', 'it depends on the products chosen'],
+  ['Strength against storms', 'an engineer works it out for the place'],
+  ['Room to add on later', 'it depends on the lot and on the engineer’s steel'],
+  ['Off grid', 'it depends on the climate, the equipment and how the home is used'],
+];
 export const GOAL_IDS = Object.keys(GOALS) as GoalId[];
 
 const CELL_MM = 600;

@@ -139,12 +139,12 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 
 **Five meaningful design options** (requirement: line 233 of the directive). Status: **Partially implemented**.
 
-- Existing: ten goals, layout-difference test, seeded variants, left-out reasons, table with 19 measures, sketches and 3D (checks/goals.ts, optimize.ts, web/ui/OptimizeContent.tsx)
-- Missing, and remaining limits: five-profile A to E set (default mode shows at most 3, `MAX_PLANS`); owner-builder, duration, resale, penetration, maintenance, storm, expansion, off-grid profiles; gross, conditioned and circulation area, reinforcement allowance, HVAC equipment, operating cost, unpriced work, duration columns
-- Changes: Designs can be set side by side with 40 figures, with what is not known named; a layout without the main suite asked for says so
-- Files changed: `packages/reports/src/checks/optimize.ts`, `packages/reports/src/comparison.ts`
+- Existing: fourteen goals, layout-difference test, seeded variants, left-out reasons, table with 20 measures, sketches and 3D (checks/goals.ts, optimize.ts, web/ui/OptimizeContent.tsx)
+- Missing, and remaining limits: profiles for duration, resale, maintenance, storm resilience, expansion and off-grid: named as not measurable, not offered; accessibility and privacy as measured by remarks; energy by outside surface only
+- Changes: A set of up to five different designs for goals the owner chooses (default: cost, steel, floor, outside surface, balanced), a next best plan where one plan is best at several, the reasons when there are fewer, and all comparison figures; a layout without the main suite asked for says so
+- Files changed: `apps/web/src/ui/OptimizeContent.tsx`, `packages/reports/src/checks/goals.ts`, `packages/reports/src/checks/optimize.ts`, `packages/reports/src/comparison.ts`
 - Depends on: none
-- Tests added: `packages/reports/test/comparison.test.ts`
+- Tests added: `packages/reports/test/comparison.test.ts`, `packages/reports/test/five-plans.test.ts`, `tests/e2e/optimize.spec.ts`
 - Tests there before: reports/test/goals.test.ts, optimize.test.ts
 
 ## Section 4

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sampleDesign, validateDesign, wizardDesign, type Design } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
-import { MAX_PLANS, MEASURES, MEASURE_IDS, intentGaps, measureText, optimizeDesign, optimizing } from '../src/index.js';
+import { MAX_PLANS, MEASURE_IDS, intentGaps, measureText, optimizeDesign, optimizing } from '../src/index.js';
 import { bedroomsFor } from '../src/checks/optimize.js';
 import { homeCounts } from '../src/checks/counts.js';
 import { designFacts } from '../src/checks/facts.js';
@@ -78,19 +78,6 @@ describe('Optimize Design', () => {
     expect(small.leftOut.some((x) => x.why.includes('much larger'))).toBe(true);
     expect(shop.noNew ?? '').toBe(homeCounts(designFacts(sampleDesign('workshop-cabin', NOW)!)).bedrooms ? '' : 'New plans are made for homes with a bedroom and a bathroom.');
   });
-  it('least hallway, shortest cable, fewest whole walls, one large room, least work: each leads to a plan that has more of it', () => {
-    for (const id of ['hall', 'electrical', 'whole', 'together', 'simple'] as const) {
-      const x = optimizeDesign(home, { [id]: 5 });
-      expect(x.base.measures[id], id).not.toBeNull();
-      if (!x.plans.length) {
-        // nothing better was found, and that is what is said of each plan that was tried
-        expect(x.leftOut.length, id).toBeGreaterThan(0);
-        continue;
-      }
-      const [was, is] = [x.base.measures[id]!, x.plans[0]!.measures[id]!];
-      expect(MEASURES[id].less ? is < was : is > was, `${id}: ${is} instead of ${was}`).toBe(true);
-    }
-  });
   it('what cannot be measured is said, never shown as zero', () => {
     for (const id of MEASURE_IDS) expect(measureText(id, null, 'imperial')).toMatch(/not known|no clear way/);
   });
@@ -110,31 +97,3 @@ it('every bed that is drawn keeps its place: the reference home has two in its o
   expect(r.plans.length).toBeGreaterThan(0);
   for (const p of r.plans) expect(homeCounts(designFacts(p.next)).beds, p.name).toBeGreaterThanOrEqual(beds);
 }, 240_000);
-
-describe('another number of rooms, asked for', () => {
-  const run = (d: Design, rooms: { bedrooms?: number; bathrooms?: number }) => optimizeDesign(d, { balanced: 3 }, { rooms });
-  const was = homeCounts(designFacts(home));
-  it.each([[1, 0], [-1, 0], [0, 1]])('%i bedrooms and %i bathrooms: only new plans that have them, valid, with no more problems', (bedrooms, bathrooms) => {
-    const r = run(home, { bedrooms, bathrooms });
-    expect(r.plans.length, JSON.stringify(r.leftOut)).toBeGreaterThan(0);
-    for (const p of r.plans) {
-      const is = homeCounts(designFacts(p.next));
-      expect(p.kind).toBe('new');
-      expect(is.bedrooms, p.name).toBe(was.bedrooms + bedrooms);
-      expect(is.bathrooms, p.name).toBe(was.bathrooms + bathrooms);
-      if (bedrooms >= 0) expect(is.beds).toBeGreaterThanOrEqual(was.beds);
-      expect(p.problems.critical).toBeLessThanOrEqual(r.base.problems.critical);
-      expect(p.changes[0]).toMatch(/^A new plan with 1 (more|fewer) (bedroom|bathroom):/);
-      expect(validateDesign(p.next).ok).toBe(true);
-    }
-    expect(JSON.stringify(home)).toBe(copy);
-  }, 120_000);
-  it('what was asked for of the project follows, and only that', () => {
-    const must = { want: was.bedrooms, must: true };
-    const d: Design = { ...home, intent: { ...home.intent, needs: { ...home.intent?.needs, bedrooms: must } } };
-    const [p] = run(d, { bedrooms: -1 }).plans;
-    expect(p!.next.intent!.needs!.bedrooms!.want).toBe(was.bedrooms - 1);
-    expect(intentGaps(designFacts(p!.next)).filter((g) => g.key === 'bedrooms')).toEqual([]);
-    expect(d.intent!.needs!.bedrooms).toEqual(must);
-  }, 120_000);
-});

@@ -96,6 +96,7 @@ test('Optimize Design takes the budget as a limit', async ({ page }) => {
   await start(page, 'one-bedroom');
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'optimize' }));
   await expect(page.locator('#optimize-within')).toBeDisabled();
+  await page.locator('#optimize-mode-best').check();
   await page.locator('#optimize-budget').fill('60,000');
   await page.locator('#optimize-budget').blur();
   await expect(page.locator('#optimize-within')).toBeChecked();

@@ -4,7 +4,7 @@
  * or cancelled in the bar under the drawing.
  */
 import { useRef, useState } from 'react';
-import { GOALS, MEASURES, MEASURE_IDS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
+import { FIVE_GOALS, GOALS, GOALS_NOT_MEASURED, GOAL_IDS, MEASURES, MEASURE_IDS, MOST_GOALS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type GoalId, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
 import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget, setNeed } from '@contain3r/editor-core';
 import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { parseDollars } from '../format';
@@ -15,7 +15,7 @@ import { FloorSketch } from './WizardSketch';
 
 const WORDS = ['off', 'a little', 'some', 'usual', 'much', 'most'];
 /** kept while the page is open, so that closing the dialog to look at the drawing loses nothing */
-let last: { weights: PriorityWeights; each: boolean; seed: number; limit: boolean; bedrooms: number; bathrooms: number; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: false, seed: 1, limit: false, bedrooms: 0, bathrooms: 0, of: null, result: null, kept: {} };
+let last: { weights: PriorityWeights; each: boolean; five: boolean; goals: readonly GoalId[]; seed: number; limit: boolean; bedrooms: number; bathrooms: number; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: true, five: true, goals: FIVE_GOALS, seed: 1, limit: false, bedrooms: 0, bathrooms: 0, of: null, result: null, kept: {} };
 
 /** whether other plans were looked for since the page was opened, for the list of steps */
 export const optimizedFor = (d: Design): boolean => last.of?.id === d.id && !!last.result;
@@ -32,14 +32,15 @@ export function OptimizeContent() {
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const stop = useRef(false);
   const doc = s.doc;
-  const { weights, each, result } = last;
+  const { weights, each, five, goals, result } = last;
   // keeping a plan changes only the list of alternatives, so the drawing itself is compared
   const stale = !!last.of && (last.of.entities !== doc.entities || last.of.id !== doc.id || last.of.levels !== doc.levels);
   const full = alternativesFull(doc);
   const weigh = (k: OptimizePriority, v: number) => put({ weights: { ...weights, [k]: v } });
   const budget = doc.budget?.totalCents;
   const limit = last.limit && budget !== undefined;
-  const any = each || Object.values(weights).some((v) => v > 0);
+  const any = each ? !five || goals.length > 0 : Object.values(weights).some((v) => v > 0);
+  const mode = !each ? 'best' : five ? 'five' : 'each';
 
   const go = async (seed = 1) => {
     stop.current = false;
@@ -48,7 +49,7 @@ export function OptimizeContent() {
     setBusy('Starting…');
     try {
       const own = ed.store.doc;
-      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(last.bedrooms || last.bathrooms ? { rooms: { bedrooms: last.bedrooms, bathrooms: last.bathrooms } } : {}), ...(each ? { each, seed } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
+      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(last.bedrooms || last.bathrooms ? { rooms: { bedrooms: last.bedrooms, bathrooms: last.bathrooms } } : {}), ...(each ? { each, seed, ...(five ? { goals } : {}) } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
       if (!r) setSaid({ text: 'Stopped. Nothing was changed.' });
       else put({ of: own, result: r, kept: {} });
     } catch (e) {
@@ -102,12 +103,25 @@ export function OptimizeContent() {
       <fieldset disabled={!!busy} className="optimize-weights">
         <legend>What to look for</legend>
         <label className="check">
-          <input type="radio" name="optimize-mode" id="optimize-mode-best" checked={!each} onChange={() => put({ each: false })} /> The best plans for what matters to me
+          <input type="radio" name="optimize-mode" id="optimize-mode-five" checked={mode === 'five'} onChange={() => put({ each: true, five: true })} /> Up to five really different designs, one for each of these
         </label>
         <label className="check">
-          <input type="radio" name="optimize-mode" id="optimize-mode-each" checked={each} onChange={() => put({ each: true })} /> One plan for each goal
+          <input type="radio" name="optimize-mode" id="optimize-mode-best" checked={mode === 'best'} onChange={() => put({ each: false })} /> The best plans for what matters to me
         </label>
-        {each && <p className="fine">{Object.values(GOALS).map((g) => g.label).join(', ')}. Only plans that are really different are shown: one plan can be the best for several goals.</p>}
+        <label className="check">
+          <input type="radio" name="optimize-mode" id="optimize-mode-each" checked={mode === 'each'} onChange={() => put({ each: true, five: false })} /> One plan for every goal
+        </label>
+        {mode === 'five' && (
+          <div id="optimize-goals">
+            {GOAL_IDS.map((g) => (
+              <label className="check" key={g}>
+                <input type="checkbox" id={`optimize-goal-${g}`} checked={goals.includes(g)} disabled={!goals.includes(g) && goals.length >= MOST_GOALS} onChange={(e) => put({ goals: e.target.checked ? [...goals, g] : goals.filter((x) => x !== g) })} /> {GOALS[g].label}
+              </label>
+            ))}
+            <p className="fine">At most {MOST_GOALS}. Not offered, because a drawing does not tell it: {GOALS_NOT_MEASURED.map(([what, why]) => `${what.toLowerCase()} (${why})`).join('; ')}.</p>
+          </div>
+        )}
+        {mode === 'each' && <p className="fine">{Object.values(GOALS).map((g) => g.label).join(', ')}. Only plans that are really different are shown: one plan can be the best for several goals.</p>}
       </fieldset>
       {!each && <fieldset disabled={!!busy} className="optimize-weights">
         <legend>What matters, and how much</legend>
@@ -216,6 +230,11 @@ export function OptimizeContent() {
                             {g === 'J' ? <b>{GOALS[g].label}</b> : GOALS[g].label}
                           </div>
                         ))}
+                        {i > 0 && result.plans[i - 1]!.nextBest && (
+                          <div className="fine" data-next-best={result.plans[i - 1]!.nextBest}>
+                            Next best: {GOALS[result.plans[i - 1]!.nextBest!].label.toLowerCase()}
+                          </div>
+                        )}
                       </th>
                     ))}
                   </tr>
@@ -256,7 +275,7 @@ export function OptimizeContent() {
                     <th scope="row">What it is</th>
                     <td />
                     {result.plans.map((p) => (
-                      <td key={p.name}>{p.changes.slice(0, 6).join('. ')}{p.changes.length > 6 && `, and ${p.changes.length - 6} more`}</td>
+                      <td key={p.name}>{p.changes.slice(0, 6).map((x) => x.replace(/\.$/, '')).join('. ')}{p.changes.length > 6 && `, and ${p.changes.length - 6} more`}</td>
                     ))}
                   </tr>
                   <tr>
@@ -277,7 +296,33 @@ export function OptimizeContent() {
               </table>
             </div>
           )}
-          {!!result.goalsKept?.length && (
+          {result.fewer && (
+            <p className="note" id="optimize-fewer">
+              {result.fewer}
+            </p>
+          )}
+          {!!result.figures?.length && (
+            <details id="optimize-figures">
+              <summary>Every figure side by side</summary>
+              {result.figures.map((x) => (
+                <div key={x.heading} className="cost-scroll">
+                  <h3>{x.heading}</h3>
+                  {x.paragraphs?.map((t) => <p className="fine" key={t}>{t}</p>)}
+                  <table className="tbl optimize-table">
+                    <thead>
+                      <tr>{x.table!.columns.map((c) => <th key={c.key}>{c.label}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {x.table!.rows.map((r, i) => (
+                        <tr key={i}>{r.map((v, k) => (k ? <td key={k}>{String(v ?? '')}</td> : <th scope="row" key={k}>{String(v ?? '')}</th>))}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </details>
+          )}
+          {!result.fewer && !!result.goalsKept?.length && (
             <p className="note" id="optimize-goals-kept">
               No plan that was made is better than your design for: {result.goalsKept.map((g) => GOALS[g].label.toLowerCase()).join('; ')}.
             </p>

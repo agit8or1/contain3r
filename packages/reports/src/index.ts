@@ -34,7 +34,7 @@ export * from './checks/check.js';
 export * from './background.js';
 export * from './checks/traits.js';
 export * from './checks/optimize.js';
-export { GOALS, GOAL_IDS, type GoalId } from './checks/goals.js';
+export { FIVE_GOALS, GOALS, GOALS_NOT_MEASURED, GOAL_IDS, MOST_GOALS, type GoalId } from './checks/goals.js';
 export * from './checks/foundation-options.js';
 export { COURTYARD_NOTICE, type CourtyardSize, type CourtyardSizes } from './checks/courtyard-sizes.js';
 export { SHOWERS, largestShowers, showerLabel, sizingShowers, type ShowerChoice, type ShowerSizes, type ShowerType } from './checks/shower-size.js';

@@ -18,7 +18,8 @@ test('priorities, up to three plans side by side, kept or tried; the design stay
   const before = await doc(page);
   await page.locator('#rtab-checks').click();
   await page.locator('#btn-optimize').click();
-  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(20);
+  await page.locator('#optimize-mode-best').check();
+  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(21);
   // nothing chosen: nothing to look for
   await page.locator('#optimize-on-balanced').uncheck();
   await expect(page.locator('#btn-optimize-go')).toBeDisabled();
@@ -85,7 +86,7 @@ test('one plan for each goal: really different plans, each with what it is best 
   const goals = await page.locator('#optimize-table [data-goal]').evaluateAll((es) => es.map((e) => e.getAttribute('data-goal')));
   expect(new Set(goals).size).toBe(goals.length);
   const kept = (await page.locator('#optimize-goals-kept').count()) ? (await page.locator('#optimize-goals-kept').innerText()).split(':')[1]!.split(';').length : 0;
-  expect(goals.length + kept).toBe(10);
+  expect(goals.length + kept).toBe(14);
   await expect(page.locator('#btn-optimize-more')).toBeEnabled();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/goals.png` });
   expect(await doc(page)).toBe(before);
@@ -104,6 +105,7 @@ test('one bedroom fewer: only new plans that have it, and what the project asks 
   await page.locator('#rtab-checks').click();
   await page.locator('#btn-optimize').click();
   const rooms = () => page.locator('#optimize-table tr[data-role="rooms"] td').allTextContents();
+  await page.locator('#optimize-mode-best').check();
   await page.locator('#optimize-rooms-bedrooms').selectOption('-1');
   await expect(page.locator('#optimize')).toContainText('nothing of your drawing is kept');
   await page.locator('#btn-optimize-go').click();
@@ -120,4 +122,29 @@ test('one bedroom fewer: only new plans that have it, and what the project asks 
   expect(await doc(page)).toBe(before);
   expect(await need()).toBe(2);
   expect(bad).toEqual([]);
+});
+
+test('up to five designs for chosen goals: different plans, why there are fewer, and every figure', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('family-four-bedroom'));
+  const before = await doc(page);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-optimize').click();
+  await expect(page.locator('#optimize-goals input:checked')).toHaveCount(5);
+  await expect(page.locator('#optimize-goal-L')).toBeDisabled();
+  await page.locator('#optimize-goal-K').uncheck();
+  await page.locator('#optimize-goal-L').check();
+  await page.locator('#btn-optimize-go').click();
+  await expect(page.locator('#optimize-table')).toBeVisible({ timeout: 240_000 });
+  const plans = await page.locator('#optimize-table [data-try]').count();
+  expect(plans).toBeGreaterThan(1);
+  expect(plans).toBeLessThanOrEqual(5);
+  if (plans < 5) await expect(page.locator('#optimize-fewer')).toContainText(`${plans} of 5 plans`);
+  await page.locator('#optimize-figures summary').click();
+  await expect(page.locator('#optimize-figures')).toContainText('Gross floor, outside faces');
+  await expect(page.locator('#optimize-figures')).toContainText('no working hours are on record');
+  if (process.env.SHOTS) await page.locator('#optimize-modal').screenshot({ path: `${process.env.SHOTS}/five.png` });
+  expect(await doc(page)).toBe(before);
 });

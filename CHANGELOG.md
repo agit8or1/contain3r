@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Optimize Design: up to five really different designs, each the best at one of the goals you choose: lowest cost, least steel cut, most floor, least outside surface and balanced, or others such as shortest pipes, fewest pieces of work and fewest holes through the steel. When there are fewer than five it says why, and every figure of all plans stands side by side. What a drawing cannot tell, such as the time to build or resale, is named and not offered.
 - Quantities → Calculations of the trades: record that the electrician's load calculation, the heating and cooling loads and the plumber's design exist, with a reference. Each counts for the design it was made for and is out of date after a change that matters to it. Before, these points stayed open for ever.
 - Wall details are drawn from the corrugation entered under Weatherproofing, and say so; the depth foam fills in it is offered from the same profile.
 - New home and other plans: when a layout has no place for the main suite you asked for, it is said.
@@ -352,6 +353,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Optimize Design: the size of another plan is compared in feet of containers, not in their number, and a home with 20′ containers is offered plans in longer ones. Before, such a home was refused nearly every other layout as “much larger”. The reason “more problems” names a problem the design does not have.
 - Estimated cost: an opening between two containers is cut through two steel walls and is counted twice; a wide cut-out there is priced like a removed wall. A well, a septic system or a home off the grid no longer pays for a city connection, and a main that has to be brought to the lot is named. Site services, insurance and the loan are named as not in the total.
 - A tick that the foundation or the roof attachment is engineered counts for the design it was given for. After a change to containers, openings or ground it is out of date until you confirm it. Ticks from older files ask once to be confirmed. Approved documents now also cover the other openings in the same containers.
 - No plan is called within your budget while work has no price. In Optimize Design a plan with fewer containers is no longer listed as worse for it.
