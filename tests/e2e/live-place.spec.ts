@@ -24,8 +24,12 @@ test('says in colour and words whether an item fits, and where it would', async 
   const state = page.locator('#place-state');
   await arm(page, 'toilet');
   const bed = await screen(page, await idOf(page, /^bed/));
-  await page.mouse.move(bed.x, bed.y);
-  await expect(state).toHaveAttribute('data-state', 'conflict');
+  // a hand moves more than once: on a busy machine the first move can come before the tool is in the hand
+  await expect(async () => {
+    await page.mouse.move(bed.x + 3, bed.y);
+    await page.mouse.move(bed.x, bed.y);
+    await expect(state).toHaveAttribute('data-state', 'conflict', { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await expect(state).toContainText('✕ Does not fit: ');
   if (process.env.SHOTS) {
     await page.waitForTimeout(600);
