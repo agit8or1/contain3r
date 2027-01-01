@@ -88,6 +88,24 @@ test('how boards are cut: own limits go into the design, and unticking takes the
   await expect.poll(own).toBeNull();
 });
 
+test('offcuts on other walls and sheets at hand go into the design, and fewer sheets are to be bought', async ({ page }) => {
+  await open(page);
+  await add(page, 'pal-20std');
+  await page.click('#rtab-qty');
+  const own = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.boardCutting ?? null);
+  await page.locator('#board-cutting summary').click();
+  await page.check('#cut-share');
+  await expect.poll(own).toEqual({ share: true });
+  await page.fill('#cut-have-4x8', '3');
+  await page.locator('#cut-have-4x8').blur();
+  await expect.poll(own).toEqual({ share: true, have: { '4x8': 3 } });
+  await expect(page.locator('#sheet-sizes-table tr[data-size="4x8"]')).toBeVisible();
+  await page.uncheck('#cut-share');
+  await page.fill('#cut-have-4x8', '0');
+  await page.locator('#cut-have-4x8').blur();
+  await expect.poll(own).toBeNull();
+});
+
 test('material takeoff: totals with formula and sources, updates on change, engineering and gaps, CSV without prices', async ({ page }) => {
   await open(page);
   await add(page, 'pal-20std');

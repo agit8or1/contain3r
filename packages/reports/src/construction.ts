@@ -283,8 +283,8 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
   if (crossings.length) {
     const { most, least } = crossingHoles(crossings);
     const len = (mm: number) => crossingPlace(mm, doc);
-    const box = (id: string | null) => { const c = id ? doc.entities[id] : undefined; return c?.kind === 'container' ? containerLabel(c) : null; };
-    const place = (x: (typeof crossings)[number]) => (!x.at ? 'not known: nothing in the design says where' : !x.containerId ? 'not in a container: open ground or a framed part' : [x.fromWestMm === null ? '' : `${len(x.fromWestMm)} from the west end`, x.fromNorthMm === null ? '' : `${len(x.fromNorthMm)} from the north side`].filter(Boolean).join(', '));
+    const marks = designSnapshot(doc).marks.containers;
+    const place = (x: (typeof crossings)[number]) => (!x.at ? 'not known' : !x.containerId ? 'not in a container' : [x.fromWestMm === null ? '' : `${len(x.fromWestMm)} from west`, x.fromNorthMm === null ? '' : `${len(x.fromNorthMm)} from north`].filter(Boolean).join(', '));
     sub('Register of crossings: every place where a service passes the steel or the floor', {
       paragraphs: [
         `${most} crossings that what is drawn needs. They are not holes yet: none is in the design until it is entered under Weatherproofing. ${least < most ? `Refrigerant lines and the condensate drain of one unit come out within ${len(CROSSING_NEAR.shareMm)} of each other in ${most - least} places; sharing a hole there leaves ${least}, if both trades agree.` : ''}`.trim(),
@@ -292,8 +292,8 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         `“Near” names corner posts within ${len(CROSSING_NEAR.cornerMm)} and bottom rails within ${len(CROSSING_NEAR.railMm)}: planning distances of this program. The members under the floor are not known to it: look at the container before a place is fixed. Sleeve, seal against water and air, insulation, rust and fire protection, inspection and approval are open for every one of them.`,
       ],
       table: {
-        columns: [col('m', 'Mark', 9), col('s', 'Service', 20), col('o', 'For', 18), col('c', 'Container', 18), col('t', 'Through', 11), col('p', 'Place', 26), col('h', 'Height', 10), col('d', 'Pipe', 8), col('n', 'Near, or may share with', 22)],
-        rows: crossings.map((x): Cell[] => [x.mark, CROSSING_SERVICES[x.service], x.of, box(x.containerId) ?? '—', x.side ? CROSSING_SIDES[x.side] : x.through, place(x), x.through === 'floor' ? '—' : x.heightMm === null ? 'open' : len(x.heightMm), x.pipeIn === null ? 'open' : `${x.pipeIn} in`, [...x.near, ...(x.shares.length ? [`shares with ${x.shares.join(', ')}`] : [])].join('; ')]),
+        columns: [col('m', 'Mark', 9), col('s', 'Service', 23), col('o', 'For', 23), col('c', 'Container', 9), col('t', 'Through', 10), col('p', 'Place', 29), col('h', 'Height', 8), col('d', 'Pipe', 7), col('n', 'Near, or may share with', 28)],
+        rows: crossings.map((x): Cell[] => [x.mark, CROSSING_SERVICES[x.service], x.of, (x.containerId && marks.get(x.containerId)) ?? '—', x.side ? CROSSING_SIDES[x.side] : x.through, place(x), x.through === 'floor' ? '—' : x.heightMm === null ? 'open' : len(x.heightMm), x.pipeIn === null ? 'open' : `${x.pipeIn} in`, [...x.near, ...(x.shares.length ? [`shares with ${x.shares.join(', ')}`] : [])].join('; ')]),
       },
     });
   }

@@ -498,7 +498,7 @@ export function rateSummary(
       continue;
     }
     let cost = Math.round(qty * r.rateCents);
-    base.formula = r.unit === 'lump' ? `fixed price ${usd(r.rateCents)}` : `${qtyWords} × ${usd(r.rateCents)}/${r.unit === 'hr' && r.hourBasis ? r.hourBasis : r.unit} = ${usd(cost)}`;
+    base.formula = r.unit === 'lump' ? `fixed price ${usd(r.rateCents)}` : `${qtyWords} × ${usd(r.rateCents)}/${r.unit === 'hr' && r.hourBasis ? r.hourBasis.replace('labour', 'labor') : r.unit} = ${usd(cost)}`;
     if (typeof r.minimumCents === 'number' && cost < r.minimumCents) {
       base.formula += `, raised to the minimum charge ${usd(r.minimumCents)}`;
       cost = r.minimumCents;

@@ -69,3 +69,46 @@ test('contractor documents: schedules priced and unpriced in every format, and a
   expect(quote.bytes.toString()).toContain('Your notes');
   expect(quote.bytes.toString()).not.toContain('$');
 });
+
+test('design comparison: nothing to compare until a version is kept, then both plans with their differences', async ({ page }) => {
+  await open(page);
+  await page.selectOption('#report-kind', 'comparison');
+  await expect(page.locator('#btn-report-pdf')).toBeDisabled();
+  await page.click('#btn-trial-start');
+  await page.evaluate(() => {
+    const s = (window as any).__contain3r.editor.store;
+    const o = Object.values(s.doc.entities).find((e: any) => e.kind === 'opening' && s.doc.entities[e.hostId]?.kind === 'container') as any;
+    s.execute({ label: 'less', recipe: (d: any) => void delete d.entities[o.id] });
+  });
+  page.once('dialog', (x) => void x.accept('One opening less'));
+  await page.click('#btn-trial-keep');
+  await expect(page.locator('#report-versions')).toContainText('One opening less');
+  const get = async (id: string) => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.click(id)]);
+    return { name: d.suggestedFilename(), bytes: readFileSync((await d.path())!) };
+  };
+  const csv = await get('#btn-report-csv');
+  expect(csv.name).toContain('design-comparison');
+  expect(csv.bytes.toString()).toMatch(/Container walls cut away.*\(−/);
+  expect(csv.bytes.toString()).toContain('Time to build,not known');
+  expect((await get('#btn-report-pdf')).bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  await page.locator('#report-versions input').uncheck();
+  await expect(page.locator('#btn-report-pdf')).toBeDisabled();
+});
+
+test('engineered foundation: out of date after a change, and current once it is confirmed', async ({ page }) => {
+  await open(page);
+  const state = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.foundation?.engineered ?? null);
+  if (!(await page.evaluate(() => !!(window as any).__contain3r.editor.store.doc.foundation))) await page.click('#btn-foundation-start');
+  await page.locator('#fd-engineered input[type="checkbox"]').check();
+  expect((await state()).fingerprint).toBeTruthy();
+  await expect(page.locator('#fd-record')).toHaveCount(0);
+  await page.evaluate(() => {
+    const s = (window as any).__contain3r.editor.store;
+    const c = Object.values(s.doc.entities).find((e: any) => e.kind === 'container') as any;
+    s.execute({ label: 'move', recipe: (d: any) => void (d.entities[c.id].cy += 3000) });
+  });
+  await expect(page.locator('#fd-record')).toContainText('has changed since');
+  await page.click('#btn-fd-record');
+  await expect(page.locator('#fd-record')).toHaveCount(0);
+});

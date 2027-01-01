@@ -11,8 +11,8 @@ import { plumbingPlan } from './plumbing.js';
 import { utilityEntries } from './utilities.js';
 
 export const CROSSING_SERVICES = {
-  drain: 'Drain', cold: 'Cold water', hot: 'Hot water', gas: 'Gas into the home', power: 'Power into the home', outdoor: 'Outdoor light or outlet',
-  lineset: 'Refrigerant lines, power and control', condensate: 'Condensate drain', exhaust: 'Exhaust air', intake: 'Outside air taken in',
+  drain: 'Drain', cold: 'Cold water', hot: 'Hot water', gas: 'Gas into the home', power: 'Power into the home', outdoor: 'Power outdoors',
+  lineset: 'Refrigerant lines, wiring', condensate: 'Condensate drain', exhaust: 'Exhaust air', intake: 'Outside air taken in',
 } as const;
 export type CrossingService = keyof typeof CROSSING_SERVICES;
 export type CrossingSide = 'N' | 'E' | 'S' | 'W';
