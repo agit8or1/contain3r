@@ -399,6 +399,8 @@ export function placeName(all: readonly Entity[], levelId: string, p: Pt): strin
 }
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** supplies that only one of the same kind can stand for */
+const OWN_SUPPLY: ReadonlySet<DeviceType> = new Set<DeviceType>(['outletRange', 'outletDryer', 'connection240']);
 /**
  * The design with its electrical layout made (again): devices the layout placed before are
  * replaced; those placed or edited by hand stay, and nothing is put on top of them.
@@ -414,7 +416,9 @@ export function withElectrical(d: Design): Design {
   const kept = Object.values(entities).filter((e): e is DeviceEntity => e.kind === 'device');
   for (const e of electricalLayout(base)) {
     if (e.type === 'panel' && kept.some((k) => k.type === 'panel')) continue;
-    if (kept.some((k) => k.levelId === e.levelId && deviceDef(k.type).group === deviceDef(e.type).group && Math.hypot(k.cx - e.cx, k.cy - e.cy) < 450)) continue;
+    // an ordinary outlet beside it does not feed a range or a dryer: only one of its own kind, or a box at the very place, stands for it
+    const own = OWN_SUPPLY.has(e.type);
+    if (kept.some((k) => k.levelId === e.levelId && deviceDef(k.type).group === deviceDef(e.type).group && Math.hypot(k.cx - e.cx, k.cy - e.cy) < (own && k.type !== e.type ? 90 : 450))) continue;
     entities[e.id] = withinReach(d.access, e);
   }
   return base;

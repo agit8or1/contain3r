@@ -109,7 +109,9 @@ describe('conflicts between trades', () => {
     const p = buildPlans({ project: { name: 'x', revision: 1, appVersion: '1' }, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), rooms: [], parts: ['roof'], checks: { plan: planCheck(d) } } as never);
     const s = p.doc.sections.find((x) => x.heading === 'Conflicts between trades')!;
     expect(s.table!.rows).toHaveLength(conflicts(d).length);
-    expect(s.paragraphs!.join(' ')).toMatch(/unverified route \d+/);
+    // the outlet on a corner post, once the one unverified route here, is no longer laid out there
+    expect(s.paragraphs!.join(' ')).toMatch(/installation conflict \d+, required penetration \d+/);
+    expect(s.paragraphs!.join(' ')).not.toMatch(/unverified route \d/);
     const t = p.doc.sections.find((x) => x.heading === 'What was tested for conflicts')!;
     expect(t.table!.rows.filter((r) => r[1] === 'Not tested').length).toBeGreaterThan(0);
   });
