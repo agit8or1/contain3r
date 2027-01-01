@@ -27,7 +27,10 @@ describe('the kind of water heater', () => {
     const open = c.excluded.filter((x) => /water heater/i.test(x.label));
     if (kind === 'electric-tank') expect(priced).toEqual(['Water heater with tank']);
     else if (kind === 'electric-tankless') expect(priced).toEqual(['Tankless water heater, electric']);
-    else {
+    else if (kind === 'heat-pump') {
+      expect(c.rows.find((r) => r.key === 'plan.heaterHeatPump')!.cents).toBeGreaterThan(0);
+      expect(open).toEqual([]);
+    } else {
       expect(priced).toEqual([]);
       expect(open).toHaveLength(1);
     }

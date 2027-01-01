@@ -75,11 +75,11 @@ it('no outlet is laid out on a corner post, and one drawn there can be moved off
   for (const p of r.proposals) expect(findings(p.next).some((f) => f.rule === rule), p.label).toBe(false);
 });
 
-it('land and furniture are left out on purpose: they are not among the missing prices', () => {
+it('land, furniture and a loan are left out on purpose: they are not among the missing prices', () => {
   const d = sampleDesign('pinwheel-eight', new Date(0))!;
   const c = planCost(d);
   const open = unpricedWork(c);
-  expect(open.length).toBe(c.excluded.length - c.excluded.filter((x) => x.label === 'Land' || x.label === 'Furniture').length);
+  expect(open.length).toBe(c.excluded.length - c.excluded.filter((x) => ['Land', 'Furniture', 'The cost of a loan'].includes(x.label)).length);
   const area = designHealth(d).find((a) => a.id === 'cost')!;
   expect(JSON.stringify(area)).not.toMatch(/Not in the estimate: [^"]*\bland\b/);
 });

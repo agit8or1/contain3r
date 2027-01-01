@@ -25,8 +25,11 @@ describe('kinds of sinks and tubs', () => {
       const v = validateDesign(JSON.parse(JSON.stringify(x)));
       expect(v.ok && (v.design.entities[one.id] as FurnitureEntity).type).toBe(type);
       expect(plumbingPlan(x).fixtures.find((f) => f.id === one.id)).toMatchObject({ cold: true, hot: true });
-      // nobody has a rate for it: said, never nothing
-      expect(planCost(x).excluded.map((q) => q.label).join()).toMatch({ vanityWall: /Wall-hung/, bathtubShower: /Tub with shower/ }[type as string] ?? /bar sinks/);
+      // a price with its source, or named as without one: never nothing
+      const c = planCost(x);
+      const key = { vanityWall: 'plan.vanityWall', bathtubShower: 'plan.tubShower' }[type as string];
+      if (key) expect(c.rows.find((q) => q.key === key)!.cents).toBeGreaterThan(0);
+      else expect([...c.rows.filter((q) => q.key === 'plan.laundrySink' && q.cents > 0), ...c.excluded.filter((q) => /bar sinks/.test(q.label))]).toHaveLength(1);
     }
   });
   it('only a basin is a basin: no sink of any kind stands in for it', () => {
