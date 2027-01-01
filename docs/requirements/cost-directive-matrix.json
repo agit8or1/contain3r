@@ -1068,12 +1068,16 @@
    "title": "Reference design acceptance test",
    "line": 3647,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 99 of the R3 checklist: see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)",
-   "missing": "version D (hybrid): a room is always made of containers here, so a framed part has no walls, roof, insulation or price (section 26)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "docs/PINWHEEL-COST-SCENARIOS.md: A to I worked out from the drawing, each step from $443,423.32 in one kind of change and adding up to the cent, with the figures side by side",
+   "missing": "J, hybrid: a framed part has no walls, roof or price here; running cost in a year: the energy figures are not entered",
+   "files": [
+    "docs/PINWHEEL-COST-SCENARIOS.md"
+   ],
+   "tests": [
+    "packages/reports/test/pinwheel-cost-scenarios.test.ts"
+   ]
   },
   {
    "section": 82,

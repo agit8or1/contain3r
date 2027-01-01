@@ -4,11 +4,22 @@
  * roof charged. What is said of a kind is general; whether it is possible here is for the engineer and the roofer.
  */
 import { roofJoints } from '@contain3r/engine';
-import { factoryRoofing, formatLength, starterRoofing, type Design, type RoofConfig, type RoofSystem, type RoofingDesign } from '@contain3r/model/v4';
+import { factoryRoofing, formatLength, systemFor, starterRoofing, type Design, type RoofConfig, type RoofSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { roofSurvey } from '@contain3r/geometry';
 import { planCost } from '../costs.js';
 
 export const ROOF_OPTIONS_NOTICE = 'A comparison to talk over with an engineer and a roofer, not a design and not a recommendation. Every kind but the first brings weight or fastenings that the engineer has to agree to.';
+
+/** the roof insulation lies on the container steel, so something has to cover it */
+export function insulatedAbove(d: Design): boolean {
+  const ins = d.insulation;
+  return !!ins && Object.values(d.entities).some((e) => {
+    if (e.kind !== 'container') return false;
+    const layers = systemFor(ins, e.id, 'roof')?.layers.filter((l) => l.enabled) ?? [];
+    const steel = layers.findIndex((l) => l.kind === 'container-steel');
+    return steel > 0 && layers.slice(0, steel).some((l) => l.kind === 'rigid-board' || /foam|batt|wool/.test(l.kind));
+  });
+}
 
 interface Kind {
   label: string;
@@ -93,7 +104,7 @@ export function roofOptions(d: Design): RoofOptions | null {
         chosen: !!d.roofing && d.roofing.system === kind.system && (kind.config === 'flat' || d.roofing.config === kind.config) && (kind.system === 'factory' || !Object.values(d.roofing.roofs).some((r) => r.keep)),
         more: id === 'factory' || more.cents ? more : null,
         // what the averages on record leave out by their own words; paint and cladding have their own line in the estimate
-        open: [...c.excluded.filter((x) => x.label === FRAME).map((x) => x.label), ...(kind.system === 'factory' || kind.system === 'container-upgrade' ? ['repair of the original roofs'] : []), ...(joints && (kind.system === 'factory' || kind.system === 'container-upgrade') ? ['covers over the joints between them'] : []), ...(id === 'membrane' ? ['the insulation boards'] : kind.system === 'standing-seam' ? ['the frame or deck under the panels'] : [])],
+        open: [...c.excluded.filter((x) => x.label === FRAME).map((x) => x.label), ...(kind.system === 'factory' && insulatedAbove(d) ? ['the roof insulation lies on the steel now: without a covering it has to go inside, which is not in this figure'] : []), ...(kind.system === 'factory' || kind.system === 'container-upgrade' ? ['repair of the original roofs'] : []), ...(joints && (kind.system === 'factory' || kind.system === 'container-upgrade') ? ['covers over the joints between them'] : []), ...(id === 'membrane' ? ['the insulation boards'] : kind.system === 'standing-seam' ? ['the frame or deck under the panels'] : [])],
         height: kind.config === 'flat' ? (id === 'membrane' ? 'The thickness of the boards and the membrane' : 'Nothing') : `${rise(kind.config === 'gable' ? 0.5 : 1)}${kind.system === 'over-roof' ? ', over one container’s width; a frame over several is higher, by its drawings' : ''}`,
         kind,
       };

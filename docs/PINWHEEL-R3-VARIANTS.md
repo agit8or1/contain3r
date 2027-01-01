@@ -81,7 +81,7 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Foundation and connections | $28,400 | $28,400 | $28,400 | $28,400 | $28,400 |
 | All that has a price | $482,616 | $482,037 (−$579) | $484,555 (+$1,939) | $476,253 (−$6,363) | $483,728 (+$1,112) |
 | Range of the published prices | $258,422 to $787,862 | $258,388 to $786,361 | $256,900 to $796,379 | $255,600 to $773,541 | $258,590 to $789,529 |
-| Kinds of work without a price | 18 | 18 | 18 | 18 | 18 |
+| Kinds of work without a price | 22 | 22 | 22 | 22 | 22 |
 | Complete budget | not known while work has no price | not known while work has no price | not known while work has no price | not known while work has no price | not known while work has no price |
 | Materials and labor apart | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them |
 | Heating and cooling in a year | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy |

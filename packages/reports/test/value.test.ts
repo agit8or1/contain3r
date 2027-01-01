@@ -39,8 +39,17 @@ describe('saving money', () => {
       const c = planCost(next);
       expect(unpricedWork(c).map((g) => g.label).filter((g) => !open.has(g)), x.id).toEqual(x.opens);
       const gone = scopeLines(c).filter((l) => l.cents === null && was.find((w) => w.id === l.id)!.cents !== null).map((l) => l.id);
-      expect(gone, x.id).toEqual([]);
+      expect(gone, x.id).toEqual(x.id === 'roof' ? ['roofing'] : []);
     }
+  });
+  it('without its covering a roof insulated on the steel is insulated inside, and both are in the saving', () => {
+    const { next, changes } = run(valueTogether(d, ['roof']));
+    expect(changes.join(' ')).toMatch(/moves from above the steel to inside/);
+    const layers = next.insulation!.systems[next.insulation!.surfaces.roof!]!.layers.map((l) => l.kind);
+    expect(layers.indexOf('spray-foam-closed')).toBeGreaterThan(layers.indexOf('container-steel'));
+    const foam = (x: Design) => planCost(x).rows.filter((r) => r.key === 'plan.finFoam').reduce((t, r) => t + r.cents, 0);
+    expect(foam(next)).toBeGreaterThan(foam(d));
+    expect(planCost(next).rows.some((r) => /^plan\.(roof|gutter)/.test(r.key))).toBe(false);
   });
   it('several together are priced together, and not by adding them up', () => {
     const p = run(valueTogether(d, ideas.map((x) => x.id)));

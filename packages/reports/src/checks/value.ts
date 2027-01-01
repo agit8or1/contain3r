@@ -3,7 +3,7 @@
  * and looked at again: its price is the new estimate less the old one, it may bring no new problem, and rooms, beds
  * and what the owner locked stay. One that would only leave work out is none. Several together are worked out together.
  */
-import { type Design, type FinishId, type Finishes, type FinishLevel } from '@contain3r/model/v4';
+import { factoryRoofing, presetLayers, type Design, type FinishId, type Finishes, type FinishLevel } from '@contain3r/model/v4';
 import { shellSurvey } from '@contain3r/engine';
 import { planCost, unpricedWork, type PlanCost } from '../costs.js';
 import { CONTAINER_PRICES, CONTAINER_PRICES_READ } from '../costing/container-prices.js';
@@ -11,6 +11,7 @@ import { costTotals, scopeLines, scopeTrust, type ScopeTrust } from '../costing/
 import { newProblems } from './correct.js';
 import { countChanges, homeCounts } from './counts.js';
 import { designFacts } from './facts.js';
+import { insulatedAbove } from './roof-options.js';
 import { findings } from './findings.js';
 import { saving } from './savings.js';
 import { keepingSteel } from './steel.js';
@@ -57,8 +58,26 @@ export const VALUE_RULES: Readonly<Record<string, Rule>> = {
     },
   },
   roof: {
-    title: 'Keep the original steel roofs', gives: 'the second covering: the steel itself keeps the rain out', energy: 'insulation above the steel goes with the covering', upkeep: 'paint and seams of the steel roof have to be looked over every year', engineer: 'none beyond openings in the roof', approval: 'ask whether the building department takes the steel as the roof covering',
-    make(d) { return d.roofing && d.roofing.system !== 'factory' ? { next: { ...d, roofing: { ...d.roofing, system: 'factory' } }, changes: ['No second roof covering on the containers'] } : null; },
+    title: 'Keep the original steel roofs', gives: 'the second covering: the steel itself keeps the rain out', energy: 'insulation that lay on the steel goes inside: the steel ribs then carry more heat through', upkeep: 'paint and seams of the steel roof have to be looked over every year', engineer: 'none beyond openings in the roof', approval: 'ask whether the building department takes the steel as the roof covering',
+    make(d) {
+      if (!d.roofing || d.roofing.system === 'factory') return null;
+      const entities = Object.fromEntries(Object.entries(d.entities).map(([id, e]) => {
+        if (e.kind !== 'container' || !e.finishes?.roof) return [id, e];
+        const { roof: _roof, ...finishes } = e.finishes;
+        void _roof;
+        return [id, { ...e, finishes }];
+      }));
+      const next: Design = { ...d, entities, roofing: factoryRoofing() };
+      const changes = ['No second roof covering on the containers, and no gutters with it'];
+      // insulation that lies on the steel was kept dry by that covering: it goes inside
+      if (insulatedAbove(d)) {
+        const ins = d.insulation!;
+        const id = Object.hasOwn(ins.systems, 'roof-inside') ? 'roof-inside-2' : 'roof-inside';
+        next.insulation = { ...ins, systems: { ...ins.systems, [id]: { id, name: 'Roof, insulated inside under the steel', preset: 'B', layers: presetLayers('B') } }, surfaces: { ...ins.surfaces, roof: id } };
+        changes.push('The roof insulation moves from above the steel to inside: closed-cell spray foam under the steel');
+      }
+      return { next, changes };
+    },
   },
   doors: { title: 'Hinged doors in place of pocket and barn doors', gives: 'floor behind the door has to stay free', energy: SAME, upkeep: 'less to go wrong than a door on a track', engineer: 'none', approval: 'none', *make(d) { const s = yield* saving(d, 0); return s && { next: s.next, changes: s.changes }; } },
   windows: { title: 'Narrower windows where they are priced as large openings', gives: 'some daylight and view; each room keeps three fifths of its glass', energy: 'less glass: less heat in summer and less lost in winter', upkeep: 'less glass to clean', engineer: 'smaller cuts in the steel', approval: 'bedroom windows stay large enough to get out by the checks here', *make(d) { const s = yield* saving(d, 1); return s && { next: s.next, changes: s.changes }; } },

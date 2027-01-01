@@ -1439,7 +1439,7 @@ export function takeSavings(next: Design, label = 'Save money'): Mutation {
         for (const id of Object.keys(to)) if (!Object.hasOwn(from, id)) delete to[id];
         for (const [id, x] of Object.entries(from)) if (!same(to[id], x)) to[id] = copy(x);
       }
-      for (const key of ['roofing', 'containerSupply', 'costing'] as const) {
+      for (const key of ['roofing', 'insulation', 'containerSupply', 'costing'] as const) {
         if (next[key] === undefined) delete d[key];
         else if (!same(d[key], next[key])) (d as Record<string, unknown>)[key] = copy(next[key]);
       }

@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 1 | 81 | 3 |
-| testing | 2 | 68 | 15 |
-| verification | 70 | 1 | 14 |
+| testing | 2 | 67 | 16 |
+| verification | 69 | 1 | 15 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 78 | Security and data protection | partial | partial | open |
 | 79 | Automated testing | partial | partial | open |
 | 80 | Required cost regression tests | partial | partial | open |
-| 81 | Reference design acceptance test | partial | partial | open |
+| 81 | Reference design acceptance test | partial | done | done |
 | 82 | Additional sample projects | partial | partial | open |
 | 83 | Documentation and GitHub | partial | partial | open |
 | 84 | Implementation order | partial | partial | open |
@@ -661,10 +661,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 81 Reference design acceptance test
 
-- There: see section 99 of the R3 checklist: see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)
-- Missing, and remaining limits: version D (hybrid): a room is always made of containers here, so a framed part has no walls, roof, insulation or price (section 26)
-- Files: none yet
-- Tests: none yet
+- There: docs/PINWHEEL-COST-SCENARIOS.md: A to I worked out from the drawing, each step from $443,423.32 in one kind of change and adding up to the cent, with the figures side by side
+- Missing, and remaining limits: J, hybrid: a framed part has no walls, roof or price here; running cost in a year: the energy figures are not entered
+- Files: `docs/PINWHEEL-COST-SCENARIOS.md`
+- Tests: `packages/reports/test/pinwheel-cost-scenarios.test.ts`
 
 ## 82 Additional sample projects
 
