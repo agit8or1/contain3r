@@ -7,7 +7,7 @@
 import { intentGaps } from './intent.js';
 import { CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
-import { designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
+import { steelLimitBreaks, designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts, type RunPath } from './conflicts.js';
 import { rootCauses } from './rule-facts.js';
@@ -345,6 +345,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
   'structure.foundation.warning': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation entered does not fit the containers.' },
   'structure.loads': { category: 'structure', correction: 'information', action: SITE, why: 'An engineer needs the loads of the site.' },
+  'structure.limits': { category: 'structure', correction: 'redesign', action: STRUCTURE, why: 'The limit was entered from a document of the engineer or the maker of the containers. Keeping to it is no proof of strength.' },
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
 /** rules, or beginnings of rules, that correct.ts has a way to try for */
@@ -502,6 +503,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const x of accessRemarks(d, f)) add(x);
   for (const x of bodyRemarks(d, f)) add(x);
   for (const x of relationRemarks(f)) add(x);
+  for (const x of steelLimitBreaks(d)) add({ rule: 'structure.limits', severity: 'warning', area: 'Steel cut away', text: `${x.text} The limit is from: ${d.steelLimits!.source}.`, ids: [x.containerId, ...x.ids], key: `${x.limit}-${x.text}` });
   // what the measuring itself finds, after the checks that may have named it already
   for (const x of geometryRemarks(snap, out.values())) add(x);
   if (o.takeoff && f.rooms.length) {

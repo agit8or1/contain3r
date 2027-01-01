@@ -20,15 +20,20 @@
    "line": 188,
    "status": "Partially implemented",
    "existing": "net area and cut length, share per wall, longest opening, whole stretch, post and top distances, overlaps, affected containers; smaller openings tried against the design as baseline (packages/geometry/src/steel-cuts.ts, checks/structure.ts, steel.ts, packages/engine/src/snapshot.ts)",
-   "missing": "configurable exclusion zones; ranking by reinforcement, welding, finishing or temporary support; alternatives by moved rooms, cargo doors, orientation, connectors, walkways, preserved containers",
-   "changes": "Steel taken out in figures (area, share, edges, longest opening, distance to posts) beside a named baseline",
+   "missing": "ranking by reinforcement, welding, finishing or temporary support; alternatives by moved rooms, cargo doors, orientation, connectors, walkways, preserved containers",
+   "changes": "Steel taken out in figures (area, share, edges, longest opening, distance to posts) beside a named baseline; zones and containers to keep whole, entered with their source, measured wall by wall and reported as warnings, which Optimize Design does not add to",
    "files": [
     "packages/reports/src/checks/steel.ts",
-    "packages/reports/src/buildplans.ts"
+    "packages/reports/src/buildplans.ts",
+    "packages/model/src/v4/steel-limits.ts",
+    "packages/engine/src/steel-limit-breaks.ts",
+    "apps/web/src/ui/SteelLimits.tsx"
    ],
    "dependencies": "structural clearances from an engineer or container drawings",
    "testsAdded": [
-    "packages/reports/test/pinwheel-versions.test.ts"
+    "packages/reports/test/pinwheel-versions.test.ts",
+    "packages/editor-core/test/steel-limits.test.ts",
+    "tests/e2e/steel-limits.spec.ts"
    ],
    "testsExisting": "geometry/test/steel-cuts.test.ts, reports/test/steel.test.ts, steel-cut-once.test.ts"
   },

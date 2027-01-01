@@ -128,11 +128,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Real steel-cut optimization** (requirement: line 188 of the directive). Status: **Partially implemented**.
 
 - Existing: net area and cut length, share per wall, longest opening, whole stretch, post and top distances, overlaps, affected containers; smaller openings tried against the design as baseline (packages/geometry/src/steel-cuts.ts, checks/structure.ts, steel.ts, packages/engine/src/snapshot.ts)
-- Missing, and remaining limits: configurable exclusion zones; ranking by reinforcement, welding, finishing or temporary support; alternatives by moved rooms, cargo doors, orientation, connectors, walkways, preserved containers
-- Changes: Steel taken out in figures (area, share, edges, longest opening, distance to posts) beside a named baseline
-- Files changed: `packages/reports/src/checks/steel.ts`, `packages/reports/src/buildplans.ts`
+- Missing, and remaining limits: ranking by reinforcement, welding, finishing or temporary support; alternatives by moved rooms, cargo doors, orientation, connectors, walkways, preserved containers
+- Changes: Steel taken out in figures (area, share, edges, longest opening, distance to posts) beside a named baseline; zones and containers to keep whole, entered with their source, measured wall by wall and reported as warnings, which Optimize Design does not add to
+- Files changed: `packages/reports/src/checks/steel.ts`, `packages/reports/src/buildplans.ts`, `packages/model/src/v4/steel-limits.ts`, `packages/engine/src/steel-limit-breaks.ts`, `apps/web/src/ui/SteelLimits.tsx`
 - Depends on: structural clearances from an engineer or container drawings
-- Tests added: `packages/reports/test/pinwheel-versions.test.ts`
+- Tests added: `packages/reports/test/pinwheel-versions.test.ts`, `packages/editor-core/test/steel-limits.test.ts`, `tests/e2e/steel-limits.spec.ts`
 - Tests there before: geometry/test/steel-cuts.test.ts, reports/test/steel.test.ts, steel-cut-once.test.ts
 
 ## Section 3

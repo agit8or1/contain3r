@@ -36,6 +36,7 @@ import { parseTradeRecords } from './trade-records.js';
 import { parseAttachmentPolicy } from './attachment-policy.js';
 import { parseContainerSupply } from './container-supply.js';
 import { parseRoomRelations } from './room-relations.js';
+import { parseSteelLimits } from './steel-limits.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
@@ -799,6 +800,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.tradeRecords !== undefined) {
     const { records, bad } = parseTradeRecords(root.tradeRecords);
     if (records) design.tradeRecords = records;
+    for (const k of bad) warn(k, 'removed: could not be read');
+  }
+  if (root.steelLimits !== undefined) {
+    const { limits, bad } = parseSteelLimits(root.steelLimits);
+    if (limits) design.steelLimits = limits;
     for (const k of bad) warn(k, 'removed: could not be read');
   }
   if (root.roomRelations !== undefined) {

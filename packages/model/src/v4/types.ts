@@ -392,6 +392,8 @@ export interface Design {
   body?: import('./body.js').Body;
   /** Free floor the owner wants to use things (use-distances.ts); what is absent has the value of the program. */
   useDistances?: import('./use-distances.js').UseDistances;
+  /** Where the steel has to stay whole, from an engineer or maker, with the source (steel-limits.ts); checked, never drawn. */
+  steelLimits?: import('./steel-limits.js').SteelLimits;
   /** Rooms the owner wants near, joined or apart (room-relations.ts); checked, never drawn. */
   roomRelations?: import('./room-relations.js').RoomRelation[];
   /** How the owner wants boards cut (board-cutting.ts); what is absent has the value of the program. */

@@ -19,9 +19,14 @@ env:
 
 jobs:
   build-and-test:
-    name: Build, lint, typecheck, unit and integration tests
+    name: Build, lint, typecheck, unit and integration tests (part ${{ matrix.part }} of 3)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # every test runs once: each part takes a third of the test files
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     services:
       postgres:
         image: postgres:17
@@ -63,9 +68,11 @@ jobs:
       - name: Verify property test runtime before running the suites
         run: node --input-type=module -e "import assert from 'node:assert/strict'; import { constant } from 'fast-check'; assert.equal(typeof Map.groupBy, 'function'); assert.ok(constant(1))"
       - run: npm run lint
+        if: matrix.part == 1
       - run: npm run typecheck
+        if: matrix.part == 1
       - name: Unit, property, migration, backup-restore and API integration tests
-        run: npm test
+        run: npm test -- --shard=${{ matrix.part }}/3
       - name: Web build is reproducible and committed
         id: web-check
         run: npm run check:web
@@ -76,7 +83,7 @@ jobs:
         if: failure() && steps.web-check.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: web-build-diff
+          name: web-build-diff-${{ matrix.part }}
           path: |
             apps/web/dist/app.*.js
             apps/web/dist/build-info.json

@@ -6,6 +6,7 @@
  * stays preliminary engineering until an approved document covers the element, and any change
  * invalidates the approval. Every edit is one undo step.
  */
+import { SteelLimitsPart } from './SteelLimits';
 import { useMemo, useState } from 'react';
 import {
   CONNECTION_CATEGORIES,
@@ -126,6 +127,8 @@ export function StructureSection() {
           <ElementEditor key={el.id} el={el} doc={doc} sections={sections} run={run} flags={report.flags.filter((f) => f.elementId === el.id).map((f) => f.message)} />
         ))}
       </div>
+
+      <SteelLimitsPart doc={doc} run={run} />
 
       <h3>Steel sections</h3>
       <p className="fine">As the engineer&apos;s drawing names them; weight per foot from the steel manual or the supplier, with its source; the stock lengths the supplier sells.</p>

@@ -10,7 +10,7 @@ import {
   parseBody,
   parseUseDistances,
   parseBoardCutting,
-  parseRoomRelations, relationProblem, type RoomRelation, parseAttachmentPolicy, type AttachmentPolicy, parseContainerSupply, type SupplyKind, type SupplyOffer,
+  parseSteelLimits, type SteelLimits, parseRoomRelations, relationProblem, type RoomRelation, parseAttachmentPolicy, type AttachmentPolicy, parseContainerSupply, type SupplyKind, type SupplyOffer,
   TRADE_RECORDS, TRADE_REFERENCE_LENGTH, tradeBasis, type TradeRecordId,
   type Body,
   type BoardCutting, type UseDistances,
@@ -1244,6 +1244,20 @@ export function setTradeRecord(id: TradeRecordId, r: { documented: boolean; refe
       else next[id] = { documented: r.documented, ...(reference ? { reference } : {}), ...(!r.documented ? {} : { fingerprint: was?.documented && was.fingerprint && was.reference !== reference ? was.fingerprint : tradeBasis(d as Design, id) }) };
       if (Object.keys(next).length) d.tradeRecords = next;
       else delete d.tradeRecords;
+    },
+  };
+}
+
+/** Where the steel has to stay whole, with who says so; null takes the limits out. The drawing does not change. */
+export function setSteelLimits(next: SteelLimits | null): Mutation {
+  return {
+    label: 'Limits for the steel',
+    recipe: (d) => {
+      if (!next) { delete d.steelLimits; return; }
+      const { limits, bad } = parseSteelLimits(next);
+      if (!limits) throw new CommandError('say who set the limits, and in which document');
+      if (bad.length) throw new CommandError('a length cannot be used');
+      d.steelLimits = limits;
     },
   };
 }
