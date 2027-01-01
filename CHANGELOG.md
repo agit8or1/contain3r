@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- What the area of the roof covering is made of, and the shape of the building against a square of the same size, in the plans.
 - Quotes side by side: what the lower one leaves out is named, what it does not say is asked, and a chosen quote takes the place of the estimate for its parts once.
 - Orders, bills and payments against the estimate, with estimates kept as they were on a day, what it will have cost and what is left of the budget.
 - Cost by room, in the app and in the plans.

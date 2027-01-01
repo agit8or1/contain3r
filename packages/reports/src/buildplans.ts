@@ -95,6 +95,7 @@ import { about, costSections, planCost, type PlanCost } from './costs.js';
 import { laborOf } from './costing/labor.js';
 import { jobMoney } from './costing/job.js';
 import { roomCosts } from './costing/rooms.js';
+import { roofAreaSection, shapeSection } from './shape.js';
 import { serviceSection } from './service-places.js';
 import { networkSections, powerSections } from './systems-sheets.js';
 import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
@@ -993,6 +994,10 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   }
   if (parts.has('foundation') && containers.length) foundation();
   if (parts.has('roof') && containers.length) sections.push({ ...roofSection(d, cNo, len, BUILD_PLAN_PARTS.roof), figures: [...figuresOf('roof', compose({ parts: [roofPart(d, cNo, snap.courtyards)], readable: 2 * EASY, notice: ROOF_NOTICE, number: (n) => `A-${151 + n}`, title: () => 'Roof plan', foot: northFoot() }))] });
+  const covering = parts.has('roof') ? roofAreaSection(d) : null;
+  if (covering) sections.push(covering);
+  const shape = parts.has('roof') && containers.length ? shapeSection(d, cost) : null;
+  if (shape) sections.push(shape);
   const seams = parts.has('roof') ? roofJointSection(d, cNo, len) : null;
   if (seams) sections.push(seams);
   const rain = parts.has('roof') ? courtyardSection(d, len) : null;

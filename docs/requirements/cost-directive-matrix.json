@@ -507,12 +507,18 @@
    "title": "Roof geometry and quantity corrections",
    "line": 1668,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "one sum of roof area and gutter length for the takeoff and the estimate, with the parts that make it",
-   "missing": "the parts shown in the plans and the app",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "one sum of roof area and gutter length for the takeoff and the estimate; its steps, seen from above, overhang, openings, slope and courtyard, in the plans and under Compare roofs",
+   "missing": "overlap, cutting loss and spare pieces as figures beside them; joined roof planes over several containers; the slope against the installation sheet of a chosen product",
+   "files": [
+    "packages/reports/src/shape.ts"
+   ],
+   "tests": [
+    "packages/reports/test/shape.test.ts",
+    "packages/reports/test/cost-directive.test.ts",
+    "tests/e2e/roof-area.spec.ts"
+   ]
   },
   {
    "section": 35,
@@ -699,12 +705,18 @@
    "title": "Building shape and compactness",
    "line": 2367,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 9 of the R3 checklist: see section 69 of the directive of 2026-12-31 (transparent design scoring); see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)",
-   "missing": "budget, energy, accessibility, site fit, maintenance, flexibility and documentation as scored dimensions; confidence limits; \"cost\" is only the steel-cut share; offset, clustered, pavilion and hybrid layouts; difference by utilities or construction approach; stored optimization history; Pareto-style tradeoff view",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "outside and courtyard perimeter, a square of the same size, walls and roof for each foot of floor, what the finish of the longer walls costs and what a courtyard gives, in the plans; 224, 96 and 58% for the reference home as the directive has them",
+   "missing": "the effect on energy in a year, which needs figures that are not entered; the same figures in the comparison of plans",
+   "files": [
+    "packages/reports/src/shape.ts"
+   ],
+   "tests": [
+    "packages/reports/test/shape.test.ts",
+    "packages/reports/test/cost-directive.test.ts",
+    "tests/e2e/roof-area.spec.ts"
+   ]
   },
   {
    "section": 51,

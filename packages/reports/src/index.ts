@@ -12,6 +12,7 @@ export { CONTAINER_PRICES, CONTAINER_PRICES_READ } from './costing/container-pri
 export { SCOPE_STATES, STAGES, costPer, costStages, costTotals, openScopes, scopeLines, scopeTrust } from './costing/scopes.js';
 export { PRICE_LINES, priceTemplate, readPriceJson, readPriceRows, readXlsxRows, type PriceList } from './costing/price-list.js';
 export { choosingBid, compareBids, costInputsChanged, jobMoney, keepEstimate, paidPrices, type BidGroup, type JobMoney } from './costing/job.js';
+export { buildingShape, roofAreaSteps, shapeCents, shapeSection } from './shape.js';
 export { roomCosts } from './costing/rooms.js';
 export { BURDEN, PACE, WAGES, laborOf } from './costing/labor.js';
 export { budgetChoices, budgetState, valueIdeas, valueTogether, type BudgetState, type ValueIdea, type ValuePlan } from './checks/value.js';

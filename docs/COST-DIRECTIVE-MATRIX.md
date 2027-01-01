@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 79 | 6 |
-| testing | 1 | 64 | 20 |
-| verification | 65 | 1 | 19 |
+| testing | 1 | 62 | 22 |
+| verification | 63 | 1 | 21 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 31 | Doors and windows | partial | partial | open |
 | 32 | Accessibility and aging in place | partial | partial | open |
 | 33 | Configurable roof systems | partial | partial | open |
-| 34 | Roof geometry and quantity corrections | partial | partial | open |
+| 34 | Roof geometry and quantity corrections | partial | done | done |
 | 35 | Roof cost and lifecycle comparison | partial | partial | open |
 | 36 | Courtyard design and drainage | partial | partial | open |
 | 37 | Site and property model | partial | partial | open |
@@ -62,7 +62,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 47 | Fastening and assembly validation | partial | partial | open |
 | 48 | Waterproofing and corrosion | partial | partial | open |
 | 49 | Energy performance engine | partial | partial | open |
-| 50 | Building shape and compactness | partial | partial | open |
+| 50 | Building shape and compactness | partial | done | done |
 | 51 | Solar orientation and passive design | partial | partial | open |
 | 52 | Solar, battery and backup power | partial | partial | open |
 | 53 | Maintenance and lifecycle costs | partial | partial | open |
@@ -332,10 +332,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 34 Roof geometry and quantity corrections
 
-- There: one sum of roof area and gutter length for the takeoff and the estimate, with the parts that make it
-- Missing, and remaining limits: the parts shown in the plans and the app
-- Files: none yet
-- Tests: none yet
+- There: one sum of roof area and gutter length for the takeoff and the estimate; its steps, seen from above, overhang, openings, slope and courtyard, in the plans and under Compare roofs
+- Missing, and remaining limits: overlap, cutting loss and spare pieces as figures beside them; joined roof planes over several containers; the slope against the installation sheet of a chosen product
+- Files: `packages/reports/src/shape.ts`
+- Tests: `packages/reports/test/shape.test.ts`, `packages/reports/test/cost-directive.test.ts`, `tests/e2e/roof-area.spec.ts`
 
 ## 35 Roof cost and lifecycle comparison
 
@@ -444,10 +444,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 50 Building shape and compactness
 
-- There: see section 9 of the R3 checklist: see section 69 of the directive of 2026-12-31 (transparent design scoring); see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)
-- Missing, and remaining limits: budget, energy, accessibility, site fit, maintenance, flexibility and documentation as scored dimensions; confidence limits; "cost" is only the steel-cut share; offset, clustered, pavilion and hybrid layouts; difference by utilities or construction approach; stored optimization history; Pareto-style tradeoff view
-- Files: none yet
-- Tests: none yet
+- There: outside and courtyard perimeter, a square of the same size, walls and roof for each foot of floor, what the finish of the longer walls costs and what a courtyard gives, in the plans; 224, 96 and 58% for the reference home as the directive has them
+- Missing, and remaining limits: the effect on energy in a year, which needs figures that are not entered; the same figures in the comparison of plans
+- Files: `packages/reports/src/shape.ts`
+- Tests: `packages/reports/test/shape.test.ts`, `packages/reports/test/cost-directive.test.ts`, `tests/e2e/roof-area.spec.ts`
 
 ## 51 Solar orientation and passive design
 

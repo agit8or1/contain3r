@@ -1,7 +1,8 @@
 /** The roofs side by side for this home (directive of 2027-01-01, section 17). Nothing changes until one is chosen. */
 import { useMemo } from 'react';
 import { chooseRoof } from '@contain3r/editor-core';
-import { ROOF_NOT_HERE, ROOF_OPTIONS_NOTICE, roofOptions, withRoofKind } from '@contain3r/reports';
+import { ROOF_NOT_HERE, ROOF_OPTIONS_NOTICE, roofAreaSteps, roofOptions, withRoofKind } from '@contain3r/reports';
+import { formatArea } from '@contain3r/model/v4';
 import { useEditor, useStore } from './hooks';
 
 const dollars = (cents: number) => `$${(Math.round(cents / 10000) * 100).toLocaleString('en-US')}`;
@@ -9,6 +10,7 @@ const dollars = (cents: number) => `$${(Math.round(cents / 10000) * 100).toLocal
 export function RoofsContent() {
   const ed = useEditor();
   const s = useStore();
+  const steps = useMemo(() => roofAreaSteps(s.doc), [s.doc]);
   const all = useMemo(() => roofOptions(s.doc), [s.doc]);
   if (!all) return <p id="roofs-none">There is no container roof open to the sky yet.</p>;
   return (
@@ -19,6 +21,13 @@ export function RoofsContent() {
         <p className="fine">
           {all.joints === 1 ? 'One joint' : `${all.joints} joints`} between the container roofs need a detail whatever is chosen; a new roof has to cross them without tearing.
         </p>
+      )}
+      {steps.length > 0 && (
+        <details id="roof-area">
+          <summary>What the area of the covering is made of</summary>
+          <table className="qty"><tbody>{steps.map((x) => <tr key={x.label}><th scope="row">{x.label}</th><td className="n">{x.sf < 0 ? '−' : ''}{formatArea(Math.abs(x.sf) * 92903.04, s.doc.units)}</td></tr>)}</tbody></table>
+          <p className="fine">Overlaps, cutting loss and spare pieces are added once, in the material list.</p>
+        </details>
       )}
       {all.options.map((o) => (
         <section key={o.id} data-roof={o.id} aria-label={o.kind.label}>
