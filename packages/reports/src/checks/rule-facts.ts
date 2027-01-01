@@ -16,7 +16,7 @@ export const STATEMENTS = {
 export type Statement = keyof typeof STATEMENTS;
 
 export function statementOf(x: Pick<Finding, 'severity' | 'rule'>): Statement {
-  if (x.rule === 'intent' || x.rule.startsWith('intent.') || x.rule === 'access.outdoors-meant') return 'preference';
+  if (x.rule === 'intent' || x.rule.startsWith('intent.') || x.rule.startsWith('relations.') || x.rule === 'access.outdoors-meant') return 'preference';
   return ({ critical: 'confirmed', warning: 'possible', missing: 'missing', professional: 'professional', info: 'advice' } as const)[x.severity];
 }
 
@@ -47,6 +47,8 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'rooms.toilet-without-a-basin': { applies: 'Rooms with a toilet. A kitchen, laundry, utility or bar sink is no basin.' },
   'sound.defeated': { applies: 'Bedrooms beside a louder room, where something was chosen against noise.', needs: 'The doors, outlets, ducts and linings drawn, and what was chosen against noise.' },
   'sound.bridge': { applies: 'Bedrooms beside a louder room.', needs: 'The doors, outlets, ducts and linings drawn.' },
+  'relations.required': { applies: 'Homes with a requirement entered for two rooms.', needs: 'The rooms, their doors and the ways between them.' },
+  'relations.preferred': { applies: 'Homes with a preference entered for two rooms.', needs: 'The rooms, their doors and the ways between them.' },
   'rooms.no-window': { applies: 'Bedrooms.' },
   'rooms.large-landing': { applies: 'Landings and halls.' },
   'rooms.no-storage': { applies: 'Bedrooms.' },

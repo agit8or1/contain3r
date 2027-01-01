@@ -3,6 +3,7 @@
  * areas and their measures are those of the space engine (../space/); what cannot work comes from the design check.
  * Every colour has a letter as well, so that it can be read without seeing colours.
  */
+import { relationResults, type RelationResult } from './relations.js';
 import { FURNITURE_DEFS, OPENING_DEFS, levelElevationsMm, stairUp, type Design } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import type { ConstructionOverlay } from '@contain3r/render3d';
@@ -68,6 +69,8 @@ export interface SpaceMap {
   account: FloorAccount[];
   /** halls and floor of no use against the planning values, in the same order */
   shares: FloorShare[];
+  /** the rooms the owner wants near or apart, as measured, in the order of the list */
+  relations: { state: RelationResult['state']; text: string }[];
   /** the estimated cost of the whole design per mm² of its floor, an average */
   centsPerMm2: number;
 }
@@ -109,7 +112,7 @@ export function spaceMap(d: Design, list: readonly Finding[] = findings(d), r: S
   }
   const sums = Object.fromEntries(HEATS.map((h) => [h, 0])) as Record<Heat, number>;
   for (const a of areas) if (a.counted) sums[a.heat] += a.areaMm2;
-  return { areas, sums, totalMm2: r.floor.totalMm2, score: r.score, places: placeScores(r).map((p) => ({ levelId: p.levelId, room: p.room && { key: p.room.room.key, name: p.room.name }, value: p.value })), account: floorAccount(d, r.floor), shares: floorShares(d), centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
+  return { relations: relationResults(r.floor.facts).map(({ state, text }) => ({ state, text })), areas, sums, totalMm2: r.floor.totalMm2, score: r.score, places: placeScores(r).map((p) => ({ levelId: p.levelId, room: p.room && { key: p.room.room.key, name: p.room.name }, value: p.value })), account: floorAccount(d, r.floor), shares: floorShares(d), centsPerMm2: r.floor.totalMm2 > 0 ? planCost(d).totalCents / r.floor.totalMm2 : 0 };
 }
 
 /** The part of a rectangle that lies on a floor: in one piece where it is one. */

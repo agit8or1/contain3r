@@ -73,11 +73,18 @@
    "line": 329,
    "status": "Partially implemented",
    "existing": "privacy remarks (bath door, toilet view, bedroom door), walking distances, room and door corrections, sound ways between rooms, privacy share in score (checks/livability.ts, correct.ts, bathroom-place.ts, packages/engine/src/acoustics.ts, packages/reports/src/space/near.ts)",
-   "missing": "user-configurable room-to-room adjacency matrix; preference/requirement flag per pair; closet or storage buffers as a deliberate correction; mudroom and grocery-unloading rules not found",
-   "changes": "",
-   "files": [],
+   "missing": "closet or storage buffers as a deliberate correction; a preference does not change the score; new homes are not yet laid out by these wishes",
+   "changes": "the owner enters pairs of rooms to be near, joined by a door or kept apart, each a preference or a requirement; measured through the home's own doors and walls, reported by the checks, and requirements met already are kept by Optimize Design; private bathrooms beside their bedroom are no fault",
+   "files": [
+    "packages/model/src/v4/room-relations.ts",
+    "packages/reports/src/checks/relations.ts",
+    "apps/web/src/ui/RoomRelations.tsx"
+   ],
    "dependencies": "acoustic ratings of chosen products",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/editor-core/test/room-relations.test.ts",
+    "tests/e2e/room-relations.spec.ts"
+   ],
    "testsExisting": "reports/test/livability.test.ts, acoustics.test.ts, bathroom-place.test.ts"
   },
   {

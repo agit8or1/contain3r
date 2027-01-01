@@ -10,7 +10,7 @@ import {
   parseBody,
   parseUseDistances,
   parseBoardCutting,
-  parseAttachmentPolicy, type AttachmentPolicy, parseContainerSupply, type SupplyKind, type SupplyOffer,
+  parseRoomRelations, relationProblem, type RoomRelation, parseAttachmentPolicy, type AttachmentPolicy, parseContainerSupply, type SupplyKind, type SupplyOffer,
   TRADE_RECORDS, TRADE_REFERENCE_LENGTH, tradeBasis, type TradeRecordId,
   type Body,
   type BoardCutting, type UseDistances,
@@ -1244,6 +1244,21 @@ export function setTradeRecord(id: TradeRecordId, r: { documented: boolean; refe
       else next[id] = { documented: r.documented, ...(reference ? { reference } : {}), ...(!r.documented ? {} : { fingerprint: was?.documented && was.fingerprint && was.reference !== reference ? was.fingerprint : tradeBasis(d as Design, id) }) };
       if (Object.keys(next).length) d.tradeRecords = next;
       else delete d.tradeRecords;
+    },
+  };
+}
+
+/** Rooms wanted near, joined or apart; an empty list takes them all out. The drawing does not change. */
+export function setRoomRelations(list: readonly RoomRelation[]): Mutation {
+  return {
+    label: 'Rooms beside each other',
+    recipe: (d) => {
+      const wrong = list.map(relationProblem).find((x) => x);
+      if (wrong) throw new CommandError(wrong);
+      const { relations, bad } = parseRoomRelations(list);
+      if (bad.length) throw new CommandError('these two rooms are in the list already, or the list is full');
+      if (relations) d.roomRelations = relations;
+      else delete d.roomRelations;
     },
   };
 }

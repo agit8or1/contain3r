@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { UseDistancesSection } from './UseDistances';
+import { RoomRelationsSection } from './RoomRelations';
 import { FLOOR_USES, FLOOR_USE_KINDS, HEAT, HEATS, HEATS_FIRST, RATINGS, STORAGE_USES, scoreBand, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
@@ -220,6 +221,7 @@ export function SpaceUseSection({ disabled, toFinding }: { disabled: boolean; to
           </details>
         </>
       )}
+      <RoomRelationsSection disabled={disabled || busy} measured={mine && !stale ? mine.map.relations : null} measure={() => void look()} />
       <UseDistancesSection disabled={disabled || busy} />
     </details>
   );

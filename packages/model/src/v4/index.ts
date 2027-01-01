@@ -29,6 +29,7 @@ export * from './approvals.js';
 export * from './trade-records.js';
 export * from './attachment-policy.js';
 export * from './container-supply.js';
+export * from './room-relations.js';
 export * from './weatherproofing.js';
 export * from './roofing.js';
 export * from './foundation.js';

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Use of the floor → Rooms beside each other: say which rooms you want near each other, joined by a door or not wall to wall, each as a preference or a requirement. The checks measure it on the plan, and Optimize Design keeps to what you require and have already. A bathroom of its own beside a bedroom is never a fault.
 - Quantities → Kinds of container: enter what new, one-trip, used, refurbished and specialty containers were offered for, with transport and nine kinds of work to make them ready. Kinds with every figure are compared, what is missing is named, and the kind you choose goes into the estimate and the build plans. The program fills in no price of its own.
 - Insulation → What may be fixed to the containers: choose how strict the project is about screws into the steel, from conventional to strict preservation, or your own rule for each of twelve trades. It shows what fails and what is open under each policy, asks how pipes and cables are held, and prints with the construction schedules. It changes what the checks accept, not how anything is fixed; glue never counts without an approval, and projects where nobody chooses are checked as before.
 - Optimize Design → How many containers: the best plan for each number of containers near yours, with the same rooms, which number is recommended and why, and why there is no plan with the others.

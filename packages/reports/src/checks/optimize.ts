@@ -40,6 +40,7 @@ import { comparisonSections } from '../comparison.js';
 import { planCost } from '../costs.js';
 import { GOALS, GOAL_IDS, MOST_GOALS, OTHER_LAYOUT, apart, floorPattern, variants, type FloorPattern, type GoalId } from './goals.js';
 import { healthArea } from './health.js';
+import { relationGivenUp } from './relations.js';
 import { intentGaps } from './intent.js';
 import { saving } from './savings.js';
 import { sharingPipes } from './shared-pipes.js';
@@ -328,7 +329,7 @@ function unfit(d: Design, base: MeasuredPlan, plan: MeasuredPlan, rooms: RoomsAs
 /** what was asked for and is there now, and would not be */
 const givenUp = (d: Design, next: Design): string | null => {
   const had = new Set(intentGaps(designFacts(d)).map((g) => g.key));
-  return intentGaps(designFacts({ ...next, ...(d.intent ? { intent: d.intent } : {}) })).find((g) => g.must && !had.has(g.key) && g.key !== 'conflict')?.text ?? null;
+  return intentGaps(designFacts({ ...next, ...(d.intent ? { intent: d.intent } : {}) })).find((g) => g.must && !had.has(g.key) && g.key !== 'conflict')?.text ?? (d.roomRelations?.some((r) => r.must) ? relationGivenUp(designFacts(d), designFacts(next), d) : null);
 };
 
 /**

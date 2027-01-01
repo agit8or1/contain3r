@@ -14,7 +14,7 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 | [2](#section-2) | Real steel-cut optimization | Partially implemented | yes |
 | [3](#section-3) | Five meaningful design options | Partially implemented | yes |
 | [4](#section-4) | Room sizing and space efficiency | Partially implemented |  |
-| [5](#section-5) | Room adjacency and privacy | Partially implemented |  |
+| [5](#section-5) | Room adjacency and privacy | Partially implemented | yes |
 | [6](#section-6) | Strict no-drill construction mode | Partially implemented | yes |
 | [7](#section-7) | Complete wall assembly designer | Partially implemented |  |
 | [8](#section-8) | Insulation and moisture modeling | Partially implemented |  |
@@ -164,11 +164,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Room adjacency and privacy** (requirement: line 329 of the directive). Status: **Partially implemented**.
 
 - Existing: privacy remarks (bath door, toilet view, bedroom door), walking distances, room and door corrections, sound ways between rooms, privacy share in score (checks/livability.ts, correct.ts, bathroom-place.ts, packages/engine/src/acoustics.ts, packages/reports/src/space/near.ts)
-- Missing, and remaining limits: user-configurable room-to-room adjacency matrix; preference/requirement flag per pair; closet or storage buffers as a deliberate correction; mudroom and grocery-unloading rules not found
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: closet or storage buffers as a deliberate correction; a preference does not change the score; new homes are not yet laid out by these wishes
+- Changes: the owner enters pairs of rooms to be near, joined by a door or kept apart, each a preference or a requirement; measured through the home's own doors and walls, reported by the checks, and requirements met already are kept by Optimize Design; private bathrooms beside their bedroom are no fault
+- Files changed: `packages/model/src/v4/room-relations.ts`, `packages/reports/src/checks/relations.ts`, `apps/web/src/ui/RoomRelations.tsx`
 - Depends on: acoustic ratings of chosen products
-- Tests added: none
+- Tests added: `packages/editor-core/test/room-relations.test.ts`, `tests/e2e/room-relations.spec.ts`
 - Tests there before: reports/test/livability.test.ts, acoustics.test.ts, bathroom-place.test.ts
 
 ## Section 6

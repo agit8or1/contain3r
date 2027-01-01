@@ -20,6 +20,7 @@ import { livabilityRemarks } from './livability.js';
 import { accessRemarks } from './accessible.js';
 import { bodyRemarks } from './body.js';
 import { wallRemarks } from './service-space.js';
+import { relationRemarks } from './relations.js';
 import { envelopeRemarks, lightRemarks, serviceRemarks } from './surroundings.js';
 import { geometryRemarks, wayRemarks } from './measured.js';
 import type { CheckItem } from './types.js';
@@ -194,6 +195,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'rooms.through-closet': { category: 'rooms', correction: 'note', why: 'Everyone who enters passes between the clothes, and whoever gets dressed there stands in the way. Some want it so in a suite; a short hall of its own costs floor.' },
   'rooms.no-window': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
   'rooms.no-daylight': { category: 'rooms', correction: 'redesign', why: 'A bedroom needs daylight and a second way out in a fire.' },
+  'relations.required': { category: 'rooms', correction: 'redesign', why: 'You entered it as a requirement for this home. How near counts as near is a planning value of this program.' },
+  'relations.preferred': { category: 'rooms', correction: 'note', why: 'You entered it as a preference for this home. It is no fault of the plan.' },
   intent: { category: 'rooms', correction: 'redesign', why: 'It is written down with this project as something you asked for. No correction gives it up.' },
   'rooms.toilet-without-a-basin': { category: 'rooms', correction: 'auto', why: 'Hands are washed where the toilet is. A kitchen or laundry sink does not stand in for it.' },
   rooms: { category: 'rooms', correction: 'redesign', action: WIZARD, why: 'The home would be awkward to live in.' },
@@ -498,6 +501,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const x of serviceRemarks(d, f)) add(x);
   for (const x of accessRemarks(d, f)) add(x);
   for (const x of bodyRemarks(d, f)) add(x);
+  for (const x of relationRemarks(f)) add(x);
   // what the measuring itself finds, after the checks that may have named it already
   for (const x of geometryRemarks(snap, out.values())) add(x);
   if (o.takeoff && f.rooms.length) {
