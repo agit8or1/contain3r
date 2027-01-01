@@ -844,3 +844,11 @@ Exterior paint, per sf:
 
 #### WEAKEST ITEMS, flag in the program
 Half-bath rough-in, furring, vapor barrier, grading, catch basin, drain pipe, silt fence, temporary fence, laundry sink, 7-head ductless.
+
+## Framed shell, for comparison
+
+- NAHB, Cost of Constructing a Home 2024 (report of January 20, 2025; 41 builders; 2,647 sq ft finished on average; total construction cost $428,215, about $162 a sq ft). Lines used: framing including roof $49,763, trusses $12,903, sheathing $6,513, general metal and steel $1,718; excavation, foundation, concrete, retaining walls and backfill $43,002; exterior wall finish $24,450; roofing $16,732. Builders' costs without overhead and profit. https://www.nahb.org/-/media/AB4EFC742624475A97A0A62189986FF8.ashx
+- ThePricer (August 30, 2026): full house framing $7 to $16 a sq ft, sheathing $2 to $8. Low end used. https://www.thepricer.org/house-framing-cost/
+- LatestCost (December 18, 2025): cold-formed steel $6 / $11 / $22 a sq ft, studs and connectors only. Not used: no floor, roof or sheathing in it. https://latestcost.com/wood-frame-steel-frame-cost-pricing/
+- Design Transition Studio (August 12, 2026): insulated panels $12.50 / $19 / $29.50 a sq ft installed, without saying of what area. Not used. https://designtransitionstudio.com/building-sips-cost-clear-price-ranges-what-impacts-them/
+- Angi and HomeGuide refused to be read.

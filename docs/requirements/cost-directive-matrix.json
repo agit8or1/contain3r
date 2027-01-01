@@ -370,12 +370,18 @@
    "title": "Alternative structural systems",
    "line": 1216,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 26 of the R3 checklist: see section 63 of the directive of 2026-12-31 (hybrid construction); see section 64 of the directive of 2026-12-31 (conventional construction comparison)",
-   "missing": "framed exterior walls and enclosed framed rooms, corridors, breezeways, garages, utility buildings; metal-framed buildings; hybrid versus all-container comparison; steel/fabrication savings against added cost; all-container requirement switch; conventional, hybrid or other system model with equal scope; area, labour, engineering, transport, duration, operating and maintenance comparison",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "the shell in containers, as the estimate has it, against a wood-framed one of the same floor by a survey of builders; container by container where half or more of the walls are gone; what differs besides the price; light steel, structural steel and panels named without a figure because their published prices do not say what they are for",
+   "missing": "framed rooms cannot be drawn, so a hybrid has no plan or total; duration; a switch for containers only is not needed while every design is made of containers",
+   "files": [
+    "packages/reports/src/costing/systems.ts",
+    "apps/web/src/ui/SystemsPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/framed-shell.test.ts",
+    "tests/e2e/framed-shell.spec.ts"
+   ]
   },
   {
    "section": 24,

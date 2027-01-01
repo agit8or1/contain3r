@@ -161,7 +161,8 @@ export function* valueTogether(d: Design, ids: readonly string[]): Generator<str
     yield rule.title.toLowerCase();
     const alone = yield* making(rule, d);
     if (alone) plan.aloneCents += start - planCost(alone.next).totalCents;
-    const made = yield* making(rule, cur);
+    // nothing is taken yet: the same home would be worked out twice
+    const made = cur === d ? alone : yield* making(rule, cur);
     if (!made) { plan.left.push({ id, why: 'nothing is left of it after the others' }); continue; }
     const now = findings(made.next);
     if (newProblems(list, now).length || countChanges(counts, homeCounts(designFacts(made.next))).length) { plan.left.push({ id, why: 'with the others it would bring a problem' }); continue; }

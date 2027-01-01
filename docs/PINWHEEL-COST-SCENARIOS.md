@@ -50,7 +50,7 @@ The home is the same. It costs more here because work that build 107 named as mi
 | **I: Balanced: recommended** | Less built | No second roof covering on the containers, and no gutters with it; The roof insulation moves from above the steel to inside: closed-cell spray foam under the steel | −$44,018.12 | $466,113.95 |
 |  | Other material or level | 6 pocket or barn doors indoors become hinged doors, about $5,580 less | −$5,580.00 | $460,533.95 |
 |  | Other design | 3 windows of 5'-0" or wider become 4'-0" wide: a smaller cut in the steel, about $4,620 less | −$4,622.94 | $455,911.01 |
-| J: Hybrid, with framed parts |  | Not drawn: rooms of this program are made of containers, and a framed part has no walls, roof or price yet. A figure would be made up. | not known | not known |
+| J: Hybrid, with framed parts |  | Not drawn: rooms of this program are made of containers, and a framed part has no walls or roof yet, so there is no total. In averages only: framed pieces in place of the 4 containers that lost half or more of their steel walls come to about $43,010 less, before what joins frame and steel, which has no price and needs the engineer. | not known | not known |
 
 - **B**: Nothing of the home is different from build 107. What changed is how it is priced.
 - **C**: The siding stays where insulation outside the steel needs a cover.
@@ -60,7 +60,11 @@ The home is the same. It costs more here because work that build 107 named as mi
 - **G**: What it saves in a year is not known until the energy price, the climate and the products are entered under Energy.
 - **H**: Every proposal at once. It gives up the most: see what each gives up under “Where money can be saved”.
 - **I**: Savings that change neither the finish nor who builds it, and that no later cost is known to take back except a look at the roofs.
-- **J**: Not drawn: rooms of this program are made of containers, and a framed part has no walls, roof or price yet. A figure would be made up.
+- **J**: Not drawn: rooms of this program are made of containers, and a framed part has no walls or roof yet, so there is no total. In averages only: framed pieces in place of the 4 containers that lost half or more of their steel walls come to about $43,010 less, before what joins frame and steel, which has no price and needs the engineer.
+
+## Containers or framing
+
+The whole shell, foundation and outside finish: about $267,350 in containers (published prices from $166,890 to $386,710), about $149,950 framed in wood at what builders paid on average in 2024 by the survey of the home builders’ association, without their overhead and profit. Rooms, services, doors, windows and insulation are left out of both. The framed figure is an average for ordinary homes; one with a courtyard has more wall and can cost more.
 
 ## Side by side
 

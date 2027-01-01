@@ -9,6 +9,7 @@ import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED,
 import { CostChoices } from './CostChoices';
 import { PriceNotes } from './PriceNotes';
 import { JobMoneyPanel } from './JobMoneyPanel';
+import { SystemsPanel } from './SystemsPanel';
 import { SaveMoney } from './SaveMoney';
 import { CostScopesPanel } from './CostScopesPanel';
 import { resetAllowances, clearAllowance, setAllowanceRate } from '@contain3r/editor-core';
@@ -232,6 +233,7 @@ export function AllowancesContent() {
       <CostScopesPanel />
       <JobMoneyPanel />
       <SaveMoney />
+      <SystemsPanel />
       <CostChoices />
       <PriceNotes />
       <table className="qty" style={{ marginTop: 10 }} id="allowances-table">

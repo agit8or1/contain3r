@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 79 | 6 |
-| testing | 1 | 62 | 22 |
-| verification | 63 | 1 | 21 |
+| testing | 1 | 61 | 23 |
+| verification | 62 | 1 | 22 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -35,7 +35,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 20 | Smart design generation pipeline | partial | partial | open |
 | 21 | Automatic design correction | partial | partial | open |
 | 22 | Structural steel preservation | partial | partial | open |
-| 23 | Alternative structural systems | partial | partial | open |
+| 23 | Alternative structural systems | partial | done | done |
 | 24 | Architectural layout intelligence | partial | partial | open |
 | 25 | Reference floor plan corrections | partial | done | done |
 | 26 | Room size and space efficiency | partial | partial | open |
@@ -255,10 +255,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 23 Alternative structural systems
 
-- There: see section 26 of the R3 checklist: see section 63 of the directive of 2026-12-31 (hybrid construction); see section 64 of the directive of 2026-12-31 (conventional construction comparison)
-- Missing, and remaining limits: framed exterior walls and enclosed framed rooms, corridors, breezeways, garages, utility buildings; metal-framed buildings; hybrid versus all-container comparison; steel/fabrication savings against added cost; all-container requirement switch; conventional, hybrid or other system model with equal scope; area, labour, engineering, transport, duration, operating and maintenance comparison
-- Files: none yet
-- Tests: none yet
+- There: the shell in containers, as the estimate has it, against a wood-framed one of the same floor by a survey of builders; container by container where half or more of the walls are gone; what differs besides the price; light steel, structural steel and panels named without a figure because their published prices do not say what they are for
+- Missing, and remaining limits: framed rooms cannot be drawn, so a hybrid has no plan or total; duration; a switch for containers only is not needed while every design is made of containers
+- Files: `packages/reports/src/costing/systems.ts`, `apps/web/src/ui/SystemsPanel.tsx`
+- Tests: `packages/reports/test/framed-shell.test.ts`, `tests/e2e/framed-shell.spec.ts`
 
 ## 24 Architectural layout intelligence
 

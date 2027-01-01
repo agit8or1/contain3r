@@ -10,6 +10,7 @@ import { planCost, unpricedWork, about, type PlanCost } from '../src/costs.js';
 import { scopeLines, scopeTrust } from '../src/costing/scopes.js';
 import { laborOf } from '../src/costing/labor.js';
 import { valueTogether } from '../src/checks/value.js';
+import { compareSystems } from '../src/costing/systems.js';
 import { steelImpact } from '../src/checks/steel.js';
 import { findings } from '../src/checks/findings.js';
 import { homeCounts } from '../src/checks/counts.js';
@@ -46,6 +47,8 @@ function corrections(c: PlanCost): Step[] {
 }
 const first = corrections(now);
 
+const shells = compareSystems(home, now)!;
+const framedLess = shells.parts.reduce((t, p) => t + p.containerCents - p.framedCents, 0);
 interface Scenario { id: string; name: string; design: Design | null; steps: Step[]; note: string }
 const KIND: Record<string, Why> = { used: 'purchase', roof: 'scope', doors: 'material', windows: 'redesign', steel: 'redesign', floors: 'material', siding: 'material', level: 'material', own: 'labor' };
 const UNUSED: Record<string, string> = {
@@ -76,7 +79,7 @@ const scenarios: Scenario[] = [
   { id: 'G', name: 'Energy and upkeep', design: lasting, steps: [{ why: 'material', what: 'A heat-pump water heater in place of an electric one; the standing-seam roof stays, for it lasts longest of those on record', cents: planCost(lasting).totalCents - now.totalCents }], note: 'What it saves in a year is not known until the energy price, the climate and the products are entered under Energy.' },
   with_('H', 'Lowest estimate with the same rooms', ['used', 'roof', 'doors', 'windows', 'steel', 'floors', 'siding', 'level', 'own'], 'Every proposal at once. It gives up the most: see what each gives up under “Where money can be saved”.'),
   with_('I', 'Balanced: recommended', ['roof', 'doors', 'windows'], 'Savings that change neither the finish nor who builds it, and that no later cost is known to take back except a look at the roofs.'),
-  { id: 'J', name: 'Hybrid, with framed parts', design: null, steps: [], note: 'Not drawn: rooms of this program are made of containers, and a framed part has no walls, roof or price yet. A figure would be made up.' },
+  { id: 'J', name: 'Hybrid, with framed parts', design: null, steps: [], note: `Not drawn: rooms of this program are made of containers, and a framed part has no walls or roof yet, so there is no total. In averages only: framed pieces in place of the ${shells.parts.length} containers that lost half or more of their steel walls come to about ${about(framedLess)} less, before what joins frame and steel, which has no price and needs the engineer.` },
 ];
 
 describe('the reference home and its scenarios', () => {
@@ -134,6 +137,8 @@ describe('the reference home and its scenarios', () => {
         return s.steps.length ? s.steps.map((x, i) => { at += x.cents; return row([i ? '' : `**${s.id}: ${s.name}**`, WHY[x.why], x.what, signed(x.cents), full(at)]); }) : [row([`**${s.id}: ${s.name}**`, WHY.pricing, 'the steps above', signed(sum(first)), full(at)])];
       }), '',
       ...scenarios.map((s) => `- **${s.id}**: ${s.note}`), '',
+      '## Containers or framing', '',
+      `The whole shell, foundation and outside finish: about ${about(shells.containerCents)} in containers (published prices from ${about(shells.containerLowCents)} to ${about(shells.containerHighCents)}), about ${about(shells.framedCents)} framed in wood at what builders paid on average in 2024 by the survey of the home builders’ association, without their overhead and profit. Rooms, services, doors, windows and insulation are left out of both. The framed figure is an average for ordinary homes; one with a courtyard has more wall and can cost more.`, '',
       '## Side by side', '',
       row(['', ...drawn.map((s) => `${s.id}: ${s.name}`)]), `|---|${drawn.map(() => '---').join('|')}|`,
       ...Object.keys(facts[0]!).map((k) => row([k, ...facts.map((f) => f[k]!)])), '',
