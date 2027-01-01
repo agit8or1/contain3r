@@ -308,6 +308,7 @@ export function QuantitiesPanel() {
       <AiPriceCheckSection />
       <ConstructionPanel name="ContractorsSection" />
       <ConstructionPanel name="RatesSection" />
+      <ConstructionPanel name="ContainerSupplySection" />
       <ReportsSection />
       <ScheduleSection />
       <div className="section">

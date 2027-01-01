@@ -599,13 +599,21 @@
    "section": 41,
    "title": "Container condition and repair costs",
    "line": 1314,
-   "status": "Not implemented",
+   "status": "Partially implemented",
    "existing": "estimate names \"Checking, cleaning and rust repair\" as unpriced (packages/reports/src/costs.ts); generic rate lines can hold a user's own sum",
-   "missing": "itemized repair and preparation costs; new/one-trip/used/refurbished/specialty comparison; total acquisition plus preparation comparison",
-   "changes": "",
-   "files": [],
+   "missing": "one figure for each kind, not for each single container; condition findings (section on inspection) do not lead to costs; no published rates for preparation are on record",
+   "changes": "prices by size, transport and nine items of preparation for five kinds of container, as offered to the owner; comparison of total cost, only between kinds with every figure; the kind chosen goes into the estimate; printed with the plans",
+   "files": [
+    "packages/model/src/v4/container-supply.ts",
+    "packages/reports/src/costs.ts",
+    "packages/reports/src/container-value.ts",
+    "apps/web/src/ui/ContainerSupply.tsx"
+   ],
    "dependencies": "repair and condition-grade prices (user-entered allowances could be built now)",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/editor-core/test/container-supply.test.ts",
+    "tests/e2e/container-supply.spec.ts"
+   ],
    "testsExisting": "costs.test.ts checks only that it is named as missing"
   },
   {

@@ -5,8 +5,8 @@ The text of the directive is in `docs/requirements/MASTER-DIRECTIVE-2026-12-31.m
 
 Existing and missing functionality were read in the code at commit d1f880e, not measured. 'changes' lists what was done since. A section is "Complete and tested" only when every point of it works and is tested.
 
-- Partially implemented: 88
-- Not implemented: 12
+- Partially implemented: 89
+- Not implemented: 11
 
 | Section | Title | Status | Changed under this directive |
 |---|---|---|---|
@@ -50,7 +50,7 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 | [38](#section-38) | Original completion requirements | Partially implemented |  |
 | [39](#section-39) | Physical container inventory | Partially implemented |  |
 | [40](#section-40) | Used container inspection | Not implemented |  |
-| [41](#section-41) | Container condition and repair costs | Not implemented |  |
+| [41](#section-41) | Container condition and repair costs | Partially implemented | yes |
 | [42](#section-42) | Transportation feasibility | Partially implemented |  |
 | [43](#section-43) | Crane and placement planning | Partially implemented |  |
 | [44](#section-44) | Assembly and fabrication feasibility | Partially implemented |  |
@@ -593,14 +593,14 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 
 ## Section 41
 
-**Container condition and repair costs** (requirement: line 1314 of the directive). Status: **Not implemented**.
+**Container condition and repair costs** (requirement: line 1314 of the directive). Status: **Partially implemented**.
 
 - Existing: estimate names "Checking, cleaning and rust repair" as unpriced (packages/reports/src/costs.ts); generic rate lines can hold a user's own sum
-- Missing, and remaining limits: itemized repair and preparation costs; new/one-trip/used/refurbished/specialty comparison; total acquisition plus preparation comparison
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: one figure for each kind, not for each single container; condition findings (section on inspection) do not lead to costs; no published rates for preparation are on record
+- Changes: prices by size, transport and nine items of preparation for five kinds of container, as offered to the owner; comparison of total cost, only between kinds with every figure; the kind chosen goes into the estimate; printed with the plans
+- Files changed: `packages/model/src/v4/container-supply.ts`, `packages/reports/src/costs.ts`, `packages/reports/src/container-value.ts`, `apps/web/src/ui/ContainerSupply.tsx`
 - Depends on: repair and condition-grade prices (user-entered allowances could be built now)
-- Tests added: none
+- Tests added: `packages/editor-core/test/container-supply.test.ts`, `tests/e2e/container-supply.spec.ts`
 - Tests there before: costs.test.ts checks only that it is named as missing
 
 ## Section 42

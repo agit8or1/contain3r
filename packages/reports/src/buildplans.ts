@@ -89,7 +89,7 @@ import { checkSections, type PlanChecks } from './checks/sections.js';
 import { exportState, stateLines, stateSections, stateSummary, type ExportState } from './checks/export-state.js';
 import { CLASH_NATURES, CLASH_TESTED, CLASH_TESTS, byNature, natureOf } from './checks/clash-kinds.js';
 import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
-import { containerValueSection } from './container-value.js';
+import { containerSupplySection, containerValueSection } from './container-value.js';
 import { about, costSections, planCost, type PlanCost } from './costs.js';
 import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
 
@@ -896,6 +896,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs));
     const value = containerValueSection(d, cost);
     if (value) sections.push(value);
+    const kinds = containerSupplySection(d);
+    if (kinds) sections.push(kinds);
   }
 
   const views = parts.has('views') ? planViews(d) : [];

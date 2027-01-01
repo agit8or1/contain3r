@@ -10,7 +10,7 @@ import {
   parseBody,
   parseUseDistances,
   parseBoardCutting,
-  parseAttachmentPolicy, type AttachmentPolicy,
+  parseAttachmentPolicy, type AttachmentPolicy, parseContainerSupply, type SupplyKind, type SupplyOffer,
   TRADE_RECORDS, TRADE_REFERENCE_LENGTH, tradeBasis, type TradeRecordId,
   type Body,
   type BoardCutting, type UseDistances,
@@ -1244,6 +1244,36 @@ export function setTradeRecord(id: TradeRecordId, r: { documented: boolean; refe
       else next[id] = { documented: r.documented, ...(reference ? { reference } : {}), ...(!r.documented ? {} : { fingerprint: was?.documented && was.fingerprint && was.reference !== reference ? was.fingerprint : tradeBasis(d as Design, id) }) };
       if (Object.keys(next).length) d.tradeRecords = next;
       else delete d.tradeRecords;
+    },
+  };
+}
+
+/** What one kind of container was offered for; null takes the kind out, and the estimate back to the averages if it was the chosen one. */
+export function setSupplyOffer(kind: SupplyKind, offer: SupplyOffer | null): Mutation {
+  return {
+    label: 'Cost of a kind of container',
+    recipe: (d) => {
+      const offers = { ...d.containerSupply?.offers };
+      if (offer) offers[kind] = offer;
+      else delete offers[kind];
+      const was = d.containerSupply?.chosen;
+      const { supply, bad } = parseContainerSupply({ offers });
+      if (bad.length) throw new CommandError('a figure cannot be used: whole cents, not below zero');
+      if (!supply) { delete d.containerSupply; return; }
+      if (was && supply.offers[was]) supply.chosen = was;
+      d.containerSupply = supply;
+    },
+  };
+}
+/** The kind the estimate counts with; null: the averages of the program. */
+export function chooseSupply(kind: SupplyKind | null): Mutation {
+  return {
+    label: 'Kind of container in the estimate',
+    recipe: (d) => {
+      const s = d.containerSupply;
+      if (!kind) { if (s) delete s.chosen; return; }
+      if (!s?.offers[kind]) throw new CommandError('nothing is entered for this kind');
+      s.chosen = kind;
     },
   };
 }

@@ -5,7 +5,7 @@
  */
 import { designSnapshot, designSteelCuts, interiorSize } from '@contain3r/engine';
 import { intersectionArea, netCuts } from '@contain3r/geometry';
-import { formatArea, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import { supplySizeLabel, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, formatArea, supplyAdvice, supplyTotals, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import type { PlanCost } from './costs.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -83,6 +83,37 @@ export function containerValueSection(d: Design, c: PlanCost): Section | null {
       columns: [col('m', 'Mark', 6), col('n', 'Container', 24), col('f', 'Finished floor', 13), col('w', 'Walls kept', 10), col('r', 'Steel taken out', 13), col('b', 'Buying', 11, 'money'), col('d', 'Delivery', 11, 'money'), col('c', 'Cutting and framing', 13, 'money'), col('i', 'Interior finish', 12, 'money'), col('s', 'Each sq ft of floor', 12, 'money')],
       rows: list.map((x): Cell[] => [x.mark, x.label, formatArea(x.floorMm2, d.units), `${Math.round(100 * (1 - x.removedMm2 / x.wallMm2))}%`, formatArea(x.removedMm2, d.units), x.buyCents, x.deliveryCents, x.cuttingCents, x.finishCents, x.perSfCents]),
       total: ['All', '', formatArea(floor, d.units), `${Math.round(100 * (1 - sum(list.map((x) => x.removedMm2)) / sum(list.map((x) => x.wallMm2))))}%`, formatArea(sum(list.map((x) => x.removedMm2)), d.units), total((x) => x.buyCents), total((x) => x.deliveryCents), total((x) => x.cuttingCents), total((x) => x.finishCents), shell === null || floor < SF ? null : Math.round(shell / (floor / SF))],
+    },
+  };
+}
+
+/** The kinds of container the owner has figures for, item by item; null without any. */
+export function containerSupplySection(d: Design): Section | null {
+  const specs = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [e.spec] : []));
+  const totals = supplyTotals(d.containerSupply, specs);
+  if (!totals.length) return null;
+  const n = specs.length;
+  const offers = totals.map((t) => d.containerSupply!.offers[t.kind]!);
+  const sizes = [...new Set(specs)];
+  const row = (label: string, of: (o: (typeof offers)[number]) => number | undefined, times: number): Cell[] => [label, ...offers.map((o) => { const v = of(o); return v === undefined ? null : v * times; })];
+  const money = (key: string, label: string): Column => ({ key, label, kind: 'money', width: 16, empty: 'not known' });
+  return {
+    heading: 'Kinds of container compared',
+    level: 2,
+    paragraphs: [
+      `For the ${n} ${n === 1 ? 'container' : 'containers'} of this design, by the figures you entered. ${supplyAdvice(totals)}`,
+      ...totals.filter((t) => t.unknown.length).map((t) => `${t.label}: the sum is only what is known so far. Missing: ${t.unknown.join(', ')}.`),
+      ...totals.flatMap((t, i) => (offers[i]!.from ? [`${t.label}: ${offers[i]!.from}.`] : [])),
+      d.containerSupply!.chosen ? `The estimate counts with: ${SUPPLY_KINDS[d.containerSupply!.chosen].toLowerCase()}.` : 'The estimate counts with the averages of the program until you choose a kind.',
+    ],
+    table: {
+      columns: [col('i', 'Item', 34), ...totals.map((t) => money(t.kind, t.label))],
+      rows: [
+        ...sizes.map((x) => row(`${supplySizeLabel(x)} (${specs.filter((s) => s === x).length})`, (o) => o.buy?.[x], specs.filter((s) => s === x).length)),
+        row('Transport', (o) => o.transportCents, n),
+        ...PREP_ITEM_IDS.map((k) => row(PREP_ITEMS[k], (o) => o.prep?.[k], n)),
+      ],
+      total: ['Entered so far', ...totals.map((t) => t.totalCents)],
     },
   };
 }

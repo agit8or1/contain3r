@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
@@ -294,8 +294,9 @@ export function planCost(d: Design): PlanCost {
   const priced = new Set(['fridge', 'stove', 'dishwasher', 'washer', 'dryer', 'counter', 'counterMedium', 'counterSmall', 'island', 'pantry', 'hvac', 'waterHeater']);
   const things = es.filter((e) => e.kind === 'furniture' && !fixtures.has(e.id) && !priced.has(e.type)).length;
   if (things) no('Furniture', `${count(things, 'item')} on the plans`);
+  const bought = d.containerSupply?.chosen && d.containerSupply.offers[d.containerSupply.chosen]?.buy;
   for (const c of ['containers', 'openings', 'walls', 'outdoor', 'finish'] as const) {
-    const l = left(c).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor' || x.key === 'opening.barnDoor') && x.quantity <= inside(x.key.slice(8))));
+    const l = left(c).filter((x) => !(c === 'containers' && bought && Object.hasOwn(bought, x.key.split('.')[1] ?? ''))).filter((x) => !((x.key === 'opening.pocketDoor' || x.key === 'opening.bifoldDoor' || x.key === 'opening.barnDoor') && x.quantity <= inside(x.key.slice(8))));
     if (l.length) no(`${GROUPS[c]} without a rate`, l.map((x) => `${x.label} (${Math.round(x.quantity * 10) / 10} ${x.unit})`).join(', '));
   }
   // the owner's own sum for the outside has the roof in it: nothing is counted beside it
@@ -315,7 +316,40 @@ export function planCost(d: Design): PlanCost {
     // work that no source on record prices; the quantity is said where the drawing has one
     const seams = cs.flatMap((a, i) => cs.slice(i + 1).flatMap((b) => (a.levelId === b.levelId ? [sharedFace(containerRect(a), containerRect(b))] : []))).filter((f) => f !== null);
     const removed = [...gone.values()].reduce((n, x) => n + x.length, 0);
-    no('Checking, cleaning and rust repair of the containers', `${count(boxes, 'container')}, with their factory floors: treat or replace them. It depends on the containers bought; no rate is on record`);
+    const supply = d.containerSupply;
+    const offer = supply?.chosen && supply.offers[supply.chosen];
+    if (supply?.chosen && offer) {
+      const kind = SUPPLY_KINDS[supply.chosen].toLowerCase();
+      const source = offer.from ? `your own figure: ${offer.from}` : 'your own figure';
+      const fixed = (key: string, label: string, each: number) => {
+        const cents = boxes * each;
+        return { key, group: PLAN_GROUPS[PLAN_AVERAGES['plan.delivery'].group], label, quantity: boxes, unit: 'ea', rateCents: each, cents, lowCents: cents, highCents: cents, own: true, source };
+      };
+      for (const size of new Set(cs.map((c) => c.spec))) {
+        const each = offer.buy?.[size];
+        if (each === undefined) continue;
+        const key = `container.${size}`;
+        const n = cs.filter((c) => c.spec === size).length;
+        const row = { ...fixed(key, `${supplySizeLabel(size)}, ${kind}`, each), group: GROUPS.containers!, quantity: n, cents: n * each, lowCents: n * each, highCents: n * each };
+        // containers of your own sizes have a row for each size there; the price entered is for all of them
+        const mine = (r: { key: string }) => r.key === key || r.key.startsWith(`${key}.`);
+        const at = raw.findIndex(mine);
+        raw.splice(0, raw.length, ...raw.filter((r) => !mine(r)));
+        raw.splice(Math.max(0, at), 0, row);
+      }
+      if (offer.transportCents !== undefined) {
+        const at = raw.findIndex((r) => r.key === 'plan.delivery');
+        const row = fixed('plan.delivery', 'Transport of the containers', offer.transportCents);
+        if (at >= 0) raw[at] = { ...row, group: raw[at]!.group };
+        else if (offer.transportCents) raw.push(row);
+      }
+      for (const k of PREP_ITEM_IDS) if (offer.prep?.[k]) raw.push({ ...fixed(`prep.${k}`, PREP_ITEMS[k], offer.prep[k]), group: GROUPS.containers! });
+      const open = supplyTotals(supply, cs.map((c) => c.spec)).find((t) => t.kind === supply.chosen)!.unknown;
+      const prices = open.filter((x) => x.startsWith('price of '));
+      if (prices.length) no('Price of the kind of container chosen', `${kind}: the ${prices.join(', ')} is not entered. The estimate counts with the average of a one-trip container instead`);
+      const work = open.filter((x) => !x.startsWith('price of ') && x !== 'transport');
+      if (work.length) no('Making the containers ready', `not entered for ${kind}: ${work.join(', ')}`);
+    } else no('Checking, cleaning and rust repair of the containers', `${count(boxes, 'container')}, with their factory floors: treat or replace them. It depends on the containers bought; no rate is on record`);
     if (removed) no('Holding the steel up while it is cut', `${count(removed, 'removed wall')}: the engineer says what stands there meanwhile. The sources of the cutting prices do not name it`);
     if (seams.length) no('Joining and sealing the containers to each other', `${count(seams.length, 'joint')}, about ${Math.round(sum(seams.map((f) => f.to - f.from)) / 304.8)} ft along the floor and the same along the roof: connections, sealant and flashing; no rate is on record`);
     no('Survey, site inspections and waste disposal', 'they depend on the lot, the building department and the dump; no rate is on record');
@@ -365,8 +399,9 @@ export function planCost(d: Design): PlanCost {
 }
 
 /** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
-const WORK: readonly { label: string; rows?: RegExp; partOf?: readonly [row: RegExp, sum: string]; own?: string; without?: string }[] = [
+const WORK: readonly { label: string; rows?: RegExp; partOf?: readonly [row: RegExp, sum: string]; own?: string; without?: string; once?: true }[] = [
   { label: 'Containers', rows: /^container\./ },
+  { label: 'Making the containers ready', rows: /^prep\./, once: true },
   { label: 'Delivery', rows: /^plan\.delivery$/ },
   { label: 'Crane and placement', rows: /^plan\.crane$/ },
   { label: 'Site preparation', rows: /^plan\.sumSite$/, own: 'Soil test and site work' },
@@ -410,7 +445,8 @@ export interface WorkCost {
 /** Where each kind of work is in the estimate; the sums come to the total, and what is missing is said. */
 export function costByWork(c: PlanCost): WorkCost[] {
   const taken = new Set<CostRow>();
-  const list = WORK.map((w): WorkCost => {
+  // made ready: only listed once the owner has entered something for it
+  const list = WORK.filter((w) => !w.once || c.rows.some((r) => w.rows!.test(r.key))).map((w): WorkCost => {
     const rows = w.rows ? c.rows.filter((r) => w.rows!.test(r.key)) : [];
     for (const r of rows) taken.add(r);
     if (rows.length) return { label: w.label, cents: sum(rows.map((r) => r.cents)), where: rows.every((r) => r.own) ? 'your own figure' : rows.every((r) => r.provisional) ? `provisional: ${rows[0]!.provisional}` : rows.some((r) => r.provisional) ? `counted from the drawing, but ${about(sum(rows.filter((r) => r.provisional).map((r) => r.cents)))} is provisional: ${rows.find((r) => r.provisional)!.provisional}` : 'counted from the drawing, at published averages' };
