@@ -8,7 +8,7 @@
  * not calculated, and breaker and wire sizes are the usual ones for such circuits. A licensed
  * electrician designs, sizes and approves the installation.
  */
-import { DEVICE_DEFS, OPENING_DEFS, deviceDef, withinReach, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, OPENING_DEFS, deviceDef, isHouseWiring, withinReach, furnitureFront, type Design, type DeviceEntity, type DeviceType, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, containsPt, detectRooms, detectSpaces, facing, furnitureRect, interiorRect, nearestRun, roomAt, openingHost, openingPlacement, runPoint, wallObstacle, runsClearOfPockets, type Pt, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { roomMix } from './room-use.js';
 import { placeTest } from './device-places.js';
@@ -488,7 +488,7 @@ export function circuits(d: Design): Circuit[] {
   return out.sort((a, b) => b.poles - a.poles || a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 /** Equipment whose circuit depends on the product chosen: listed as missing, never given a guessed breaker. */
-const BY_PRODUCT = new Set<DeviceType>(['tanklessHeater']);
+const BY_PRODUCT = new Set<DeviceType>(['tanklessHeater', 'inverter', 'battery', 'transferSwitch', 'criticalPanel', 'generator', 'evCharger']);
 /**
  * What the panel schedule does not cover: equipment that waits for a product, and devices that need
  * a circuit and have none. An empty list means every symbol on the plan is in the schedule.
@@ -540,7 +540,7 @@ export interface ElectricalItem {
 /** Material counted from the devices and circuits (quantities only). */
 export function electricalMaterials(d: Design): ElectricalItem[] {
   const cs = circuits(d);
-  const devices = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && deviceDef(e.type).group !== 'hvac');
+  const devices = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && isHouseWiring(e.type));
   const out: ElectricalItem[] = [];
   const add = (key: string, label: string, qty: number, unit: ElectricalItem['unit'] = 'ea') => {
     if (qty > 0) out.push({ key, label, qty, unit });

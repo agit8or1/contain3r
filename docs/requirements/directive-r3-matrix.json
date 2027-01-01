@@ -706,13 +706,21 @@
    "section": 49,
    "title": "Low-voltage and technology",
    "line": 2012,
-   "status": "Not yet read for this directive",
-   "existing": "not read yet",
-   "missing": "not read yet",
-   "changes": "",
-   "files": [],
-   "dependencies": "none known",
-   "testsAdded": [],
+   "status": "Implemented but incomplete",
+   "existing": "a network or TV outlet as a symbol, without a cable",
+   "missing": "cable ways drawn on the plan; fiber, home automation and outdoor links as kinds of their own; prices (no sourced rate); battery backup of the cabinet; placing by itself",
+   "changes": "Cabinet, access points, cameras, doorbell, door reader, alarm panel and speakers in the library; a cable list with lengths and ends; steel walls counted on the straight line from the nearest access point to each room; reach and measured signal entered by hand, and no signal claimed without them; named as without a price",
+   "files": [
+    "packages/model/src/v4/systems.ts",
+    "packages/engine/src/network.ts",
+    "packages/reports/src/systems-sheets.ts",
+    "apps/web/src/ui/Systems.tsx"
+   ],
+   "dependencies": "sourced rates",
+   "testsAdded": [
+    "packages/reports/test/systems.test.ts",
+    "tests/e2e/systems.spec.ts"
+   ],
    "testsExisting": "none known"
   },
   {
@@ -863,13 +871,21 @@
    "section": 59,
    "title": "Solar, battery and backup power",
    "line": 2375,
-   "status": "Missing",
-   "existing": "see section 59 of the directive of 2026-12-31 (solar and off-grid planning)",
-   "missing": "solar, batteries, generators, critical loads, rainwater collection, well and septic planning, equipment-room sizing, storage and demand balance",
-   "changes": "",
-   "files": [],
-   "dependencies": "utility rules, equipment data, structural review of roof loads",
-   "testsAdded": [],
+   "status": "Implemented but incomplete",
+   "existing": "nothing of its own; the roof comparison says what each roof means for panels",
+   "missing": "panels drawn on roof, canopy or ground; shading; roof conflicts by place (joints, vents); cable ways; yearly yield; prices (no sourced rate)",
+   "changes": "Inverter, battery, transfer switch, panel for what stays on, generator and car charger in the library, each waiting for its product; panels on roofs, canopy or ground, battery, generator and the circuits that stay on entered from data sheets; sums, hours at most, area against the open roofs, what is open and who has to review; a check for panels on the steel roofs; named as without a price",
+   "files": [
+    "packages/model/src/v4/systems.ts",
+    "packages/engine/src/power.ts",
+    "packages/reports/src/systems-sheets.ts",
+    "apps/web/src/ui/Systems.tsx"
+   ],
+   "dependencies": "structural review; radiation data for the place; sourced rates",
+   "testsAdded": [
+    "packages/reports/test/systems.test.ts",
+    "tests/e2e/systems.spec.ts"
+   ],
    "testsExisting": "none for this section"
   },
   {

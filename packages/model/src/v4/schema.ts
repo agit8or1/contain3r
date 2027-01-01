@@ -27,6 +27,7 @@ import { acousticsDesignSchema, type AcousticsDesign } from './acoustics.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
 import { isRoomAir } from './room-air.js';
+import { parseNetwork, parsePower } from './systems.js';
 import { energyFigureOk, isEnergy, isEnergyUse, isWaterHeater, WATER_HEATERS, type EnergyChoices, type EnergyFigure, type EnergyFigures, type WaterHeaterKind } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
@@ -768,6 +769,16 @@ export function validateDesign(input: unknown): ValidateResult {
     if (needs === undefined) warn('waterHeater', 'removed: no kind of water heater');
     else if (needs && design.energy?.water !== needs) warn('waterHeater', 'removed: against the choice of electric or gas');
     else design.waterHeater = root.waterHeater as WaterHeaterKind;
+  }
+  if (root.network !== undefined) {
+    const { network, bad } = parseNetwork(root.network);
+    for (const b of bad) warn(b, 'removed: not a figure in its range');
+    if (network) design.network = network;
+  }
+  if (root.power !== undefined) {
+    const { power, bad } = parsePower(root.power);
+    for (const b of bad) warn(b, 'removed: not a figure in its range');
+    if (power) design.power = power;
   }
   if (root.overhead !== undefined) {
     const { overhead, bad } = parseOverhead(root.overhead);

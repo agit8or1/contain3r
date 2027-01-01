@@ -5,9 +5,7 @@ The text of the directive is in `docs/requirements/MASTER-DIRECTIVE-R3-2027-01-0
 
 Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its state comes from the reading of the code for that directive and has not been checked again against the R3 drawings. A section is "Complete and tested" only when every point of it works and is tested.
 
-- Implemented but incomplete: 98
-- Not yet read for this directive: 1
-- Missing: 1
+- Implemented but incomplete: 100
 
 | Section | Title | Status | Changed under this directive |
 |---|---|---|---|
@@ -59,7 +57,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [46](#section-46) | Electrical system coordination | Implemented but incomplete |  |
 | [47](#section-47) | Electrical routing and steel penetrations | Implemented but incomplete | yes |
 | [48](#section-48) | Lighting and switch planning | Implemented but incomplete |  |
-| [49](#section-49) | Low-voltage and technology | Not yet read for this directive |  |
+| [49](#section-49) | Low-voltage and technology | Implemented but incomplete | yes |
 | [50](#section-50) | Plumbing system reconciliation | Implemented but incomplete | yes |
 | [51](#section-51) | Plumbing design and routing | Implemented but incomplete | yes |
 | [52](#section-52) | Plumbing profile and riser diagrams | Implemented but incomplete |  |
@@ -69,7 +67,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [56](#section-56) | Humidity, condensation and corrosion | Implemented but incomplete |  |
 | [57](#section-57) | Insulation and wall assembly designer | Implemented but incomplete |  |
 | [58](#section-58) | Energy and operating cost estimator | Implemented but incomplete |  |
-| [59](#section-59) | Solar, battery and backup power | Missing |  |
+| [59](#section-59) | Solar, battery and backup power | Implemented but incomplete | yes |
 | [60](#section-60) | Fire, life safety and emergency access | Implemented but incomplete |  |
 | [61](#section-61) | Code screening and source verification | Implemented but incomplete |  |
 | [62](#section-62) | Code screening result states | Implemented but incomplete |  |
@@ -690,14 +688,14 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 ## Section 49
 
-**Low-voltage and technology** (requirement: line 2012 of the directive). Status: **Not yet read for this directive**.
+**Low-voltage and technology** (requirement: line 2012 of the directive). Status: **Implemented but incomplete**.
 
-- Existing: not read yet
-- Missing, and remaining limits: not read yet
-- Changes: none yet
-- Files changed: none
-- Depends on: none known
-- Tests added: none
+- Existing: a network or TV outlet as a symbol, without a cable
+- Missing, and remaining limits: cable ways drawn on the plan; fiber, home automation and outdoor links as kinds of their own; prices (no sourced rate); battery backup of the cabinet; placing by itself
+- Changes: Cabinet, access points, cameras, doorbell, door reader, alarm panel and speakers in the library; a cable list with lengths and ends; steel walls counted on the straight line from the nearest access point to each room; reach and measured signal entered by hand, and no signal claimed without them; named as without a price
+- Files changed: `packages/model/src/v4/systems.ts`, `packages/engine/src/network.ts`, `packages/reports/src/systems-sheets.ts`, `apps/web/src/ui/Systems.tsx`
+- Depends on: sourced rates
+- Tests added: `packages/reports/test/systems.test.ts`, `tests/e2e/systems.spec.ts`
 - Tests there before: none known
 
 ## Section 50
@@ -810,14 +808,14 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 ## Section 59
 
-**Solar, battery and backup power** (requirement: line 2375 of the directive). Status: **Missing**.
+**Solar, battery and backup power** (requirement: line 2375 of the directive). Status: **Implemented but incomplete**.
 
-- Existing: see section 59 of the directive of 2026-12-31 (solar and off-grid planning)
-- Missing, and remaining limits: solar, batteries, generators, critical loads, rainwater collection, well and septic planning, equipment-room sizing, storage and demand balance
-- Changes: none yet
-- Files changed: none
-- Depends on: utility rules, equipment data, structural review of roof loads
-- Tests added: none
+- Existing: nothing of its own; the roof comparison says what each roof means for panels
+- Missing, and remaining limits: panels drawn on roof, canopy or ground; shading; roof conflicts by place (joints, vents); cable ways; yearly yield; prices (no sourced rate)
+- Changes: Inverter, battery, transfer switch, panel for what stays on, generator and car charger in the library, each waiting for its product; panels on roofs, canopy or ground, battery, generator and the circuits that stay on entered from data sheets; sums, hours at most, area against the open roofs, what is open and who has to review; a check for panels on the steel roofs; named as without a price
+- Files changed: `packages/model/src/v4/systems.ts`, `packages/engine/src/power.ts`, `packages/reports/src/systems-sheets.ts`, `apps/web/src/ui/Systems.tsx`
+- Depends on: structural review; radiation data for the place; sourced rates
+- Tests added: `packages/reports/test/systems.test.ts`, `tests/e2e/systems.spec.ts`
 - Tests there before: none for this section
 
 ## Section 60

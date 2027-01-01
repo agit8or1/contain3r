@@ -38,6 +38,8 @@ export * from './electrical.js';
 export { runMeets, wireCrossings, wiringRuns, type WireRun } from './wiring.js';
 export * from './equipment.js';
 export * from './service.js';
+export * from './network.js';
+export * from './power.js';
 export * from './standing.js';
 export * from './live-place.js';
 export * from './service-points.js';

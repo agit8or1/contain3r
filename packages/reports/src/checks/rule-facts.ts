@@ -47,6 +47,7 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'rooms.toilet-without-a-basin': { applies: 'Rooms with a toilet. A kitchen, laundry, utility or bar sink is no basin.' },
   'sound.defeated': { applies: 'Bedrooms beside a louder room, where something was chosen against noise.', needs: 'The doors, outlets, ducts and linings drawn, and what was chosen against noise.' },
   'sound.bridge': { applies: 'Bedrooms beside a louder room.', needs: 'The doors, outlets, ducts and linings drawn.' },
+  'structure.solar-roof': { applies: 'Homes with solar panels planned on the container roofs.', needs: 'Where the panels go, as entered.' },
   'structure.limits': { applies: 'Homes for which limits for the steel are entered.', needs: 'The cuts in the drawing, and the limits with their source.' },
   'relations.required': { applies: 'Homes with a requirement entered for two rooms.', needs: 'The rooms, their doors and the ways between them.' },
   'relations.preferred': { applies: 'Homes with a preference entered for two rooms.', needs: 'The rooms, their doors and the ways between them.' },

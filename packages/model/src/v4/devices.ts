@@ -6,7 +6,7 @@
  * belongs to a circuit by name (`circuit`); engine/src/electrical.ts lays devices out, names the
  * circuits and measures the cable. Planning only: an electrician designs and checks the work.
  */
-export type DeviceGroup = 'outlet' | 'switch' | 'light' | 'alarm' | 'equipment' | 'hvac';
+export type DeviceGroup = 'outlet' | 'switch' | 'light' | 'alarm' | 'equipment' | 'hvac' | 'data' | 'power';
 export interface DeviceDef {
   label: string;
   group: DeviceGroup;
@@ -67,6 +67,21 @@ export const DEVICE_DEFS = {
   tanklessHeater: d('Tankless water heater (wall-hung)', 'hvac', 56, [380, 620, 220], 0, 1, 'WH', '#e2e8f0'),
   returnGrille: d('Return grille', 'hvac', -1, [500, 15, 500], 0, 1, 'RA'),
   freshAir: d('Fresh air unit with heat recovery (ERV or HRV)', 'hvac', -1, [600, 280, 600], 15, 1, 'FA', '#cbd5e1'),
+  // network and security (systems.ts): low voltage, fed by their own cables and not by the circuits of the panel
+  networkRack: d('Network cabinet', 'data', 48, [600, 500, 300], 0, 1, 'NET', '#64748b'),
+  accessPoint: d('Wi-Fi access point', 'data', -1, [200, 40, 200], 0, 1, 'AP'),
+  camera: d('Security camera', 'data', 92, [90, 90, 140], 0, 1, 'CAM'),
+  doorbell: d('Doorbell', 'data', 48, [60, 130, 30], 0, 1, 'DB'),
+  accessReader: d('Door reader or keypad', 'data', 48, [80, 120, 30], 0, 1, 'KEY'),
+  securityPanel: d('Alarm panel', 'data', 56, [200, 150, 30], 0, 1, 'SEC'),
+  speaker: d('Ceiling speaker', 'data', -1, [230, 15, 230], 0, 1, 'SP'),
+  // solar, battery and backup (systems.ts): circuit and wire follow from the product, so none is given
+  inverter: d('Solar inverter', 'power', 54, [500, 700, 200], 0, 2, 'INV', '#cbd5e1'),
+  battery: d('Home battery', 'power', 40, [700, 1100, 250], 0, 2, 'BAT', '#cbd5e1'),
+  transferSwitch: d('Transfer switch', 'power', 56, [300, 500, 150], 0, 2, 'ATS', '#64748b'),
+  criticalPanel: d('Panel for circuits that stay on', 'power', 60, [370, 600, 100], 0, 2, 'CRIT', '#64748b'),
+  generator: d('Backup generator (outdoors)', 'power', 14, [1200, 700, 700], 0, 2, 'GEN', '#cbd5e1'),
+  evCharger: d('Car charger', 'power', 48, [200, 350, 130], 0, 2, 'EV', '#cbd5e1'),
 } as const satisfies Record<string, DeviceDef>;
 export type DeviceType = keyof typeof DEVICE_DEFS;
 export const DEVICE_TYPES = Object.keys(DEVICE_DEFS) as DeviceType[];
@@ -77,5 +92,11 @@ export const DEVICE_GROUPS: Readonly<Record<DeviceGroup, string>> = {
   alarm: 'Alarms',
   equipment: 'Panel and equipment',
   hvac: 'Heating, cooling and hot water',
+  data: 'Network and security',
+  power: 'Solar, battery and backup',
 };
 export const deviceDef = (t: DeviceType): DeviceDef => DEVICE_DEFS[t];
+export const isLowVoltage = (t: DeviceType) => deviceDef(t).group === 'data';
+export const isPowerDevice = (t: DeviceType) => deviceDef(t).group === 'power';
+/** part of the electrical layout of a home: outlets, switches, lights, alarms and their equipment */
+export const isHouseWiring = (t: DeviceType) => !['hvac', 'data', 'power'].includes(deviceDef(t).group);

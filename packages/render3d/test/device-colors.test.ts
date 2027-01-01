@@ -10,7 +10,7 @@ const contrast = (a: number, b: number) => {
 };
 const hex = (c: string) => parseInt(c.slice(1), 16);
 const WALLS = [...new Set([...PAINT_COLORS.map(([c]) => c), ...Object.values(FINISHES).flatMap((f) => ('color' in f && f.color ? [f.color] : [])), ...EXTERIOR_LOOKS.flatMap(([, c]) => (c.color ? [c.color] : []))])];
-const BARE = ['heatPump', 'rangeHood', 'pendant', 'ceilingFan'];
+const BARE = ['heatPump', 'generator', 'rangeHood', 'pendant', 'ceilingFan'];
 const parts = (type: DeviceEntity['type'], rot: Rotation) => {
   const d = structuredClone(sampleDesign('one-bedroom')!);
   const e: DeviceEntity = { id: 'dev', kind: 'device', type, levelId: d.levels[0]!.id, cx: 0, cy: 0, rot, heightMm: deviceDef(type).heightMm };

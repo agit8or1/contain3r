@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { WATER_HEATERS, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
@@ -222,6 +222,8 @@ export function planCost(d: Design): PlanCost {
   put('plan.zoneNext', heads - outdoor);
   put('plan.hood', device('rangeHood'));
   put('plan.bathFan', device('exhaustFan'));
+  if (Object.values(d.entities).some((e) => e.kind === 'device' && isLowVoltage(e.type))) no('Network and security', 'devices, cables and fitting: no rate is on record; get a quote');
+  if (d.power?.mount || d.power?.panels || Object.values(d.entities).some((e) => e.kind === 'device' && isPowerDevice(e.type))) no('Solar, battery and backup power', 'equipment, supports and connection: no rate is on record; get a quote');
   if (device('freshAir')) no('Fresh air unit', 'the unit, its ducts and grilles: no rate is on record');
   if (kindOf('hvac').length) no('Central heating and cooling', 'air handler, ducts and grilles: no rate is on record');
   else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');

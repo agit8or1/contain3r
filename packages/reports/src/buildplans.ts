@@ -71,7 +71,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_STATE_NOTES,
   servedFloor,
 } from '@contain3r/engine';
-import { ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -92,6 +92,7 @@ import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflict
 import { containerSupplySection, containerValueSection } from './container-value.js';
 import { about, costSections, planCost, type PlanCost } from './costs.js';
 import { serviceSection } from './service-places.js';
+import { networkSections, powerSections } from './systems-sheets.js';
 import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
 
 export const BUILD_PLAN_PARTS = {
@@ -1505,13 +1506,14 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       });
     const machines = serviceSection(d);
     if (machines) sections.push(machines);
+    sections.push(...networkSections(d), ...powerSections(d));
     const loose = openCircuits(d);
     if (loose.length)
       sections.push({
         heading: 'Not in the panel schedule yet',
         level: 2,
         paragraphs: ['These are on the plans and have no circuit. The breaker spaces above do not include them.'],
-        table: { columns: [col('d', 'Device', 40), col('l', 'Floor', 14), col('w', 'What is missing', 60)], rows: loose.map(({ device: e, why }) => [deviceDef(e.type).label, levelName.get(e.levelId) ?? '', why === 'product' ? d.energy?.water ? `The product (${ENERGIES[d.energy.water].toLowerCase()}, as chosen): its supply follows from its data plate` : 'The product: electric or gas, its breaker, wire and vent follow from its data plate' : 'A circuit: choose one in its properties, or lay out electrical again']) },
+        table: { columns: [col('d', 'Device', 40), col('l', 'Floor', 14), col('w', 'What is missing', 60)], rows: loose.map(({ device: e, why }) => [deviceDef(e.type).label, levelName.get(e.levelId) ?? '', why === 'product' ? isPowerDevice(e.type) ? 'The product: breaker, wire and switching follow from its data plate and the electrician’s design' : d.energy?.water ? `The product (${ENERGIES[d.energy.water].toLowerCase()}, as chosen): its supply follows from its data plate` : 'The product: electric or gas, its breaker, wire and vent follow from its data plate' : 'A circuit: choose one in its properties, or lay out electrical again']) },
       });
   }
   function plumbing() {

@@ -10,6 +10,7 @@ export { StructureSection } from './ui/Structure';
 export { WeatherproofingSection } from './ui/Weatherproofing';
 export { RoofingSection } from './ui/Roofing';
 export { SiteSection } from './ui/Site';
+export { SystemsSection } from './ui/Systems';
 export { EnergySection } from './ui/EnergyUse';
 export { FoundationSection } from './ui/Foundation';
 export { TradeRecordsSection } from './ui/TradeRecords';

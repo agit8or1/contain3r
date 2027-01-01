@@ -15,6 +15,7 @@ import {
   accessLimits,
   bedsIn,
   deviceDef,
+  isHouseWiring,
   wizardContainerCounts,
   wizardDesign,
   type BedroomType,
@@ -557,7 +558,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
     const why = 'why' in w ? w.why : w.options.containers ? `You asked for ${w.options.containers} containers, no more and no fewer: take that wish away to compare other numbers.` : null;
     const none: string[] = [];
     if (!why && 'options' in w) {
-      const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (deviceDef(e.type).group === 'hvac') === hvac);
+      const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (hvac ? deviceDef(e.type).group === 'hvac' : isHouseWiring(e.type)));
       for (let n = Math.max(1, was - FEWER); n <= was + 1; n++) {
         yield `homes of ${n} containers`;
         const able: { name: string; layout: WizardLayout; drawn: Design; cents: number }[] = [];
@@ -594,7 +595,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
     return { base, budgetCents, plans: plans.map(({ worth: _w, ...p }) => { void _w; return p; }), tried, leftOut, noNew: null, advice, figures, fewer: none.length ? `No plan with ${none.join('. ')}.` : null };
   }
   if ('options' in w) {
-    const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (deviceDef(e.type).group === 'hvac') === hvac);
+    const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (hvac ? deviceDef(e.type).group === 'hvac' : isHouseWiring(e.type)));
     const systems = { electrical: has(false), hvac: has(true) };
     for (const layout of Object.keys(WIZARD_LAYOUTS) as WizardLayout[]) {
       const sized = inLength({ ...w.options, layout }, d);

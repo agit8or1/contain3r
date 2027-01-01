@@ -625,9 +625,9 @@ function wallEnds(doc: Pick<Design, 'entities'>, w: WallEntity, len: number, ux:
   return [trim(w.x1, w.y1, ux, uy), len - trim(w.x2, w.y2, -ux, -uy)];
 }
 /** devices that belong outside */
-const OUTSIDE_DEVICES: ReadonlySet<string> = new Set(['outletOutdoor', 'lightOutdoor', 'heatPump']);
+const OUTSIDE_DEVICES: ReadonlySet<string> = new Set(['outletOutdoor', 'lightOutdoor', 'heatPump', 'generator']);
 /** free-standing or hanging units, seen by their own shape and shade */
-const NO_EDGE: ReadonlySet<string> = new Set(['heatPump', 'rangeHood', 'pendant']);
+const NO_EDGE: ReadonlySet<string> = new Set(['heatPump', 'generator', 'rangeHood', 'pendant']);
 /** the edge of a device deeper than this is only a line, this deep */
 const THICK = 45;
 const EDGE_LINE = 14;

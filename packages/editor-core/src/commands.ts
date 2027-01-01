@@ -67,6 +67,10 @@ import {
   type WaterHeaterKind,
   isRoomAir,
   waterHeaterDef,
+  parseNetwork,
+  parsePower,
+  type NetworkPlan,
+  type PowerPlan,
   yardPlanOf,
   yardRecordOf,
   type RoofingDesign,
@@ -1162,6 +1166,21 @@ export function setWaterHeater(kind: WaterHeaterKind | null): Mutation {
       if (def.energy) (d.energy ??= {}).water = def.energy;
     },
   };
+}
+
+/** Entered figures of the network, or of solar, battery and backup; `undefined` takes one away. What is out of range is refused. */
+export function setNetwork(change: { [K in keyof NetworkPlan]?: NetworkPlan[K] | undefined }): Mutation {
+  return { label: 'Network', recipe: (d) => systemsInto(d, 'network', change, (v) => { const r = parseNetwork(v); return { plan: r.network, bad: r.bad }; }) };
+}
+export function setPower(change: { [K in keyof PowerPlan]?: PowerPlan[K] | undefined }): Mutation {
+  return { label: 'Solar, battery and backup', recipe: (d) => systemsInto(d, 'power', change, (v) => { const r = parsePower(v); return { plan: r.power, bad: r.bad }; }) };
+}
+function systemsInto<K extends 'network' | 'power'>(d: D, k: K, change: object, parse: (v: unknown) => { plan: Design[K] | undefined; bad: string[] }) {
+  const next = Object.fromEntries(Object.entries({ ...d[k], ...change }).filter(([, v]) => v !== undefined));
+  const { plan, bad } = parse(next);
+  if (bad.length) throw new CommandError('a figure is out of its range');
+  if (plan) d[k] = plan as never;
+  else delete d[k];
 }
 
 /** How far ducts or beams hang down; null: not said. */

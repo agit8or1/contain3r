@@ -1,7 +1,7 @@
 /** Will it work as drawn? (types.ts) */
 import { outsideItems } from './missing-parts.js';
 import { isStorageRoom } from './storage-room.js';
-import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
+import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, isHouseWiring, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { inTheWay, SpatialIndex, containerRect, containsPt, entityRect, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { HVAC_PLAN, designWarnings, openingsTwice, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
@@ -187,7 +187,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
   });
 
   const devices = es.filter((e): e is DeviceEntity => e.kind === 'device');
-  const electrical = devices.filter((e) => deviceDef(e.type).group !== 'hvac');
+  const electrical = devices.filter((e) => isHouseWiring(e.type));
   area('Electrical', 'Every room has outlets and a light, appliances have an outlet or connection near them, every device is on a circuit, bedrooms and floors have alarms, and there is a panel.', (say) => {
     if (!electrical.length) return say('unknown', 'electrical.none', 'No outlets, switches or lights are placed: choose “Lay out electrical”, or place them from the library.');
     if (!electrical.some((e) => e.type === 'panel')) say('fix', 'electrical.no-panel', 'There is no electrical panel.');

@@ -347,6 +347,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
   'structure.foundation.warning': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation entered does not fit the containers.' },
   'structure.loads': { category: 'structure', correction: 'information', action: SITE, why: 'An engineer needs the loads of the site.' },
+  'structure.solar-roof': { category: 'structure', correction: 'redesign', action: STRUCTURE, why: 'The steel roof of a container is made to keep rain out and to be walked on, not to carry panels, snow beside them and wind that lifts them.' },
   'structure.limits': { category: 'structure', correction: 'redesign', action: STRUCTURE, why: 'The limit was entered from a document of the engineer or the maker of the containers. Keeping to it is no proof of strength.' },
   structure: { category: 'structure', correction: 'engineer', action: STRUCTURE, why: 'A container’s walls brace it. Every cut and every point of support changes that.' },
 };
@@ -505,6 +506,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const x of accessRemarks(d, f)) add(x);
   for (const x of bodyRemarks(d, f)) add(x);
   for (const x of relationRemarks(f)) add(x);
+  if (d.power?.mount === 'roof') add({ rule: 'structure.solar-roof', severity: 'professional', area: 'Solar panels', text: 'Solar panels are planned on the container roofs. Nothing here says that the roofs carry them: a structural engineer has to, with the rails, the fastenings through the steel, snow and wind.' });
   for (const x of steelLimitBreaks(d)) add({ rule: 'structure.limits', severity: 'warning', area: 'Steel cut away', text: `${x.text} The limit is from: ${d.steelLimits!.source}.`, ids: [x.containerId, ...x.ids], key: `${x.limit}-${x.text}` });
   // what the measuring itself finds, after the checks that may have named it already
   for (const x of geometryRemarks(snap, out.values())) add(x);
