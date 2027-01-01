@@ -10,6 +10,7 @@ import {
   parseBody,
   parseUseDistances,
   parseBoardCutting,
+  parseAttachmentPolicy, type AttachmentPolicy,
   TRADE_RECORDS, TRADE_REFERENCE_LENGTH, tradeBasis, type TradeRecordId,
   type Body,
   type BoardCutting, type UseDistances,
@@ -1243,6 +1244,19 @@ export function setTradeRecord(id: TradeRecordId, r: { documented: boolean; refe
       else next[id] = { documented: r.documented, ...(reference ? { reference } : {}), ...(!r.documented ? {} : { fingerprint: was?.documented && was.fingerprint && was.reference !== reference ? was.fingerprint : tradeBasis(d as Design, id) }) };
       if (Object.keys(next).length) d.tradeRecords = next;
       else delete d.tradeRecords;
+    },
+  };
+}
+
+/** What may go into the container steel in this project; null: the rule of the program. Changes no layer and no fastener. */
+export function setAttachmentPolicy(p: AttachmentPolicy | null): Mutation {
+  return {
+    label: 'Policy for fixing to the containers',
+    recipe: (d) => {
+      if (!p) { delete d.attachmentPolicy; return; }
+      const { policy, bad } = parseAttachmentPolicy(p);
+      if (!policy || bad.length) throw new CommandError('unknown policy');
+      d.attachmentPolicy = policy;
     },
   };
 }

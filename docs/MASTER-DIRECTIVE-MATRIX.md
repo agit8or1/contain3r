@@ -15,7 +15,7 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 | [3](#section-3) | Five meaningful design options | Partially implemented | yes |
 | [4](#section-4) | Room sizing and space efficiency | Partially implemented |  |
 | [5](#section-5) | Room adjacency and privacy | Partially implemented |  |
-| [6](#section-6) | Strict no-drill construction mode | Partially implemented |  |
+| [6](#section-6) | Strict no-drill construction mode | Partially implemented | yes |
 | [7](#section-7) | Complete wall assembly designer | Partially implemented |  |
 | [8](#section-8) | Insulation and moisture modeling | Partially implemented |  |
 | [9](#section-9) | Courtyard and site drainage | Partially implemented |  |
@@ -176,11 +176,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Strict no-drill construction mode** (requirement: line 364 of the directive). Status: **Partially implemented**.
 
 - Existing: per-layer hold, support evidence, reviewed exceptions, failed/unverified states, glue never auto-approved, "free of shell" conversion, wall options (packages/engine/src/shell.ts, shell-others.ts, wall-options.ts, packages/model/src/v4/insulation.ts)
-- Missing, and remaining limits: the five named project-wide policies; policy applied to siding, cabinets, pipe and cable supports, ceilings, floors as a setting; load transfer and thermal movement are text evidence only
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: load transfer, thermal movement and inspection access are text evidence, not calculated; gutters and metal at the roof edge have no field for what they are fixed to
+- Changes: five project-wide policies with a rule for each of twelve trades (packages/model/src/v4/attachment-policy.ts), applied to every layer, the roof covering, what hangs on walls, pipe supports and cable supports; register by trade (policyRegister), comparison of the policies for a design, printed in the construction schedules. Holes made on purpose keep their own record under every policy; glue alone fails under every policy
+- Files changed: `packages/model/src/v4/attachment-policy.ts`, `packages/engine/src/shell.ts`, `packages/engine/src/shell-others.ts`, `apps/web/src/ui/AttachmentPolicy.tsx`, `packages/reports/src/construction.ts`
 - Depends on: adhesive, clamp and framing approvals
-- Tests added: none
+- Tests added: `packages/editor-core/test/attachment-policy.test.ts`, `tests/e2e/attachment-policy.spec.ts`
 - Tests there before: engine/test/shell.test.ts, shell-others.test.ts, reports/test/shell-notes.test.ts, wall-options.test.ts
 
 ## Section 7

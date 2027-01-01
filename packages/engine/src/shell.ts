@@ -15,6 +15,7 @@
  * It reads the design and changes nothing. Openings and steel cut out of the walls are counted elsewhere.
  */
 import {
+  attachmentRule,
   HOLD_LABELS,
   SUPPORT_LABELS,
   SURFACE_CLASSES,
@@ -23,6 +24,8 @@ import {
   freeOfShell,
   systemFor,
   systemForSide,
+  type AttachmentRule,
+  type AttachmentTrade,
   type Design,
   type FaceSide,
   type InsulationDesign,
@@ -43,6 +46,8 @@ export interface ShellAttachment {
   layerId: string;
   layer: string;
   surfaces: SurfaceClass[];
+  /** whose work it is, by where it is used */
+  trades: AttachmentTrade[];
   /** null: nobody has said */
   held: LayerHold | null;
   /** the same in words, also where another layer carries it */
@@ -52,8 +57,12 @@ export interface ShellAttachment {
   text: string;
   /** parts of the support without a document */
   missing: SupportItem[];
+  /** the tips of its screws reach the steel */
+  tips?: boolean;
   exceptionId?: string;
 }
+/** It goes into the steel, or hangs on glue, whatever the policy of the project says of that. */
+export const atSteel = (a: Pick<ShellAttachment, 'held' | 'state' | 'tips'>): boolean => a.state === 'failed' || a.held === 'shell-fastened' || !!a.tips;
 export interface ShellSurvey {
   attachments: ShellAttachment[];
   /** the worst of them; not-applicable without any */
@@ -63,6 +72,16 @@ export interface ShellSurvey {
 
 /** clearance kept between the tip of a screw and the steel: boards and members are never exactly as drawn */
 export const TIP_TOLERANCE_MM = 3;
+
+const INSULATING: ReadonlySet<InsulationLayer['kind']> = new Set(['rigid-board', 'spray-foam-closed', 'spray-foam-open', 'batt', 'vapor-retarder', 'air-water-barrier']);
+/** whose work a layer is, for the policy of the project */
+export function layerTrade(l: InsulationLayer, surface: SurfaceClass, outside: boolean): AttachmentTrade {
+  if (INSULATING.has(l.kind)) return 'insulation';
+  if (outside) return surface === 'roof' ? 'roofing' : l.kind === 'ventilated-cavity' || l.kind === 'service-cavity' ? 'exterior-framing' : 'siding';
+  if (surface === 'floor' || surface === 'floor-shared') return 'flooring';
+  if (!WALL_SURFACES.has(surface)) return 'ceilings';
+  return l.kind === 'service-cavity' ? 'interior-framing' : 'finishes';
+}
 
 const RESTS: ReadonlySet<InsulationLayer['kind']> = new Set(['interior-finish', 'exterior-coating', 'container-steel', 'air-water-barrier', 'vapor-retarder', 'spray-foam-closed', 'spray-foam-open', 'batt']);
 const OVERHEAD: ReadonlySet<SurfaceClass> = new Set(['roof', 'ceiling-shared', 'floor']);
@@ -85,7 +104,7 @@ export const exceptionGaps = (e: ShellException): string[] => [...(e.sealing ? [
  */
 export const tipClearanceMm = (screwMm: number, throughMm: number, behindMm: number): number => behindMm - (screwMm - throughMm) - TIP_TOLERANCE_MM;
 
-function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, surface: SurfaceClass, side: readonly InsulationLayer[], outside: boolean): Pick<ShellAttachment, 'held' | 'state' | 'text' | 'missing' | 'exceptionId'> & { how?: string } {
+function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, surface: SurfaceClass, side: readonly InsulationLayer[], outside: boolean, rule: AttachmentRule): Pick<ShellAttachment, 'held' | 'state' | 'text' | 'missing' | 'tips' | 'exceptionId'> & { how?: string } {
   const at = side.indexOf(l);
   const wall = WALL_SURFACES.has(surface);
   const none = { missing: [] as SupportItem[] };
@@ -100,7 +119,7 @@ function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, sur
     const over = side.slice(side.indexOf(framing) + 1, at).reduce((n, x) => n + (x.thicknessMm ?? 0), 0);
     const clear = tipClearanceMm(l.screwMm, (l.thicknessMm ?? 0) + over, framing.thicknessMm ?? 0);
     return clear < 0
-      ? { ...carried, state: 'failed', text: `Its screws are ${Math.round(-clear)} mm too long: with ${TIP_TOLERANCE_MM} mm for tolerances their tips reach the ribs of the container.` }
+      ? { ...carried, state: rule === 'allowed' ? 'unverified' : 'failed', tips: true, text: `Its screws are ${Math.round(-clear)} mm too long: with ${TIP_TOLERANCE_MM} mm for tolerances their tips reach the ribs of the container.${rule === 'allowed' ? ' The policy allows holes, but these would be made by accident and not sealed.' : ''}` }
       : { ...carried, state: 'verified', text: '' };
   }
   const held = l.held ?? (l.kind === 'service-cavity' && (l.framing ?? 'wood-furring').endsWith('furring') ? 'shell-fastened' : null);
@@ -108,9 +127,10 @@ function judge(d: InsulationDesign, s: InsulationSystem, l: InsulationLayer, sur
   if (!held) return { held, state: 'unverified', text: 'Nobody has said what holds it: through the layers behind it, that would be the container steel.', ...none };
   if (held === 'shell-fastened') {
     const mine = Object.entries(d.shellExceptions ?? {}).find(([, e]) => e.systemId === s.id && e.layerId === l.id);
-    if (!mine) return { held, state: 'failed', text: 'It is screwed into the container steel.', ...none };
+    if (rule === 'never') return { held, state: 'failed', text: `It is screwed into the container steel. The policy of this project allows no such hole${mine ? ', and the exception entered for it does not count' : ''}.`, ...(mine ? { exceptionId: mine[0] } : {}), ...none };
+    if (!mine) return rule === 'allowed' ? { held, state: 'unverified', text: 'It is screwed into the container steel, which the policy of this project allows. How the holes are sealed and protected against corrosion is not documented.', ...none } : { held, state: 'failed', text: 'It is screwed into the container steel.', ...none };
     const gaps = exceptionGaps(mine[1]);
-    return gaps.length ? { held, state: 'failed', text: `It is screwed into the container steel. The exception for it lacks ${gaps.join(', ')}.`, exceptionId: mine[0], ...none } : { held, state: 'verified', text: '', exceptionId: mine[0], ...none };
+    return gaps.length ? { held, state: rule === 'allowed' ? 'unverified' : 'failed', text: `It is screwed into the container steel. The exception for it lacks ${gaps.join(', ')}.${rule === 'allowed' ? ' The policy of this project allows the screws.' : ''}`, exceptionId: mine[0], ...none } : { held, state: 'verified', text: '', exceptionId: mine[0], ...none };
   }
   const missing = supportItems(held, wall, outside).filter((x) => !l.support?.[x]?.trim());
   if (held === 'shell-bonded' && missing.includes('bond')) return { held, state: 'failed', text: `It hangs on glue alone${OVERHEAD.has(surface) ? ', overhead' : ''}, with no approval for this coating and load.`, missing };
@@ -184,7 +204,7 @@ export function assemblySchedule(doc: Design): BuildUp[] {
   return usesOf(doc, d).map((u, i): BuildUp => {
     const { outside, inside, steel } = applicableLayers(u.s, u.surface);
     const row = (l: InsulationLayer, side: readonly InsulationLayer[], where: 'outside' | 'inside'): AssemblyLayer => {
-      const j = judge(d, u.s, l, u.surface, side, where === 'outside');
+      const j = judge(d, u.s, l, u.surface, side, where === 'outside', attachmentRule(doc.attachmentPolicy, layerTrade(l, u.surface, where === 'outside')));
       return { layer: l, name: layerName(l), where, how: howText(j), state: j.state, text: j.text, thin: THIN.has(l.kind) };
     };
     const open = inside.some((l) => l.thicknessMm === undefined && !THIN.has(l.kind));
@@ -209,7 +229,7 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
   if (!Object.values(doc.entities).some((e) => e.kind === 'container')) return null;
   const d = doc.insulation;
   if (!d) {
-    const assumed: ShellAttachment = { systemId: '', system: 'No insulation design', layerId: '', layer: 'Inner lining', surfaces: ['exterior-wall', 'shared-wall', 'roof'], held: null, how: 'not decided', state: 'unverified', text: 'No insulation design is entered. The quantities assume strips screwed and glued to the container steel until one is.', missing: [] };
+    const assumed: ShellAttachment = { systemId: '', system: 'No insulation design', layerId: '', layer: 'Inner lining', surfaces: ['exterior-wall', 'shared-wall', 'roof'], trades: ['interior-framing'], held: null, how: 'not decided', state: 'unverified', text: 'No insulation design is entered. The quantities assume strips screwed and glued to the container steel until one is.', missing: [] };
     const out: ShellSurvey = { attachments: [assumed], state: 'unverified', counts: { verified: 0, failed: 0, unverified: 1, 'not-applicable': 0 } };
     cache.set(doc, out);
     return out;
@@ -219,12 +239,14 @@ export function shellSurvey(doc: Design): ShellSurvey | null {
     const { outside, inside } = applicableLayers(s, surface);
     for (const side of [outside, inside])
       for (const l of side) {
-        const j = judge(d, s, l, surface, side, side === outside);
+        const trade = layerTrade(l, surface, side === outside);
+        const j = judge(d, s, l, surface, side, side === outside, attachmentRule(doc.attachmentPolicy, trade));
         const key = `${s.id}|${l.id}|${j.held}|${j.state}|${j.text}`;
         const row = rows.get(key);
         if (row) {
           if (!row.surfaces.includes(surface)) row.surfaces.push(surface);
-        } else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], ...j, how: howText(j) });
+          if (!row.trades.includes(trade)) row.trades.push(trade);
+        } else rows.set(key, { systemId: s.id, system: s.name, layerId: l.id, layer: layerName(l), surfaces: [surface], trades: [trade], ...j, how: howText(j) });
       }
   }
   const attachments = [...rows.values()];

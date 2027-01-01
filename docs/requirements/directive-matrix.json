@@ -86,11 +86,20 @@
    "line": 364,
    "status": "Partially implemented",
    "existing": "per-layer hold, support evidence, reviewed exceptions, failed/unverified states, glue never auto-approved, \"free of shell\" conversion, wall options (packages/engine/src/shell.ts, shell-others.ts, wall-options.ts, packages/model/src/v4/insulation.ts)",
-   "missing": "the five named project-wide policies; policy applied to siding, cabinets, pipe and cable supports, ceilings, floors as a setting; load transfer and thermal movement are text evidence only",
-   "changes": "",
-   "files": [],
+   "missing": "load transfer, thermal movement and inspection access are text evidence, not calculated; gutters and metal at the roof edge have no field for what they are fixed to",
+   "changes": "five project-wide policies with a rule for each of twelve trades (packages/model/src/v4/attachment-policy.ts), applied to every layer, the roof covering, what hangs on walls, pipe supports and cable supports; register by trade (policyRegister), comparison of the policies for a design, printed in the construction schedules. Holes made on purpose keep their own record under every policy; glue alone fails under every policy",
+   "files": [
+    "packages/model/src/v4/attachment-policy.ts",
+    "packages/engine/src/shell.ts",
+    "packages/engine/src/shell-others.ts",
+    "apps/web/src/ui/AttachmentPolicy.tsx",
+    "packages/reports/src/construction.ts"
+   ],
    "dependencies": "adhesive, clamp and framing approvals",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/editor-core/test/attachment-policy.test.ts",
+    "tests/e2e/attachment-policy.spec.ts"
+   ],
    "testsExisting": "engine/test/shell.test.ts, shell-others.test.ts, reports/test/shell-notes.test.ts, wall-options.test.ts"
   },
   {

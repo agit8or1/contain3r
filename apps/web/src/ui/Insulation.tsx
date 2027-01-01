@@ -51,6 +51,7 @@ import {
   setOverhead,
   startInsulation,
 } from '@contain3r/editor-core';
+import { PolicyPart } from './AttachmentPolicy';
 import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellOthers, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { BackingPart } from './Backing';
@@ -278,6 +279,7 @@ function InsulationPart() {
       </ul>
 
       <FinishedInterior doc={doc} survey={survey} onConditioned={(id, c) => run(setContainerConditioned(id, c))} />
+      <PolicyPart doc={doc} run={run} />
       <ShellPart doc={doc} run={run} />
       <WaysPart doc={doc} run={run} />
       <ServicesPart doc={doc} run={run} />

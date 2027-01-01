@@ -396,6 +396,8 @@ export interface Design {
   boardCutting?: import('./board-cutting.js').BoardCutting;
   /** Calculations of the trades, as the owner recorded them (trade-records.ts); never change quantities. */
   tradeRecords?: import('./trade-records.js').TradeRecords;
+  /** How things may be fixed to the containers (attachment-policy.ts); absent: no incidental penetrations. Never changes quantities. */
+  attachmentPolicy?: import('./attachment-policy.js').AttachmentPolicy;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */

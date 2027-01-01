@@ -8,7 +8,7 @@
  */
 import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide, type FaceSide } from '@contain3r/model/v4';
 import { containerRect, containsPt, sideNames, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
-import { DRAIN_OD_MM, circuits, applicableLayers, insulationSurvey, plumbingPlan, shellOthers, shellSurvey, soundSurvey } from '@contain3r/engine';
+import { atSteel, DRAIN_OD_MM, circuits, applicableLayers, insulationSurvey, plumbingPlan, shellOthers, shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Remark } from './surroundings.js';
 
 /** the four answers of the brief; "verified" only from entered data */
@@ -215,12 +215,13 @@ export function wallRemarks(d: Design): Remark[] {
   const shell = shellSurvey(d);
   if (shell && (shell.state === 'failed' || shell.state === 'unverified')) {
     const { failed, unverified } = shell.counts;
+    const allowed = shell.attachments.filter((a) => a.state === 'unverified' && atSteel(a)).length;
     out.push({
       rule: `shell.${shell.state}`,
       severity: 'info',
       area: 'Container shell',
       text: d.insulation
-        ? `${[...(failed ? [`${count(failed, 'layer is', 'layers are')} fastened into the container steel`] : []), ...(unverified ? [`${failed ? 'for' : 'For'} ${count(unverified, 'layer')} nobody has documented how they are held`] : [])].join(', and ')}. The insulation panel lists them and shows a build-up that fastens nothing to the steel; what carries it stays open until someone documents it.`
+        ? `${[...(failed ? [`${count(failed, 'layer is', 'layers are')} fastened into the container steel`] : []), ...(unverified ? [`${failed ? 'for' : 'For'} ${count(unverified, 'layer')} nobody has documented how they are held${allowed ? ` (${allowed} of them in the steel, which the policy of this project allows)` : ''}`] : [])].join(', and ')}. The insulation panel lists them and shows a build-up that fastens nothing to the steel; what carries it stays open until someone documents it.`
         : 'No insulation is designed, so it is not known whether the lining is fastened into the container steel.',
     });
   }

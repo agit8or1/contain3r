@@ -9,7 +9,7 @@ import { freeOfShell, frontSize, furnitureFront, splitAtSteel, systemForSide, wi
 import { containerRect, containsPt, expand, sideNames, wallRect, type Side } from '@contain3r/geometry';
 import { insulationSurvey } from './insulation.js';
 import { designSnapshot } from './snapshot.js';
-import { shellSurvey, type ShellState } from './shell.js';
+import { atSteel, shellSurvey, type ShellState } from './shell.js';
 
 export type WallOptionId = 'now' | 'own-frame' | 'own-frame-steel' | 'flat' | 'channel' | 'hybrid';
 interface Member {
@@ -106,7 +106,7 @@ function measure(doc: Design, id: WallOptionId, label: string, what: string, des
     heightMm: Math.min(...cs.map((c) => c.finished.finished.H)),
     cavityMm: cavities.length ? [Math.min(...cavities), Math.max(...cavities)] : [0, 0],
     state: s?.state ?? 'not-applicable',
-    failed: s?.counts.failed ?? 0,
+    failed: s?.attachments.filter(atSteel).length ?? 0,
     unverified: s?.counts.unverified ?? 0,
     open,
   };

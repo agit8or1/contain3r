@@ -3,7 +3,7 @@
  * figure is worked out from the drawing in the same way for each plan. What the program cannot know for a plan is
  * named with the reason and has no figure: a duration, for one, is never guessed.
  */
-import { backingPlaces, circuits, crossingHoles, designSnapshot, energyOf, foundationSurvey, hvacPlan, passageRegister, plumbingPlan, roofingSurvey, servedFloor, shellSurvey } from '@contain3r/engine';
+import { atSteel, backingPlaces, circuits, crossingHoles, designSnapshot, energyOf, foundationSurvey, hvacPlan, passageRegister, plumbingPlan, roofingSurvey, servedFloor, shellSurvey } from '@contain3r/engine';
 import { FOUNDATION_LABELS, ROOF_SYSTEM_LABELS, formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { designFacts } from './checks/facts.js';
 import { findings, type Finding } from './checks/findings.js';
@@ -104,7 +104,7 @@ export function comparisonFigures(p: PlanToCompare): ComparisonFigure[] {
   const holes = crossingHoles(crossings);
   number('crossings', 'Places where a service passes the steel or floor', crossings.length, () => (holes.least < holes.most ? `${holes.least} to ${holes.most}` : String(holes.most)));
   out.at(-1)!.diff = String;
-  plain('fastened', 'Layers of walls and ceilings fastened into the steel', shell ? shell.counts.failed : null, 'no wall build-up is chosen');
+  plain('fastened', 'Layers of walls and ceilings fastened into the steel', shell ? shell.attachments.filter(atSteel).length : null, 'no wall build-up is chosen');
   plain('backing', 'Places that need backing, without a design for it', backing.filter((b) => !b.document).length);
   plain('conflicts', 'Conflicts found between trades', list.filter((x) => x.category === 'trades').length);
   plain('units', 'Heating and cooling units indoors', air.units.filter((x) => x.type === 'miniSplit' || x.type === 'hvac').length);

@@ -10,7 +10,7 @@ import { containerRect, containsPt, expand, facing, openingPlacement, sideNames,
 import { roomKind, roomOf, type RoomKind } from './electrical.js';
 import { hvacPlan } from './hvac.js';
 import { insulationSurvey } from './insulation.js';
-import { shellSurvey } from './shell.js';
+import { atSteel, shellSurvey } from './shell.js';
 import { designSnapshot } from './snapshot.js';
 
 const LOUD: ReadonlySet<RoomKind> = new Set(['theater', 'laundry', 'kitchen', 'living', 'bathroom']);
@@ -79,7 +79,7 @@ function survey(d: Design): SoundSurvey {
   const all = rooms.map((r) => r.room);
   const outlets = es.filter((e): e is DeviceEntity => e.kind === 'device' && deviceDef(e.type).mount === 'wall' && ['outlet', 'switch'].includes(deviceDef(e.type).group));
   const ducted = new Set(quiet.length && loud.length ? hvacPlan(d).zones.filter((z) => z.marks.some((m) => /^(SA|RA)/.test(m))).map((z) => z.room.key) : []);
-  const screwed = new Set((shellSurvey(d)?.attachments ?? []).filter((a) => a.state === 'failed').flatMap((a) => a.surfaces));
+  const screwed = new Set((shellSurvey(d)?.attachments ?? []).filter(atSteel).flatMap((a) => a.surfaces));
   const paths: SoundPath[] = [];
 
   const add = (l: (typeof rooms)[number], q: (typeof rooms)[number], topic: SoundTopic, hosts: string[], bridges: SoundPath['bridges'], more: string[]) => {

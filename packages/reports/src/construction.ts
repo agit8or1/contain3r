@@ -35,6 +35,7 @@ import {
   type ProjectEstimate,
   type StructuralElement,
   type TakeoffV2,
+  policyRegister,
 } from '@contain3r/engine';
 import {
   CONNECTION_METHOD_LABELS,
@@ -52,7 +53,9 @@ import {
   type CostCategory,
   type Design,
   type StructureDesign,
- } from '@contain3r/model/v4';
+  ATTACHMENT_POLICIES,
+  ATTACHMENT_RULES,
+} from '@contain3r/model/v4';
 import type { Cell, Column, ReportDoc, Section, Table } from './doc.js';
 
 const SUPPORT_WORDS = { verified: 'documented', failed: 'FAILED', unverified: 'not verified', 'not-applicable': '' } as const;
@@ -337,6 +340,16 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
           rows: builds.flatMap((b) => b.layers.map((x, n): Cell[] => [b.mark, String(n + 1), x.name, x.layer.thicknessMm ? len(x.layer.thicknessMm) : x.thin ? '' : 'not entered', x.how, SUPPORT_WORDS[x.state], x.text])),
         },
       });
+    if (doc.attachmentPolicy) {
+      const policy = ATTACHMENT_POLICIES[doc.attachmentPolicy.kind];
+      sub('What may be fixed to the containers', {
+        paragraphs: [`Policy of this project: ${policy.label.toLowerCase()}. ${policy.text}`, 'The policy is the owner’s choice. It changes nothing that is drawn, and it is no approval. Openings and holes made on purpose are listed under weatherproofing, each with its own record.'],
+        table: {
+          columns: [col('t', 'Trade', 20), col('r', 'Rule', 30), col('s', 'State', 13), col('o', 'Known to be fixed at the containers', 62)],
+          rows: policyRegister(doc).map((x): Cell[] => [x.label, ATTACHMENT_RULES[x.rule], x.state === 'not-applicable' ? 'Nothing' : SUPPORT_WORDS[x.state], x.items.length ? x.items.map((i) => i.text).join(' ') : 'Nothing is drawn or entered.']),
+        },
+      });
+    }
     const layers = controlLayers(doc);
     if (layers?.rows.length)
       sub('Water, air, vapor and warmth, place by place', {

@@ -5,7 +5,7 @@
  */
 import { FURNITURE_DEFS, deviceDef, frontSize, furnitureFront, type Design, type DeviceEntity, type FurnitureEntity } from '@contain3r/model/v4';
 import { nearestRun, wallRuns } from '@contain3r/geometry';
-import { shellSurvey } from './shell.js';
+import { atSteel, shellSurvey } from './shell.js';
 
 export interface BackingPlace {
   id: string;
@@ -30,7 +30,7 @@ const HUNG_DEVICES: ReadonlySet<string> = new Set(['miniSplit', 'tanklessHeater'
 const NEAR_MM = 320;
 
 export function backingPlaces(d: Design): BackingPlace[] {
-  const screwed = new Set((shellSurvey(d)?.attachments ?? []).filter((a) => a.state === 'failed').flatMap((a) => a.surfaces));
+  const screwed = new Set((shellSurvey(d)?.attachments ?? []).filter(atSteel).flatMap((a) => a.surfaces));
   const runs = new Map(d.levels.map((l) => [l.id, wallRuns(d, l.id)]));
   const out: BackingPlace[] = [];
   const put = (e: FurnitureEntity | DeviceEntity, label: string, why: BackingPlace['why'], under: BackingPlace['under'], p: { x: number; y: number }) => {

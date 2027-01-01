@@ -3,7 +3,7 @@
  * rooms, storage, seats, steel cut, materials, cost, and what is still open. Nothing is judged here and nothing is approved.
  */
 import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
-import { boardSeams, computeTakeoffV2, designSnapshot, shellOthers, shellSurvey } from '@contain3r/engine';
+import { atSteel, boardSeams, computeTakeoffV2, designSnapshot, shellOthers, shellSurvey } from '@contain3r/engine';
 import { planCost } from './costs.js';
 import { serviceFits } from './checks/service-space.js';
 import { storagePlan } from './checks/storage.js';
@@ -67,7 +67,7 @@ export function shellReport(before: Design, after: Design): ShellReport {
       line('Seats to sit together', String(a.seats), String(b.seats)),
       line('Shelf and hanging length', storageWords(a.storage), storageWords(b.storage)),
       line('Edges of steel cut', cut(a), cut(b)),
-      line('Layers fastened into the steel', String(a.shell?.counts.failed ?? 0), String(b.shell?.counts.failed ?? 0)),
+      line('Layers fastened into the steel', String(a.shell?.attachments.filter(atSteel).length ?? 0), String(b.shell?.attachments.filter(atSteel).length ?? 0)),
       line('Layers whose support is not documented', String(a.shell?.counts.unverified ?? 0), String(b.shell?.counts.unverified ?? 0)),
       line('Other places where something goes into the steel', String(others(before).failed), String(others(after).failed)),
       line('Other places at the steel not documented', String(others(before).unverified), String(others(after).unverified)),
