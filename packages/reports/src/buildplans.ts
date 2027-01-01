@@ -77,6 +77,7 @@ import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPER
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
+import { issueSection } from './checks/issues.js';
 import { classText, documentClass, openBlockers, readiness, readySection } from './checks/readiness.js';
 import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
@@ -701,7 +702,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   const cost = parts.has('costs') ? planCost(d) : null;
   const ready = readiness({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
   const blockers = snap.containers.length ? openBlockers(ready, state.findings) : [];
-  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready)), blockers), readySection(ready), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) }))] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const noted = issueSection(d, state.findings);
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready)), blockers), readySection(ready), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) })), ...(noted ? [noted] : [])] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');

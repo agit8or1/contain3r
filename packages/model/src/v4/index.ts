@@ -39,6 +39,7 @@ export * from './energy.js';
 export * from './room-air.js';
 export * from './systems.js';
 export * from './words.js';
+export * from './issues.js';
 export * from './intent.js';
 export * from './access.js';
 export * from './body.js';

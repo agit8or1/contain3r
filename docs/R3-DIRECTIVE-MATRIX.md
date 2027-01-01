@@ -15,7 +15,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [3](#section-3) | Single authoritative project model | Implemented but incomplete |  |
 | [4](#section-4) | Numerical precision and reconciliation | Implemented but incomplete | yes |
 | [5](#section-5) | Design maturity and document readiness | Implemented but incomplete |  |
-| [6](#section-6) | Intelligent issue management | Implemented but incomplete |  |
+| [6](#section-6) | Intelligent issue management | Implemented but incomplete | yes |
 | [7](#section-7) | Finding deduplication | Implemented but incomplete | yes |
 | [8](#section-8) | Automatic design repair engine | Implemented but incomplete |  |
 | [9](#section-9) | Multi-objective design optimization | Implemented but incomplete |  |
@@ -100,7 +100,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [88](#section-88) | Revision management | Implemented but incomplete |  |
 | [89](#section-89) | Design comparison dashboard | Implemented but incomplete |  |
 | [90](#section-90) | User interface and workflow | Implemented but incomplete |  |
-| [91](#section-91) | Interactive issue-to-fix workflow | Implemented but incomplete |  |
+| [91](#section-91) | Interactive issue-to-fix workflow | Implemented but incomplete | yes |
 | [92](#section-92) | Automatic design quality scoring | Implemented but incomplete |  |
 | [93](#section-93) | Export and interoperability | Implemented but incomplete |  |
 | [94](#section-94) | Security, privacy and project integrity | Implemented but incomplete |  |
@@ -176,11 +176,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Intelligent issue management** (requirement: line 325 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 29 of the directive of 2026-12-31 (professional review workflow); see section 68 of the directive of 2026-12-31 (automatic correction engine)
-- Missing, and remaining limits: documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision and scope fields; superseded status; document history; stacked or neighbouring containers do not invalidate; the explicit A to D classes (the code has "asks", "professional" and status values); label fixes, measurement reconciliation and material grouping as corrections
-- Changes: none yet
+- Missing, and remaining limits: documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision in which a finding first appeared (the date of its notes is kept); files attached to a finding
+- Changes: Each finding can carry notes: given to a professional (by name), put off (with the reason), not applying (with how it is known), opened again; the history stays, undo works, they are saved with the project and printed as “Notes on findings”. No note removes a finding; only comfort can be listed apart, and only until the finding changes
 - Files changed: none
 - Depends on: the documents themselves; professional decisions
-- Tests added: none
+- Tests added: `packages/reports/test/issues.test.ts`, `tests/e2e/issue-notes.spec.ts`
 - Tests there before: engine/test/structure.test.ts, editor-core/test/structure.test.ts, apps/api/test/files.test.ts; correct-everything, correct-whole, correct-twice, each-correction, take-back, findings, export-state
 
 ## Section 7
@@ -188,11 +188,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Finding deduplication** (requirement: line 373 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 28 of the directive of 2026-12-31 (design readiness dashboard)
-- Missing, and remaining limits: fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); "automatically correctable", "user decision" and "dependencies" as states per category
-- Changes: Several desks or televisions in the glare of one room are one sentence
+- Missing, and remaining limits: one dashboard (readiness and health use different categories and counts)
+- Changes: Several desks or televisions in the glare of one room are one sentence. The list says how many things there are to settle, how many only follow from one of them, and how many are information
 - Files changed: `packages/reports/src/checks/livability.ts`
 - Depends on: none
-- Tests added: `packages/reports/test/r3-faults.test.ts`
+- Tests added: `packages/reports/test/r3-faults.test.ts`, `packages/reports/test/issues.test.ts`, `tests/e2e/issue-notes.spec.ts`
 - Tests there before: readiness.test.ts, health.test.ts, correct-everything.test.ts, tests/e2e/checks.spec.ts, health.spec.ts, design-check.spec.ts
 
 ## Section 8
@@ -1196,11 +1196,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Interactive issue-to-fix workflow** (requirement: line 3626 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 68 of the directive of 2026-12-31 (automatic correction engine)
-- Missing, and remaining limits: the explicit A to D classes (the code has "asks", "professional" and status values); label fixes, measurement reconciliation and material grouping as corrections
-- Changes: none yet
+- Missing, and remaining limits: label fixes, measurement reconciliation and material grouping as corrections
+- Changes: Every finding has its own ways on: correct, alternatives, show, its editor, and a note
 - Files changed: none
 - Depends on: professional decisions
-- Tests added: none
+- Tests added: `packages/reports/test/issues.test.ts`, `tests/e2e/issue-notes.spec.ts`
 - Tests there before: correct-everything, correct-whole, correct-twice, each-correction, take-back, findings, export-state
 
 ## Section 92

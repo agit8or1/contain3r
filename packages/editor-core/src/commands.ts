@@ -160,7 +160,7 @@ import { inText,
   type JoinRemoval, foundationBasis, recorded, upliftBasis
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
-import { clearProblem, type DeviceEntity, type OpeningClear } from '@contain3r/model/v4';
+import { ISSUE_KEY, ISSUE_LIMITS, ISSUE_STATES, clearProblem, issueWants, type DeviceEntity, type IssueState, type OpeningClear } from '@contain3r/model/v4';
 import { CommandError, type Mutation } from './store.js';
 
 type D = Draft<Design>;
@@ -1385,6 +1385,27 @@ export function setSpaceBrief(brief: SpaceBrief | null): Mutation {
       if (r.bad.length) throw new CommandError('these space wishes cannot be read: check the numbers');
       if (r.brief) d.space = r.brief;
       else delete d.space;
+    },
+  };
+}
+
+/** Say what was decided about one finding of the check: added to what was decided before; null takes the whole note away. */
+export function setIssue(id: string, about: { rule: string; text: string }, e: { state: IssueState; note?: string; who?: string } | null, at: Date = new Date()): Mutation {
+  return {
+    label: e ? `${ISSUE_STATES[e.state].label}: ${id}` : `Note on ${id} removed`,
+    recipe: (d) => {
+      if (!ISSUE_KEY.test(id)) throw new CommandError('that is not a finding');
+      const all = { ...(d.issues ?? {}) };
+      if (!e) delete all[id];
+      else {
+        const [note, who] = [e.note?.trim().slice(0, ISSUE_LIMITS.note), e.who?.trim().slice(0, ISSUE_LIMITS.who)];
+        const no = issueWants({ state: e.state, ...(note ? { note } : {}), ...(who ? { who } : {}) });
+        if (no) throw new CommandError(no);
+        if (!all[id] && Object.keys(all).length >= ISSUE_LIMITS.marks) throw new CommandError('there are too many notes on findings');
+        all[id] = { rule: about.rule, text: about.text.slice(0, ISSUE_LIMITS.text), log: [...(all[id]?.log ?? []), { state: e.state, at: at.toISOString(), ...(note ? { note } : {}), ...(who ? { who } : {}) }].slice(-ISSUE_LIMITS.log) };
+      }
+      if (Object.keys(all).length) d.issues = all;
+      else delete d.issues;
     },
   };
 }

@@ -18,6 +18,7 @@ import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { ISSUE_KEY, ISSUE_LIMITS, issueMarkSchema, type IssueMark } from './issues.js';
 import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
 import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
 import { RATE_LIMITS, rateLineProblem, rateLineSchema, type RateLine } from './rates.js';
@@ -794,6 +795,16 @@ export function validateDesign(input: unknown): ValidateResult {
         else warn(`energyFigures.${k.slice(0, 40)}`, 'removed: not a figure in its range');
       }
     if (Object.keys(figures).length) design.energyFigures = figures;
+  }
+  if (root.issues && typeof root.issues === 'object') {
+    const kept: NonNullable<Design['issues']> = {};
+    for (const [k, v] of Object.entries(root.issues as Record<string, unknown>).slice(0, ISSUE_LIMITS.marks)) {
+      const p = issueMarkSchema.safeParse(v);
+      if (!ISSUE_KEY.test(k)) warn('issues', 'removed a note on a finding with an invalid name');
+      else if (!p.success) warn(`issues.${k}`, `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
+      else kept[k] = p.data as IssueMark;
+    }
+    if (Object.keys(kept).length) design.issues = kept;
   }
   if (root.quietAdvice !== undefined) {
     const all = Array.isArray(root.quietAdvice) ? root.quietAdvice : [];

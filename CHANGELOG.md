@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Notes on findings: give one to a professional, put it off with a reason, or say with evidence that it does not apply. The history stays, the plans print it, and a note never takes a safety finding away.
+- The list of findings says how many things there are to settle, and how many only follow from another.
 - Plans on A2 and A0 sheets.
 - Mixed roofs: under a new roof, each container can keep its original steel roof. Quantities, price, drainage, drawings and the list of joints follow, and the edge where the two meet is named.
 - Network and security: a cabinet, access points, cameras, doorbell, door reader, alarm panel and speakers in the library, a list of cables with lengths, and how each room lies to the nearest access point through the steel. A signal is only expected where you enter the reach of your access point, and what you measure counts first.

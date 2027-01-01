@@ -79,11 +79,14 @@
    "line": 325,
    "status": "Implemented but incomplete",
    "existing": "see section 29 of the directive of 2026-12-31 (professional review workflow); see section 68 of the directive of 2026-12-31 (automatic correction engine)",
-   "missing": "documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision and scope fields; superseded status; document history; stacked or neighbouring containers do not invalidate; the explicit A to D classes (the code has \"asks\", \"professional\" and status values); label fixes, measurement reconciliation and material grouping as corrections",
-   "changes": "",
+   "missing": "documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision in which a finding first appeared (the date of its notes is kept); files attached to a finding",
+   "changes": "Each finding can carry notes: given to a professional (by name), put off (with the reason), not applying (with how it is known), opened again; the history stays, undo works, they are saved with the project and printed as “Notes on findings”. No note removes a finding; only comfort can be listed apart, and only until the finding changes",
    "files": [],
    "dependencies": "the documents themselves; professional decisions",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/issues.test.ts",
+    "tests/e2e/issue-notes.spec.ts"
+   ],
    "testsExisting": "engine/test/structure.test.ts, editor-core/test/structure.test.ts, apps/api/test/files.test.ts; correct-everything, correct-whole, correct-twice, each-correction, take-back, findings, export-state"
   },
   {
@@ -92,14 +95,16 @@
    "line": 373,
    "status": "Implemented but incomplete",
    "existing": "see section 28 of the directive of 2026-12-31 (design readiness dashboard)",
-   "missing": "fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); \"automatically correctable\", \"user decision\" and \"dependencies\" as states per category",
-   "changes": "Several desks or televisions in the glare of one room are one sentence",
+   "missing": "one dashboard (readiness and health use different categories and counts)",
+   "changes": "Several desks or televisions in the glare of one room are one sentence. The list says how many things there are to settle, how many only follow from one of them, and how many are information",
    "files": [
     "packages/reports/src/checks/livability.ts"
    ],
    "dependencies": "none",
    "testsAdded": [
-    "packages/reports/test/r3-faults.test.ts"
+    "packages/reports/test/r3-faults.test.ts",
+    "packages/reports/test/issues.test.ts",
+    "tests/e2e/issue-notes.spec.ts"
    ],
    "testsExisting": "readiness.test.ts, health.test.ts, correct-everything.test.ts, tests/e2e/checks.spec.ts, health.spec.ts, design-check.spec.ts"
   },
@@ -1315,11 +1320,14 @@
    "line": 3626,
    "status": "Implemented but incomplete",
    "existing": "see section 68 of the directive of 2026-12-31 (automatic correction engine)",
-   "missing": "the explicit A to D classes (the code has \"asks\", \"professional\" and status values); label fixes, measurement reconciliation and material grouping as corrections",
-   "changes": "",
+   "missing": "label fixes, measurement reconciliation and material grouping as corrections",
+   "changes": "Every finding has its own ways on: correct, alternatives, show, its editor, and a note",
    "files": [],
    "dependencies": "professional decisions",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/issues.test.ts",
+    "tests/e2e/issue-notes.spec.ts"
+   ],
    "testsExisting": "correct-everything, correct-whole, correct-twice, each-correction, take-back, findings, export-state"
   },
   {

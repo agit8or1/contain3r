@@ -47,9 +47,12 @@ import {
   type FindingSeverity,
   type Proposal,
   type RuleReview,
+  closedIssues,
+  issueCount,
+  issueView,
 } from '@contain3r/reports';
 import { clearProductSelection, saveSnapshot, setAdviceQuiet, setOutdoorRoutes } from '@contain3r/editor-core';
-import { containerLabel, formatArea, formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
+import { ISSUE_STATES, containerLabel, formatArea, issueNow, formatLength, type CorrectionRecord, type Design } from '@contain3r/model/v4';
 import { designSnapshot } from '@contain3r/engine';
 import type { Room } from '@contain3r/geometry';
 import { loadReviews } from './BuildPlansContent';
@@ -62,6 +65,7 @@ import { wordsFor } from '../findingWords';
 import { READERS, isReader, type Reader } from '../steps';
 import { goToSection } from './goto';
 import { useEditor, useStore, useUi } from './hooks';
+import { IssueNote } from './IssueNote';
 import { LastPlansNote } from './LastPlansNote';
 import { SpaceUseSection } from './SpaceUse';
 import { fmtQty } from './Takeoff';
@@ -89,7 +93,7 @@ export interface DesignCheckActions {
   clear(): void;
 }
 
-const FILTERS = { all: 'Everything', fixable: 'Can be corrected', critical: 'Will not work', warning: 'Worth a look', missing: 'Missing information', professional: 'Needs a professional', info: 'For information', resolved: 'Resolved' } as const;
+const FILTERS = { all: 'Everything', fixable: 'Can be corrected', critical: 'Will not work', warning: 'Worth a look', missing: 'Missing information', professional: 'Needs a professional', info: 'For information', noted: 'With a note', resolved: 'Resolved' } as const;
 type Filter = keyof typeof FILTERS;
 const GROUPS = { system: 'System', room: 'Room', container: 'Container', level: 'Floor' } as const;
 type Group = keyof typeof GROUPS;
@@ -385,7 +389,11 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const places = placesOf(doc, fs);
   const at = places.some((p) => p.id === v.place) ? v.place : '';
   const gone = v.resolved.of === doc.id ? v.resolved.list : [];
-  const of = (f: Filter) => (f === 'resolved' ? gone : fs).filter((x) => pass(x, f) && isAt(x, at));
+  // what a person marked as not applying, where that is theirs to say, is under “With a note” only
+  const settled = (x: Finding) => !!issueView(x, doc)?.settled;
+  const of = (f: Filter) => (f === 'resolved' ? gone : f === 'noted' ? fs.filter((x) => doc.issues?.[x.id]) : fs.filter((x) => !settled(x))).filter((x) => pass(x, f) && isAt(x, at));
+  const counts = issueCount(fs, doc);
+  const closed = v.check ? closedIssues(doc, fs) : [];
   const count = (f: Filter) => of(f).length;
   const part = v.check?.health.find((h) => h.id === v.part);
   const mine = part && new Set(part.findings);
@@ -533,7 +541,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
             </p>
           )}
           <div className="chips" role="group" aria-label="Which findings to list" id="check-filters">
-            {(Object.keys(FILTERS) as Filter[]).filter((f) => f === 'all' || count(f)).map((f) => (
+            {(Object.keys(FILTERS) as Filter[]).filter((f) => f === 'all' || count(f) || (f === 'noted' && closed.length > 0)).map((f) => (
               <button key={f} className="btn small" aria-pressed={v.filter === f} data-filter={f} onClick={() => set({ filter: f })}>
                 {FILTERS[f]} {count(f)}
               </button>
@@ -582,6 +590,25 @@ export function DesignCheckContent(a: DesignCheckActions) {
                 Show again
               </button>
             </p>
+          )}
+          {fs.length > 0 && (
+            <p className="fine" id="check-count">
+              {counts.own} to settle{counts.follow ? `, and ${counts.follow} more that only follow from one of them` : ''}{counts.info ? `; ${counts.info} for information` : ''}.
+              {counts.settled ? ` ${plural(counts.settled, 'matter')} of comfort marked as not applying ${counts.settled === 1 ? 'is' : 'are'} under “${FILTERS.noted}”.` : ''}
+            </p>
+          )}
+          {v.filter === 'noted' && closed.length > 0 && (
+            <ul className="checks" id="issues-closed">
+              {closed.map(([id, m]) => (
+                <li key={id} data-closed={id}>
+                  <span className="chip met">No longer found</span> {m.text}{' '}
+                  <span className="fine">
+                    {ISSUE_STATES[issueNow(m).state].label}, {issueNow(m).at.slice(0, 10)}
+                    {issueNow(m).note ? `: ${issueNow(m).note}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
           {groups.map((g) => (
@@ -912,6 +939,7 @@ export function DesignCheckContent(a: DesignCheckActions) {
             )}
           </p>
         )}
+        {(open || doc.issues?.[x.id]) && <IssueNote x={x} doc={doc} disabled={busy || !!trying || stale} noted={() => set({ check: { ...v.check!, doc: ed.store.doc } })} />}
         {open && (
           <dl className="find-details">
             <dt>For {READERS[reader].toLowerCase()}s</dt>
@@ -1237,7 +1265,7 @@ const toggled = (s: ReadonlySet<string>, id: string, on: boolean) => {
   else n.delete(id);
   return n;
 };
-const pass = (x: Finding, f: Filter) => f === 'all' || f === 'resolved' || (f === 'fixable' ? fixable(x) : x.severity === f);
+const pass = (x: Finding, f: Filter) => f === 'all' || f === 'resolved' || f === 'noted' || (f === 'fixable' ? fixable(x) : x.severity === f);
 /** the rooms, containers and floors with something found in them, by their marks on the plans */
 function placesOf(d: Design, fs: readonly Finding[]): { id: string; name: string }[] {
   const out = new Map<string, string>();

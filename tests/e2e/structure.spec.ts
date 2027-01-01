@@ -73,7 +73,7 @@ test('structure: members from the engineer’s design, weld from the detail, sch
   const row = sec.locator('#structure-schedule [data-section]').first();
   await expect(row.locator('[data-role="lf"]')).toHaveText('58 lf');
   await expect(row.locator('[data-role="weight"]')).toHaveText('1,044 lb');
-  await expect(row.locator('[data-stock="24ft"]')).toContainText('3 bar(s)');
+  await expect(row.locator('[data-stock="24ft"]')).toContainText('3 bars');
   await expect(row.locator('[data-stock="24ft"]')).toContainText('least steel bought');
 
   // connection: 8 joints × 2 segments × 6 in = 8 lf of weld, never the 80 lf cut
