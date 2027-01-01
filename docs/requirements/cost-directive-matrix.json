@@ -618,24 +618,37 @@
    "title": "Foundation intelligence",
    "line": 1893,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 28 of the R3 checklist: see section 10 of the directive of 2026-12-31 (foundation and support planning)",
-   "missing": "hybrid system not found; load paths under removed walls only as text, extra supports unplaced; coordination with independent framing, roofs and equipment",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "five kinds of foundation side by side with what speaks for and against each on this site; supports in three classes that are never added up, with the places of posts at removed walls on the plan and the counted supports that carry more; flood, frost, slope, courtyard and crawlspace entries; the average price named for the counted supports only",
+   "missing": "mixed systems under one home; posts under upper floors followed down to the ground; prices for footings, piles and grade beams",
+   "files": [
+    "packages/reports/src/checks/heights.ts",
+    "packages/reports/src/checks/foundation-options.ts",
+    "packages/engine/src/foundation.ts"
+   ],
+   "tests": [
+    "packages/reports/test/heights.test.ts"
+   ]
   },
   {
    "section": 40,
    "title": "Foundation and plumbing coordination",
    "line": 1936,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 29 of the R3 checklist: see section 10 of the directive of 2026-12-31 (foundation and support planning); see section 13 of the directive of 2026-12-31 (plumbing generation)",
-   "missing": "hybrid system not found; load paths under removed walls only as text, extra supports unplaced; coordination with independent framing, roofs and equipment; vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, \"None is drawn\"), resolution of the three access problems not evidenced",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "one set of heights from the finished floor over frame, ground and drain to the inlet and flood water, from the same entries as the drains; the lowest floor at which waste runs by itself, with 1/4 and 1/8 in per foot outdoors, and at which the drain hangs clear; what a foot less of drain gives",
+   "missing": "other places for fixtures tried by itself for more fall; proposed ground apart from existing ground; each pipe against each support",
+   "files": [
+    "packages/reports/src/checks/heights.ts",
+    "packages/reports/src/checks/drain-space.ts",
+    "packages/reports/src/buildplans.ts"
+   ],
+   "tests": [
+    "packages/reports/test/heights.test.ts",
+    "packages/reports/test/surroundings.test.ts"
+   ]
   },
   {
    "section": 41,

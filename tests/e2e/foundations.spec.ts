@@ -15,6 +15,9 @@ test('foundations side by side, by the site entries; choosing one is one step to
   const box = page.locator('#foundations');
   await expect(box.locator('section')).toHaveCount(5);
   await expect(page.locator('#foundations-missing')).toContainText('frost depth');
+  await expect(page.locator('#foundations-supports')).toContainText('That many is not shown to be enough');
+  await page.locator('#foundations-heights summary').click();
+  await expect(page.locator('#foundations-heights')).toContainText('Underside of the steel frame');
   await expect(box.locator('[data-system="slab"]')).toContainText('The ground falls about');
   await box.locator('[data-system="piles"] [data-do="choose"]').click();
   await expect(box.locator('[data-system="piles"] .chip.met', { hasText: 'Chosen' })).toBeVisible();

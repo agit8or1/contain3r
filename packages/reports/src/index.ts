@@ -76,3 +76,4 @@ export * from './checks/tied.js';
 export { isAdvice } from './checks/livability.js';
 export * from './space/index.js';
 export { MOSTLY_FRAME, containerSupplySection, containerValues, type ContainerValue } from './container-value.js';
+export { heights, postPlaces, supportClasses, supportText, type Heights } from './checks/heights.js';

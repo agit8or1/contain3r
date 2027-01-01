@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 57 | 27 |
-| verification | 58 | 3 | 24 |
+| testing | 1 | 55 | 29 |
+| verification | 56 | 3 | 26 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -51,8 +51,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 36 | Courtyard design and drainage | partial | done | partial |
 | 37 | Site and property model | partial | done | done |
 | 38 | Delivery and crane planning | partial | done | partial |
-| 39 | Foundation intelligence | partial | partial | open |
-| 40 | Foundation and plumbing coordination | partial | partial | open |
+| 39 | Foundation intelligence | partial | done | done |
+| 40 | Foundation and plumbing coordination | partial | done | done |
 | 41 | Plumbing system overhaul | partial | partial | open |
 | 42 | Electrical system overhaul | partial | partial | open |
 | 43 | Low-voltage and smart home options | partial | partial | open |
@@ -367,17 +367,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 39 Foundation intelligence
 
-- There: see section 28 of the R3 checklist: see section 10 of the directive of 2026-12-31 (foundation and support planning)
-- Missing, and remaining limits: hybrid system not found; load paths under removed walls only as text, extra supports unplaced; coordination with independent framing, roofs and equipment
-- Files: none yet
-- Tests: none yet
+- There: five kinds of foundation side by side with what speaks for and against each on this site; supports in three classes that are never added up, with the places of posts at removed walls on the plan and the counted supports that carry more; flood, frost, slope, courtyard and crawlspace entries; the average price named for the counted supports only
+- Missing, and remaining limits: mixed systems under one home; posts under upper floors followed down to the ground; prices for footings, piles and grade beams
+- Files: `packages/reports/src/checks/heights.ts`, `packages/reports/src/checks/foundation-options.ts`, `packages/engine/src/foundation.ts`
+- Tests: `packages/reports/test/heights.test.ts`
 
 ## 40 Foundation and plumbing coordination
 
-- There: see section 29 of the R3 checklist: see section 10 of the directive of 2026-12-31 (foundation and support planning); see section 13 of the directive of 2026-12-31 (plumbing generation)
-- Missing, and remaining limits: hybrid system not found; load paths under removed walls only as text, extra supports unplaced; coordination with independent framing, roofs and equipment; vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, "None is drawn"), resolution of the three access problems not evidenced
-- Files: none yet
-- Tests: none yet
+- There: one set of heights from the finished floor over frame, ground and drain to the inlet and flood water, from the same entries as the drains; the lowest floor at which waste runs by itself, with 1/4 and 1/8 in per foot outdoors, and at which the drain hangs clear; what a foot less of drain gives
+- Missing, and remaining limits: other places for fixtures tried by itself for more fall; proposed ground apart from existing ground; each pipe against each support
+- Files: `packages/reports/src/checks/heights.ts`, `packages/reports/src/checks/drain-space.ts`, `packages/reports/src/buildplans.ts`
+- Tests: `packages/reports/test/heights.test.ts`, `packages/reports/test/surroundings.test.ts`
 
 ## 41 Plumbing system overhaul
 

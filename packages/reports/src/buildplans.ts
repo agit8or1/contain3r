@@ -84,6 +84,7 @@ import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
+import { heights, postPlaces, supportText } from './checks/heights.js';
 import { PROPERTY_NOTICE, propertyPart, propertySections } from './propertysheet.js';
 import { ROOF_NOTICE, roofPart, roofSection, roofJointSection, courtyardSection } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, text } from './sheetparts.js';
@@ -1336,6 +1337,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     const near = (vs: readonly number[], v: number) => vs.reduce((b, x, n) => (Math.abs(x - v) < Math.abs(vs[b]! - v) ? n : b), 0);
     // supports side by side under two containers that meet: both are drawn, and their marks stand together at the first
     const named = sp.points.map((p, n) => ({ ...p, said: sp.points.slice(0, n).some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 300) ? '' : sp.points.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 300).map((q) => q.mark).join(', ') }));
+    const posts = postPlaces(d);
     const entries = utilityEntries(d);
     /** each where it comes in, or as near as it is clear of the others and of the marks of the supports: then a line leads to the place */
     const utilityMarks = (P: (x: number, y: number) => Pt): Prim[] => {
@@ -1361,6 +1363,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         const r = p.kind === 'corner' ? 1.5 : 1.1;
         return [{ t: 'poly', pts: [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y - r }, { x: c.x + r, y: c.y + r }, { x: c.x - r, y: c.y + r }], closed: true, w: 0.35, stroke: INK, fill: '#fff' }, ...(p.said ? [text(c.x + 2.2, c.y - 2, p.said, 1.8, 'start', true)] : [])];
       }),
+      ...posts.flatMap((p): Prim[] => { const c = P(p.x, p.y); return [{ t: 'poly', pts: [{ x: c.x, y: c.y - 1.9 }, { x: c.x + 1.9, y: c.y }, { x: c.x, y: c.y + 1.9 }, { x: c.x - 1.9, y: c.y }], closed: true, w: 0.35, stroke: '#b91c1c', fill: '#fff', dash: [0.8, 0.5] }, text(c.x + 2.4, c.y - 1.6, p.mark, 1.8, 'start', true, '#b91c1c')]; }),
       ...utilityMarks(P),
       ...containers.filter((c) => c.levelId === ground.id).map((c) => { const m = P(c.cx, c.cy); return text(m.x, m.y, cNo.get(c.id)!, 3, 'middle', true, '#555'); }),
     ];
@@ -1368,7 +1371,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: BUILD_PLAN_PARTS.foundation,
       pageBreak: true,
-      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Site drainage is not drawn.', ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
+      paragraphs: [status, 'Positions come from the containers alone and are measured. Footing or pier size, depth, reinforcement, anchors and soil bearing are not given: the engineer designs them for the site. Site drainage is not drawn.', ...supportText(d, len), ...(sp.unplaced ? [`${sp.unplaced} extra support${sp.unplaced === 1 ? ' is' : 's are'} entered by number only and cannot be drawn.`] : [])],
       figures: figuresOf('foundation', compose({ parts: [planOf(ground.id, { design: boxesOnly, openingDims: false, clear: 4, extents: low, overlay })], scales: PLAN_SCALES, readable: EASY, number: (n) => `S-${201 + n}`, title: () => `Foundation support plan, conceptual${assumed ? ' (assumed)' : ''} — ${ground.name}`, notice: 'Conceptual: positions only. Sizes, depth, reinforcement and anchors by a licensed engineer.', foot: northFoot() })),
     });
     sections.push({
@@ -1380,6 +1383,21 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         rows: sp.points.map((p) => [p.mark, `${letter(near(gy, p.y))}-${near(gx, p.x) + 1}`, p.kind === 'corner' ? (p.containers.length > 1 ? 'corner castings that meet' : 'corner casting') : 'long side, evenly spaced', p.containers.map((c) => cNo.get(c)).join(', '), from('x', p.x), from('y', p.y), 'By the engineer']),
       },
     });
+    const hs = heights(d, (water ??= plumbingPlan(d)));
+    if (hs)
+      sections.push({
+        heading: 'Heights from the floor to the sewer',
+        level: 2,
+        paragraphs: [
+          `One set of heights for the foundation and the drains, for planning.${hs.missing.length ? ` Not entered: ${hs.missing.join(', ')}.` : ''} Pipes that pass steel rails or supports need the engineer’s consent there.`,
+          ...hs.needs.map((x) => `${x.label}: the finished floor at ${x.floorFt.toFixed(2)} ft or higher${x.raiseMm === null ? '' : x.raiseMm > 1 ? `, ${len(x.raiseMm)} above the one entered` : ', as it is now'}.`),
+          ...(hs.needs.some((x) => x.raiseMm !== null && x.raiseMm > 1) ? [`Instead of raising the home: fixtures nearer to where the drain leaves, or the inlet on another side. Every foot less of drain is ${len(hs.perFootMm)} less of height. Or a pump that lifts the waste, which needs power.`] : []),
+        ],
+        table: {
+          columns: [col('h', 'Height', 40), col('f', 'From the finished floor', 20), col('e', 'Elevation', 14), col('s', 'Comes from', 36)],
+          rows: hs.rows.map((x) => [x.label, x.mm === null ? 'Not known' : Math.abs(x.mm) < 1 ? '0' : `${len(Math.abs(x.mm))} ${x.mm < 0 ? 'below' : 'above'}`, x.elevationFt === null ? '—' : `${x.elevationFt.toFixed(2)} ft`, x.from]),
+        },
+      });
     if (entries.length)
       sections.push({
         heading: 'Where utilities come in',
