@@ -175,7 +175,7 @@ describe('incremental scene updates', () => {
         inc.dispose();
         full.dispose();
       }),
-      { numRuns: RUNS },
+      { numRuns: RUNS, examples: [[1650566490]] }, // a wall that only ends at a container that changes
     );
   }, 300_000);
   it('what stands over the line of two containers follows when they are joined, parted or moved', () => {

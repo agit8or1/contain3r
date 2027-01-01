@@ -175,6 +175,8 @@ export interface PickHit {
   levelId: string;
 }
 
+/** how far past its end a wall looks for a container (wallEnds in parts.ts looks 100 mm on), mm */
+const WALL_END_MM = 110;
 export class DesignScene {
   /** Add this to a THREE.Scene. */
   readonly root = new THREE.Group();
@@ -574,6 +576,11 @@ export class DesignScene {
         if (x.levelId !== t.levelId && !(isInteriorStair(x) && order[order.indexOf(x.levelId) + 1] === t.levelId)) continue;
         const pt = standPoint(x);
         if (pt && pt.x >= t.rect.minX && pt.x <= t.rect.maxX && pt.y >= t.rect.minY && pt.y <= t.rect.maxY) out.add(xid);
+        // a wall is drawn up to the lining of a container it ends at, wherever its middle stands
+        else if (x.kind === 'wall') {
+          const r = entityRect(doc, x);
+          if (r && overlaps({ minX: r.minX - WALL_END_MM, minY: r.minY - WALL_END_MM, maxX: r.maxX + WALL_END_MM, maxY: r.maxY + WALL_END_MM }, t.rect)) out.add(xid);
+        }
       }
     }
     return out;

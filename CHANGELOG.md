@@ -359,6 +359,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- 3D view: an inner wall that ends at a container is drawn anew when that container changes. It could stay about 4 in too long until the page was loaded again.
 - Optimize Design: the size of another plan is compared in feet of containers, not in their number, and a home with 20′ containers is offered plans in longer ones. Before, such a home was refused nearly every other layout as “much larger”. The reason “more problems” names a problem the design does not have.
 - Estimated cost: an opening between two containers is cut through two steel walls and is counted twice; a wide cut-out there is priced like a removed wall. A well, a septic system or a home off the grid no longer pays for a city connection, and a main that has to be brought to the lot is named. Site services, insurance and the loan are named as not in the total.
 - A tick that the foundation or the roof attachment is engineered counts for the design it was given for. After a change to containers, openings or ground it is out of date until you confirm it. Ticks from older files ask once to be confirmed. Approved documents now also cover the other openings in the same containers.
