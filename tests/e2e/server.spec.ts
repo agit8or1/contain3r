@@ -460,6 +460,23 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await page.check('#matching-pickup');
   await expect(del).toContainText('Delivered cost: $279.50'); // pickup: no delivery charge
   await page.uncheck('#matching-pickup');
+  // a second supplier: $12.00 a sheet, no delivery terms on record
+  await expect(page.locator('#order-plans-none')).toBeVisible();
+  const sup2 = await call(page, 'POST', 'suppliers', { name: 'Synthetic Far Supply (test)', kind: 'retail' });
+  const offer2 = await call(page, 'POST', `products/${board.id}/offers`, { supplierId: sup2.id, supplierSku: 'FAR-1', sellUnit: sheet });
+  await call(page, 'POST', `offers/${offer2.id}/prices`, { basis: 'user', packPriceCents: 1200, observedAt: '2026-12-14T10:00:00Z', reference: 'Synthetic far tag' });
+  await page.click('#btn-matching-run');
+  const far = page.locator(`[data-plan="one:${sup2.id}"]`);
+  await expect(far).toContainText('no delivery quote on record'); // open, not free
+  await page.check('#matching-pickup');
+  await expect(far).toContainText('$21.50 less than approved'); // 279.50 − 240.00 × 1.075 = 258.00
+  await far.locator('button').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials['drywall.gypsum-board'].offerId)).toBe(offer2.id);
+  await expect(del).toContainText('Delivered cost: $258.00');
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  await page.uncheck('#matching-pickup');
+  await page.click('#btn-matching-run');
+  await expect(del).toContainText('Delivered cost: $329.50');
   const mat = await page.evaluate(() => (window as any).__contain3r.editor.store.doc.materials);
   expect(mat['drywall.gypsum-board']).toMatchObject({ productId: board.id, offerId: offer.id, supplierName: 'Synthetic Board Supply (test)' });
   // freeze the estimate, then a newer price arrives: the check shows the change against the frozen estimate
@@ -604,7 +621,7 @@ test('products and prices: takeoff quantities matched to catalog products, appro
   await row.locator('[data-action=select]').check();
   await page.check('#matching-sync-first');
   await page.click('#btn-matching-check-selected');
-  await expect(page.locator('#matching-sync-note')).toContainText('1 supplier has no integration');
+  await expect(page.locator('#matching-sync-note')).toContainText('2 suppliers have no integration');
   await expect(page.locator('#matching-info')).toContainText('Checked 1 item again');
   await expect(row.locator('[data-role=checked-at]')).toContainText('checked again');
   await expect(page.locator('#matching-summary')).toContainText('Approved products: $300.00'); // 20 × $15.00

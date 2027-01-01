@@ -450,6 +450,8 @@ export interface MatchResult {
   recommended: MatchOption | null;
   /** up to `limit` options: eligible priced (cheapest first), eligible unpriced, ineligible */
   options: MatchOption[];
+  /** the cheapest eligible priced option of each supplier that `options` leaves out (absent: none) */
+  otherSuppliers?: MatchOption[];
   candidates: number;
   /** when the approved product is out of stock or short: the cheapest eligible priced option
    * reported in stock for the whole quantity (a suggestion; never applied without approval) */
@@ -602,6 +604,9 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
   const priced = options.filter((o) => o.eligible && o.extendedCents !== null);
   const recommended = priced.find((o) => o.preferred) ?? priced[0] ?? null;
   const limit = ctx.limit ?? 5;
+  const named = new Set(options.slice(0, limit).filter((o) => o.eligible && o.extendedCents !== null).map((o) => o.supplierId));
+  const otherSuppliers = priced.filter((o) => !named.has(o.supplierId) && named.add(o.supplierId));
+  const rest = otherSuppliers.length ? { otherSuppliers } : {};
 
   if (approvedRef) {
     const a = options.find((o) => o.offerId === approvedRef.offerId && o.productId === approvedRef.productId) ?? null;
@@ -625,6 +630,7 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
       ...(problem ? { approvedProblem: problem } : {}),
       recommended,
       options: options.slice(0, limit),
+      ...rest,
       candidates: options.length,
       ...(alt ? { availableAlternative: alt } : {}),
     };
@@ -649,6 +655,7 @@ export function matchItem(item: MatchItem, ctx: MatchContext): MatchResult {
           }),
     recommended,
     options: options.slice(0, limit),
+    ...rest,
     candidates: options.length,
   };
 }

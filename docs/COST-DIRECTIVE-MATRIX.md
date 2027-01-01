@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 0 | 79 | 6 |
-| testing | 1 | 61 | 23 |
-| verification | 62 | 1 | 22 |
+| implementation | 0 | 78 | 7 |
+| testing | 1 | 60 | 24 |
+| verification | 61 | 1 | 23 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 9 | Pricing source quality | partial | done | done |
 | 10 | Labor estimation | partial | done | done |
 | 11 | DIY and owner-builder modes | partial | done | done |
-| 12 | Materials and purchasing optimization | partial | partial | open |
+| 12 | Materials and purchasing optimization | done | done | done |
 | 13 | Complete project cost categories | done | done | done |
 | 14 | Estimate presentation and accuracy | done | done | done |
 | 15 | Pricing confidence and uncertainty | partial | done | partial |
@@ -178,10 +178,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 12 Materials and purchasing optimization
 
-- There: see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
-- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
-- Files: none yet
-- Tests: none yet
+- There: packs, minimums, price breaks, cutting layouts with leftovers, delivery and tax for each supplier; the approved items as chosen, from one supplier or split, the lower prices set against one more delivery, approved in one step; orders and payments kept with the design
+- Missing, and remaining limits: grouping a list by room or delivery date; package prices for one and the same supplier only as entered
+- Files: `packages/catalog/src/order-plans.ts`, `packages/catalog/src/purchase.ts`, `packages/catalog/src/sheet-purchase.ts`, `packages/engine/src/linear.ts`, `apps/web/src/ui/OrderPlans.tsx`, `packages/reports/src/costing/job.ts`
+- Tests: `packages/catalog/test/order-plans.test.ts`, `packages/catalog/test/sheet-purchase.test.ts`, `packages/catalog/test/price-purchase.test.ts`, `tests/e2e/server.spec.ts`
 
 ## 13 Complete project cost categories
 

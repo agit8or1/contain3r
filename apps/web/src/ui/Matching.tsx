@@ -8,11 +8,13 @@ import { useEffect, useRef, useState } from 'react';
 import { GYPSUM_ITEM, purchaseSheetCounts } from '@contain3r/engine';
 import {
   approveMaterial,
+  approveMaterials,
   clearFrozenEstimate,
   clearMaterial,
   setFrozenEstimate,
   setMaterialRequirement,
 } from '@contain3r/editor-core';
+import { OrderPlans } from './OrderPlans';
 import { RequirementEditor, requirementText } from './MatchRequirements';
 import { TAKEOFF_MATCH_UNITS, openingUnitRequirement } from '@contain3r/catalog';
 import {
@@ -329,17 +331,22 @@ export function MaterialMatchingSection() {
   const frozen = s.doc.frozenEstimate ?? null;
   const cmp: EstimateComparison | null = frozen && res ? compareWithFrozen(frozen as FrozenEstimate, snapshotEstimate()!) : null;
   const changeOf = new Map(cmp?.lines.map((l) => [l.itemKey, l]) ?? []);
+  const choiceOf = (o: Row) => ({
+    productId: o.productId,
+    offerId: o.offerId,
+    productName: o.productName,
+    ...(o.manufacturer ? { manufacturer: o.manufacturer } : {}),
+    ...(o.model ? { model: o.model } : {}),
+    ...(o.supplierName ? { supplierName: o.supplierName } : {}),
+  });
+  const approveAll = (choices: Record<string, Row>) => {
+    const list = Object.entries(choices);
+    const r = ed.run(approveMaterials(list.map(([itemKey, o]) => ({ itemKey, choice: choiceOf(o) }))));
+    if (!r.ok) return setErr(r.error ?? 'Could not approve.');
+    void run({ ...materials, ...(Object.fromEntries(list.map(([k, o]) => [k, { productId: o.productId, offerId: o.offerId }])) as never as typeof materials) }, list.map(([k]) => k));
+  };
   const approve = (itemKey: string, o: Row) => {
-    const r = ed.run(
-      approveMaterial(itemKey, {
-        productId: o.productId,
-        offerId: o.offerId,
-        productName: o.productName,
-        ...(o.manufacturer ? { manufacturer: o.manufacturer } : {}),
-        ...(o.model ? { model: o.model } : {}),
-        ...(o.supplierName ? { supplierName: o.supplierName } : {}),
-      }),
-    );
+    const r = ed.run(approveMaterial(itemKey, choiceOf(o)));
     if (!r.ok) return setErr(r.error ?? 'Could not approve.');
     void run({ ...materials, [itemKey]: { productId: o.productId, offerId: o.offerId } as never }, [itemKey]);
   };
@@ -491,6 +498,7 @@ export function MaterialMatchingSection() {
               ))}
             </ul>
           )}
+          <OrderPlans results={results as unknown as MatchResult[]} terms={res!.terms} taxRate={res!.taxRate} at={new Date(res!.checkedAt)} pickup={pickup} busy={busy} use={(p) => approveAll(p.choices as never)} />
           <div className="fine">
             Delivery terms are set per supplier (Server → Suppliers); the tax rate in Data sources settings. Unknown
             parts are never counted as zero.

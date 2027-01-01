@@ -1621,6 +1621,18 @@ export type MaterialChoice = Omit<MaterialApproval, 'itemKey' | 'approvedAt' | '
  * Approve a catalog product for a takeoff item. Replacing an approved product is itself an
  * explicit approval and records the product it replaced; nothing is ever swapped automatically.
  */
+/** Several products approved as one step; those already approved are left as they are. */
+export function approveMaterials(list: readonly { itemKey: string; choice: MaterialChoice }[], opts: { at?: Date } = {}): Mutation {
+  return {
+    label: 'Approve products for materials',
+    recipe: (d) => {
+      const news = list.filter(({ itemKey: k, choice: c }) => d.materials?.[k]?.offerId !== c.offerId || d.materials?.[k]?.productId !== c.productId);
+      if (!news.length) throw new CommandError('those products are already approved');
+      for (const x of news) approveMaterial(x.itemKey, x.choice, opts).recipe(d);
+    },
+  };
+}
+
 export function approveMaterial(itemKey: string, choice: MaterialChoice, opts: { at?: Date } = {}): Mutation {
   return {
     label: 'Approve product for material',

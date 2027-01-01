@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- One supplier or several: the approved products bought in other ways, with delivery and tax, and approved together in one step.
 - Containers or a framed shell of the same size: both by published averages, and container by container where little of the steel is left.
 - What the area of the roof covering is made of, and the shape of the building against a square of the same size, in the plans.
 - Quotes side by side: what the lower one leaves out is named, what it does not say is asked, and a chosen quote takes the place of the estimate for its parts once.

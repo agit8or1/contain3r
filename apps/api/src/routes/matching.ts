@@ -180,7 +180,7 @@ export const matchingRoutes: RouteDef<any, any>[] = [
       });
       // delivery terms of every supplier that appears, and the administrator's sales tax rate
       const sids = [
-        ...new Set(out.results.flatMap((r) => [r.approved, ...r.options].filter(Boolean).map((o) => o!.supplierId))),
+        ...new Set(out.results.flatMap((r) => [r.approved, ...r.options, ...(r.otherSuppliers ?? [])].filter(Boolean).map((o) => o!.supplierId))),
       ];
       const terms: SupplierTerms[] = sids.length
         ? (
@@ -237,6 +237,7 @@ export const matchingRoutes: RouteDef<any, any>[] = [
           approved: named(r.approved),
           recommended: named(r.recommended),
           options: r.options.map(named),
+          ...(r.otherSuppliers ? { otherSuppliers: r.otherSuppliers.map(named) } : {}),
           ...(r.availableAlternative ? { availableAlternative: named(r.availableAlternative) } : {}),
         })),
       };

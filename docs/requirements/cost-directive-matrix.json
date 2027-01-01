@@ -201,13 +201,25 @@
    "section": 12,
    "title": "Materials and purchasing optimization",
    "line": 697,
-   "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)",
-   "missing": "order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)",
-   "files": [],
-   "tests": []
+   "implementation": "done",
+   "testing": "done",
+   "verification": "done",
+   "existing": "packs, minimums, price breaks, cutting layouts with leftovers, delivery and tax for each supplier; the approved items as chosen, from one supplier or split, the lower prices set against one more delivery, approved in one step; orders and payments kept with the design",
+   "missing": "grouping a list by room or delivery date; package prices for one and the same supplier only as entered",
+   "files": [
+    "packages/catalog/src/order-plans.ts",
+    "packages/catalog/src/purchase.ts",
+    "packages/catalog/src/sheet-purchase.ts",
+    "packages/engine/src/linear.ts",
+    "apps/web/src/ui/OrderPlans.tsx",
+    "packages/reports/src/costing/job.ts"
+   ],
+   "tests": [
+    "packages/catalog/test/order-plans.test.ts",
+    "packages/catalog/test/sheet-purchase.test.ts",
+    "packages/catalog/test/price-purchase.test.ts",
+    "tests/e2e/server.spec.ts"
+   ]
   },
   {
    "section": 13,

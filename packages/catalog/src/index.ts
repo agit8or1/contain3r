@@ -19,4 +19,5 @@ export * from './opening-units.js';
 export * from './matching.js';
 export * from './estimate-compare.js';
 export * from './delivered.js';
+export * from './order-plans.js';
 export * from './directory.js';
