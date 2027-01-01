@@ -79,7 +79,7 @@ describe('a budget as a limit', () => {
   });
   it('says over, under and not known', () => {
     expect(budgetText(120_000_00, 100_000_00)).toBe('$20,000 over');
-    expect(budgetText(90_000_00, 100_000_00)).toBe('$10,000 under');
+    expect(budgetText(90_000_00, 100_000_00)).toBe('$10,000 under, before the work without a price');
     expect(budgetText(null, 1)).toBe('not known');
   });
 }, 300_000);

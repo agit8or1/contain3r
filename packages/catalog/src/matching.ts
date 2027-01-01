@@ -24,7 +24,7 @@ import { openingUnitCategories, withOpeningRequirement } from './opening-units.j
 import { emptyAvailabilityCounts, lineAvailability, type AvailabilityCounts, type LineAvailability } from './availability.js';
 
 /** Why an item has no product category. */
-const LABOUR = 'Labour or work, not a product to buy.';
+const LABOR = 'Labor or work, not a product to buy.';
 const ENGINEER = 'Sized by the engineer: match it once the member or system is specified.';
 const LAYOUT = 'Depends on the detailed layout: choose the products in the item itself.';
 const MEASURE = 'A measurement used by other lines, not a product.';
@@ -44,14 +44,14 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'coating.exterior': ['finishes/paint'],
   'coating.exterior-primer': ['finishes/paint'],
   'coating.roof': ['finishes/paint', 'roofing/membranes'],
-  'concrete.control-joint': { none: LABOUR },
+  'concrete.control-joint': { none: LABOR },
   'concrete.edge-form': ['foundations/forms'],
   'concrete.reinforcement': ['foundations/rebar'],
   'concrete.slab': ['foundations/concrete'],
   'concrete.vapor-retarder': ['foundations/vapor-drainage'],
   'container.panel-removed': { none: MEASURE },
   // cutting and fabrication (directive 2026-12-18 §3)
-  'fabrication.cutting-method': { none: LABOUR },
+  'fabrication.cutting-method': { none: LABOR },
   'fabrication.panel-handling': { none: MEASURE },
   'fabrication.temporary-support': { none: ENGINEER },
   'disposal.steel-scrap': ['site/disposal'],
@@ -155,7 +155,7 @@ export const ITEM_CATEGORIES: Readonly<Record<string, readonly CategoryPath[] | 
   'sheathing.subfloor': ['framing/sheathing'],
   'stairs.exterior': { none: ENGINEER },
   'stairs.interior': { none: ENGINEER },
-  'steel.cut-perimeter': { none: LABOUR },
+  'steel.cut-perimeter': { none: LABOR },
   'steel.opening-frame': { none: ENGINEER },
   'steel.removal-beam': { none: ENGINEER },
   'steel.removal-post': { none: ENGINEER },
@@ -289,14 +289,14 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
     },
   ],
   ['container.', ['containers/iso', 'containers/modified']],
-  ['labor.', { none: LABOUR }],
-  ['crew.', { none: LABOUR }],
+  ['labor.', { none: LABOR }],
+  ['crew.', { none: LABOR }],
   ['equipment.', ['tools/rental', 'tools/tools']],
   ['consumable.', ['tools/cutting-consumables']],
   // structural members by the section entered ('steel.member.hss-4x4x1-4', 'steel.plate.pl-1-2')
   ['steel.member.', ['structural/tube', 'structural/beams', 'structural/channel', 'structural/angle']],
   ['steel.plate.', ['structural/plate']],
-  ['fabrication.member-', { none: LABOUR }],
+  ['fabrication.member-', { none: LABOR }],
   // weld length by category and place ('weld.container-joining.site')
   ['weld.', { none: 'Weld length: priced per foot of weld in the rate library or by the fabricator’s quote, not a product.' }],
   // weatherproofing design: joint lengths and areas are measures; sealant is bought by the cartridge
@@ -307,7 +307,7 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
   ['flashing.flexible', ['windows/flashing-install', 'waterproofing/membranes']],
   ['penetration.boot-', ['roofing/flashing', 'waterproofing/membranes']],
   ['protection.area-', { none: MEASURE }],
-  ['prep.', { none: 'Surface preparation: labour and equipment, priced per square foot in the rate library or by the coating contractor’s quote.' }],
+  ['prep.', { none: 'Surface preparation: labor and equipment, priced per square foot in the rate library or by the coating contractor’s quote.' }],
   ['coating.', ['finishes/paint']],
   // roofing design (directive 2026-12-18 §10): areas and lengths are measures; the rest by product
   ['roof.area-', { none: MEASURE }],
@@ -337,7 +337,7 @@ const ITEM_PREFIXES: readonly [string, readonly CategoryPath[] | { none: string 
   ['subfloor.retain', { none: MEASURE }],
   ['subfloor.encapsulate', { none: MEASURE }],
   ['subfloor.replace', { none: MEASURE }],
-  ['subfloor.removal', { none: LABOUR }],
+  ['subfloor.removal', { none: LABOR }],
   ['floor.bridge-steel-plate', { none: `${MEASURE} The plate is bought by its weight line.` }],
   ['floor.bridge-', ['finishes/flooring', 'structural/plate']],
 ];
@@ -364,7 +364,7 @@ export function itemScope(itemKey: string): ItemScope {
   const c = categoriesFor(itemKey);
   if ('categories' in c) return 'product';
   if (c.none.startsWith(MEASURE) || itemKey.startsWith('credit.')) return 'measure';
-  if (c.none === LABOUR || itemKey === 'countertop.edge' || itemKey.startsWith('weld.') || itemKey === 'foundation.casting-weld') return 'work';
+  if (c.none === LABOR || itemKey === 'countertop.edge' || itemKey.startsWith('weld.') || itemKey === 'foundation.casting-weld') return 'work';
   if (c.none === ENGINEER) return 'engineering';
   if (/^(prep|inspection|subcontract)\.|^foundation\.termit/.test(itemKey)) return 'service';
   return 'choose';

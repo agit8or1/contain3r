@@ -28,7 +28,7 @@ async function openPassage(page: Page) {
   await page.click('#rtab-qty');
 }
 
-test('rates: labour per labour-hour, equipment per day with a minimum, a fixed fee; crew and labour hours apart; undo; CSV template', async ({ page }) => {
+test('rates: labor per labor-hour, equipment per day with a minimum, a fixed fee; crew and labor hours apart; undo; CSV template', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openPassage(page);
@@ -37,7 +37,7 @@ test('rates: labour per labour-hour, equipment per day with a minimum, a fixed f
   // 8 cutting + 4 grinding crew-hours; 16 + 8 + 1 labour-hours; nothing priced yet
   await expect(sec.locator('[data-role="crew-hours"]')).toHaveText('12');
   await expect(sec.locator('[data-role="labour-hours"]')).toHaveText('25');
-  await expect(sec.locator('[data-role="unpriced-hours"]')).toContainText('Steel cutting (16 labour-hours)');
+  await expect(sec.locator('[data-role="unpriced-hours"]')).toContainText('Steel cutting (16 labor-hours)');
 
   // labour: 25 labour-hours × $60 = $1,500
   await page.selectOption('#rate-category', 'labour');
@@ -78,7 +78,7 @@ test('rates: labour per labour-hour, equipment per day with a minimum, a fixed f
   const mob = sec.locator('tr[data-category="mobilization"]');
   await mob.locator('[data-role="rate"]').fill('500');
   await mob.locator('[data-role="rate"]').blur();
-  await expect(page.locator('#rates-total')).toContainText('Labour $1,500.00 · Equipment $150.00');
+  await expect(page.locator('#rates-total')).toContainText('Labor $1,500.00 · Equipment $150.00');
   await expect(page.locator('#rates-total')).toContainText('$500.00');
 
   // installed by trade: fabrication $1,500 + $150 (mobilization is not tied to a trade)

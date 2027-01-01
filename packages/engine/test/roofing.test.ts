@@ -6,7 +6,7 @@
  * hand in the comments. 40′ high cube: 12,192 × 2,438 × 2,896 mm; 1 ft = 304.8 mm.
  */
 import { describe, expect, it } from 'vitest';
-import { emptyDesign, starterFoundation, starterRoofing, validateDesign, validationCourtyardSix, type Design, type FoundationDesign, type RoofingDesign } from '@contain3r/model/v4';
+import { emptyDesign, starterFoundation, starterRoofing, validateDesign, validationCourtyardSix, type Design, type FoundationDesign, type RoofingDesign, foundationBasis, upliftBasis } from '@contain3r/model/v4';
 import { categoriesFor } from '@contain3r/catalog';
 import { computeTakeoffV2, drainageArrows, foundationSurvey, foundationWarnings, roofingSurvey, roofingWarnings, type QuantityRecord } from '../src/index.js';
 import { validateAssembly } from '../src/takeoff2/engine.js';
@@ -76,7 +76,9 @@ describe('one 40′ high cube, flat TPO roof at ¼ in 12', () => {
   it('uplift not engineered: a preliminary-engineering line and a warning', () => {
     expect(of(rs, 'roof.uplift-design')[0]?.confidence).toBe('preliminary-engineering');
     expect(roofingWarnings(one(tpo())).map((w) => w.code)).toContain('uplift');
-    expect(roofingWarnings(one(tpo({ uplift: { documented: true } }))).map((w) => w.code)).not.toContain('uplift');
+    const d = one(tpo());
+    d.roofing!.uplift = { documented: true, fingerprint: upliftBasis(d) };
+    expect(roofingWarnings(d).map((w) => w.code)).not.toContain('uplift');
   });
 });
 
@@ -190,7 +192,7 @@ describe('valleys, walls and overflow', () => {
     expect(of(upper, 'roof.membrane-tpo')).toHaveLength(1);
     expect(sum(upper, 'roof.membrane-roll-tpo')).toBeCloseTo(sum(upper, 'roof.membrane-tpo') / 945.25, 6);
   });
-  it('installation labour: a gap until the production rate is entered; then area ÷ rate, × crew', () => {
+  it('installation labor: a gap until the production rate is entered; then area ÷ rate, × crew', () => {
     const area = sum(recs(one(tpo())), 'roof.area-tpo');
     expect(of(recs(one(tpo())), 'crew.roofing')[0]!.gap).toMatch(/Missing specification/);
     // synthetic: 200 sf per crew-hour, crew of 3
@@ -263,6 +265,7 @@ describe('foundation on the courtyard of six', () => {
     expect(sum(rs, 'floor.bridge-steel-plate')).toBeCloseTo(40, 9);
     expect(sum(rs, 'floor.bridge-plate-steel')).toBeCloseTo(204, 9);
     d.foundation = piers({ intermediatePerSide: 1, engineered: { documented: true } });
+    d.foundation!.engineered!.fingerprint = foundationBasis(d);
     expect(foundationWarnings(structuredClone(d)).filter((x) => x.code === 'corner-supports')).toHaveLength(0);
     expect(of(recs(structuredClone(d)), 'foundation.pier-concrete')[0]!.confidence).toBe('engineer-specified');
   });

@@ -28,7 +28,7 @@ import {
   type RoofConfig,
   type RoofLowSide,
   type RoofingDesign,
-  type RoofSystem,
+  type RoofSystem, RECORD_NOTES, upliftRecord
 } from '@contain3r/model/v4';
 import { OPPOSITE, containerRect, longAxis, openingHost, openingPlacement, roofSurvey, type RoofCourtyard, type RoofEdge, type RoofPart, type RoofSide } from '@contain3r/geometry';
 import { MISSING_SOURCE, assemblyBuilders } from './takeoff2/assemblies.js';
@@ -324,9 +324,9 @@ export function compileRoof(rf: RoofingDesign, doc: Design, config: RoofConfig, 
   params.roof_crew = spec(rf.labor?.crewSize, 'people', 'Roofing crew size');
   lines.push(
     L('crew.roofing', 'Roofing installation (crew-hours)', 'hr', `${AREA}/roof_sfph`, 'roofing', '07 50 00', { rounding: 'none', confidence: 'derived', assumptions: ['Roof area with slope and overhang, less roof openings, at the production rate entered for the whole roof system (layers, covering, edges and flashing).'] }),
-    L('labor.roofing', 'Roofing installation (labour-hours)', 'hr', `${AREA}/roof_sfph*roof_crew`, 'roofing', '07 50 00', { rounding: 'none', confidence: 'derived' }),
+    L('labor.roofing', 'Roofing installation (labor-hours)', 'hr', `${AREA}/roof_sfph*roof_crew`, 'roofing', '07 50 00', { rounding: 'none', confidence: 'derived' }),
   );
-  if (!rf.uplift?.documented)
+  if (upliftRecord(doc) !== 'current')
     lines.push(
       L('roof.uplift-design', 'Wind-uplift attachment design (fastening pattern, edge securement)', 'ea', '1', 'roofing', '07 50 00', {
         rounding: 'none',
@@ -389,7 +389,7 @@ function memo(rf: RoofingDesign, key: string, make: () => Assembly): Assembly {
 }
 /** the weatherproofing roof profile feeds the coating factor: part of the key */
 const profKey = (doc: Design) => (doc.weatherproofing?.roofProfile ? JSON.stringify(doc.weatherproofing.roofProfile) : '');
-export const roofAssembly = (rf: RoofingDesign, doc: Design, config: RoofConfig, pitch: number | undefined, courtyard = false): Assembly => memo(rf, `r:${config}:${pitch}:${courtyard}:${profKey(doc)}`, () => compileRoof(rf, doc, config, pitch, courtyard));
+export const roofAssembly = (rf: RoofingDesign, doc: Design, config: RoofConfig, pitch: number | undefined, courtyard = false): Assembly => memo(rf, `r:${upliftRecord(doc)}:${config}:${pitch}:${courtyard}:${profKey(doc)}`, () => compileRoof(rf, doc, config, pitch, courtyard));
 export const guttersAssembly = (rf: RoofingDesign): Assembly => memo(rf, 'g', () => compileGutters(rf));
 export const drainsAssembly = (rf: RoofingDesign): Assembly => memo(rf, 'd', () => compileDrains(rf));
 
@@ -644,7 +644,8 @@ export function roofingWarnings(doc: Design): RoofingWarning[] {
   const drains = rf.drainage?.drains ?? 0;
   if (drains > 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', `Missing overflow route: ${drains} roof drain(s) with no scuppers or secondary drains. A blocked drain must not pond the roof (IBC 2021 §1502.2, IPC §1108).`);
   if (out.some((x) => x.code === 'wall-drainage' || x.code === 'valley') && drains === 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', 'Missing overflow route: water collects against a wall or in a valley and the design has no drains, scuppers or overflow.');
-  if (!rf.uplift?.documented) w('uplift', 'warning', 'Missing wind-uplift engineering details: fastening patterns, perimeter and corner zones and edge securement are not documented. The fastener counts here use the field rate only.');
+  const noted = RECORD_NOTES[upliftRecord(doc)];
+  if (upliftRecord(doc) !== 'current') w('uplift', 'warning', 'Missing wind-uplift engineering details: fastening patterns, perimeter and corner zones and edge securement are not documented. The fastener counts here use the field rate only.' + (noted && ` ${noted}`));
   if (covered && s.coveredYardSf > 0) {
     w('courtyard-roof', 'info', `Covered courtyard: ${s.coveredYardSf.toFixed(0)} sf of roof over the courtyard, with framing to engineer${rf.courtyards?.conditioned ? ', counted as conditioned floor' : ''}.`);
     if (drains === 0) w('courtyard-roof', 'warning', 'Covered courtyard with no roof drains: a roof enclosed by the containers has nowhere to shed water. Add drains and an overflow.');

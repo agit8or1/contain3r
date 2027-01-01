@@ -49,7 +49,7 @@ describe('§19 passage with plasma cutting: both steel walls, every line from th
     expect(cut('fabrication.temporary-support').map((x) => x.required)).toEqual([1]);
   });
 
-  it('cutting hours from the production rate: 80 lf ÷ 10 lf/hr = 8 crew-hours, × 2 people = 16 labour-hours', () => {
+  it('cutting hours from the production rate: 80 lf ÷ 10 lf/hr = 8 crew-hours, × 2 people = 16 labor-hours', () => {
     expect(cut('crew.steel-cutting').map((x) => x.required)).toEqual([8]);
     expect(cut('labor.steel-cutting').map((x) => x.required)).toEqual([16]);
     expect(cut('equipment.plasma-cutter').map((x) => x.required)).toEqual([8]);
@@ -60,7 +60,7 @@ describe('§19 passage with plasma cutting: both steel walls, every line from th
     expect(cut('consumable.grinding-disc').map((x) => x.withWaste)).toEqual([2]);
   });
 
-  it('edge grinding 80 ÷ 20 = 4 crew-hours (8 labour-hours with 2 people); panel handling 2 × 0.5 = 1 labour-hour', () => {
+  it('edge grinding 80 ÷ 20 = 4 crew-hours (8 labor-hours with 2 people); panel handling 2 × 0.5 = 1 labor-hour', () => {
     expect(cut('crew.edge-grinding').map((x) => x.required)).toEqual([4]);
     // labour-hours = 4 crew-hours × crew size 2 = 8
     expect(cut('labor.edge-grinding').map((x) => x.required)).toEqual([8]);
@@ -116,7 +116,7 @@ describe('methods', () => {
     expect(of(a, 'equipment.plasma-cutter')).toEqual([]);
   });
 
-  it('contractor fabrication: one opening priced from the quote, no own labour, equipment or consumables (no double charge)', () => {
+  it('contractor fabrication: one opening priced from the quote, no own labor, equipment or consumables (no double charge)', () => {
     const d = withMethod(pair(PASSAGE), 'cut.contractor', { panelWeight_psf: 2 });
     expect(of(d, 'subcontract.steel-cutting').map((r) => r.required)).toEqual([1]);
     expect(recs(d).filter((r) => r.subject.kind === 'cut' && /^(labor|crew|equipment|consumable)\./.test(r.itemKey))).toEqual([]);

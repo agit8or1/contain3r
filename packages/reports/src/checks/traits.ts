@@ -19,7 +19,7 @@ export interface HomeTraits {
   steel: SteelImpact;
   floorMm2: number;
   /** the estimate of the build plans: published averages where there is no rate of the owner's */
-  cost: { cents: number; lowCents: number; highCents: number };
+  cost: { cents: number; lowCents: number; highCents: number; /** kinds of work without a price: the cost is that much too low */ unpriced: string[] };
   /** rooms reached only by going outdoors */
   outdoors: string[];
 }
@@ -37,7 +37,7 @@ export function homeTraits(d: Design): HomeTraits {
     hallMm: halls.length ? Math.min(...halls) : null,
     steel: steelImpact(d),
     floorMm2: f.rooms.reduce((n, r) => n + r.areaMm2, 0),
-    cost: { cents: c.totalCents, lowCents: c.lowCents, highCents: c.highCents },
+    cost: { cents: c.totalCents, lowCents: c.lowCents, highCents: c.highCents, unpriced: c.excluded.map((x) => x.label) },
     outdoors: main.length ? apart.flat().map((r) => r.name) : [],
   };
 }

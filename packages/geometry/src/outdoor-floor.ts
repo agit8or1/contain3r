@@ -34,5 +34,7 @@ export function outdoorFloor(d: Pick<Design, 'entities'>, e: OutdoorEntity, boxe
   const wallsY = beside.filter((r) => along(q.minX, q.maxX, r.minX, r.maxX)).flatMap((r) => [r.minY, r.maxY]);
   const rect: Rect = { minX: near(q.minX, wallsX), maxX: near(q.maxX, wallsX), minY: near(q.minY, wallsY), maxY: near(q.maxY, wallsY) };
   const under = all.filter((r) => intersectionArea(r, rect) > 0);
-  return { rect, areaMm2: under.length ? unionArea([rect, ...under]) - unionArea(under) : (rect.maxX - rect.minX) * (rect.maxY - rect.minY) };
+  // to a thousandth of a square millimetre: where it stands must not change its size by the rounding of the machine
+  const area = under.length ? unionArea([rect, ...under]) - unionArea(under) : (rect.maxX - rect.minX) * (rect.maxY - rect.minY);
+  return { rect, areaMm2: Math.round(area * 1000) / 1000 };
 }

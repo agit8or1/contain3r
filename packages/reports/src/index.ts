@@ -10,6 +10,7 @@ export * from './picture-pages.js';
 export { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanRateKey } from './cost-averages.js';
 export { planCost, type PlanCost } from './costs.js';
 export { shellReport, type ShellReport } from './shell-report.js';
+export * from './comparison.js';
 export * from './checks/types.js';
 export { planCheck } from './checks/plan.js';
 export * from './checks/structure.js';

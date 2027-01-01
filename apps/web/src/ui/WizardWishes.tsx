@@ -159,7 +159,7 @@ export function WizardWishesMet({ w, o, design, metric, setRooms, cents, seats, 
           <p className="fine" id="wizard-budget">“Check this home” compares the estimate with your budget of {money(w.budgetCents)}.</p>
         ) : (
           <p className={`note ${cents > w.budgetCents ? 'warn' : ''}`} id="wizard-budget">
-            Estimated from averages: {money(cents)}, {cents > w.budgetCents ? `${money(cents - w.budgetCents)} over` : `within`} your budget of {money(w.budgetCents)}. {cents > w.budgetCents && 'Fewer or shorter containers, a standard kitchen and keeping more of the steel cost less. '}Land, permits and what the estimate lists as missing come on top.
+            What has a price on record comes to {money(cents)}, {cents > w.budgetCents ? `${money(cents - w.budgetCents)} over` : `${money(w.budgetCents - cents)} below`} your budget of {money(w.budgetCents)}. {cents > w.budgetCents && 'Fewer or shorter containers, a standard kitchen and keeping more of the steel cost less. '}Land and the work without a price come on top: the build plans list it. {cents <= w.budgetCents && 'So this does not say yet that the home stays within your budget.'}
           </p>
         ))}
     </div>

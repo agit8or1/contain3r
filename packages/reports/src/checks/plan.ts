@@ -250,7 +250,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     say('professional', 'plumbing.design', 'Drain slopes, pipe sizes and the connections to water and sewer or septic are not checked: a licensed plumber designs them.');
   });
 
-  area('Heating, cooling and air', 'Every room people use has a unit or grille, and every bathroom has a fan.', (say) => {
+  area('Heating, cooling and air', 'Every bedroom, living room, kitchen and study has a unit or grille, and every bathroom has a fan. Bathrooms, laundries and stores without one are named in the build plans.', (say) => {
     const h = hvacPlan(d);
     if (!h.units.some((u) => ['miniSplit', 'supplyGrille', 'hvac'].includes(u.type))) say('fix', 'hvac.none', 'Nothing heats or cools this home: choose “Lay out heating and cooling”, or place units from the library.');
     else {

@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseDesignFile, validateDesign, type Design } from '@contain3r/model/v4';
 import { z } from 'zod';
@@ -164,10 +164,13 @@ export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typ
     handler: async (ctx) => {
       const p = await one<{ archived_at: Date | null; name: string }>(ctx.deps.db, 'SELECT archived_at, name FROM project WHERE id = $1', [ctx.params.id]);
       if (!p?.archived_at) throw new HttpError(409, 'Archive the project before deleting it.');
+      const files = await all<{ sha256: string }>(ctx.deps.db, 'SELECT DISTINCT sha256 FROM stored_file WHERE project_id = $1', [ctx.params.id]);
       await tx(ctx.deps.db, async (c) => {
         await c.query('DELETE FROM project WHERE id = $1', [ctx.params.id]);
         await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'project.deleted', subject: `project:${ctx.params.id}`, projectId: ctx.params.id, detail: { name: p.name } });
       });
+      // the documents go with the project, unless another project keeps the same file; backups made before keep their own copies
+      for (const f of files) if (!(await one(ctx.deps.db, 'SELECT 1 AS kept FROM stored_file WHERE sha256 = $1 LIMIT 1', [f.sha256]))) await rm(join(ctx.deps.config.filesDir, f.sha256.slice(0, 2), f.sha256), { force: true });
       return undefined;
     },
   },
@@ -297,7 +300,10 @@ export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typ
       await mkdir(dir, { recursive: true, mode: 0o700 });
       const path = join(dir, hash);
       // content-addressed: an existing copy with the same hash is the same file
-      if (!existsSync(path)) await writeFile(path, buf, { mode: 0o600, flag: 'wx' }).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'EEXIST') throw e; });
+      const keep = async () => {
+        if (!existsSync(path)) await writeFile(path, buf, { mode: 0o600, flag: 'wx' }).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'EEXIST') throw e; });
+      };
+      await keep();
       // no path separators or control characters in the stored name
       const name = [...body.name].map((ch) => (ch === '/' || ch === '\\' || ch.charCodeAt(0) < 32 ? '_' : ch)).join('');
       const id = newId('fil');
@@ -305,6 +311,8 @@ export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typ
         await c.query('INSERT INTO stored_file(id, project_id, name, media_type, sha256, bytes, uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)', [id, params.id, name, body.mediaType, hash, buf.length, ctx.user.id]);
         await audit(c, { userId: ctx.user.id, ip: ctx.ip, action: 'project.file-stored', subject: `project:${params.id}`, projectId: params.id, detail: { file: id, sha256: hash, bytes: buf.length } });
       });
+      // a project with the same file may have been deleted, and the copy with it, just before this row was written
+      await keep();
       return { id, name, mediaType: body.mediaType, bytes: buf.length, sha256: hash };
     },
   },

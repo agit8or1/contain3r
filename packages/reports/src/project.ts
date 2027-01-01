@@ -258,7 +258,7 @@ export function projectReport(input: ProjectReportInput, opts: ProjectReportOpti
       pageBreak: true,
       paragraphs: [
         ...(part('summary')?.paragraphs ?? []),
-        'Costs are the approved products at their current recorded prices. They are estimates, not quotes, unless the price source says supplier quote. Labour, engineering, permits and site work are not included unless they are listed as lines.',
+        'Costs are the approved products at their current recorded prices. They are estimates, not quotes, unless the price source says supplier quote. Labor, engineering, permits and site work are not included unless they are listed as lines.',
       ],
     });
     for (const key of ['subtotals', 'delivered']) {

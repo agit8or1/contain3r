@@ -7,7 +7,7 @@
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
 import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
-import { containerRect, containsPt, entityRect, joinCut, rectsIntersect, sharedFace } from '@contain3r/geometry';
+import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -237,7 +237,9 @@ export function planCost(d: Design): PlanCost {
   put('plan.washer', kindOf('washer').length);
   put('plan.dryer', kindOf('dryer').length);
 
+  // the rates are for an opening in a container wall: between two containers it goes through two of them
   const cut = { door: 0, window: 0, large: 0 };
+  const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');
   /** removed walls by their length in feet: a short one does not cost what a long one does */
   const gone = new Map<number, number[]>();
   for (const e of es) {
@@ -245,11 +247,16 @@ export function planCost(d: Design): PlanCost {
       const [a, b] = [d.entities[e.a], d.entities[e.b]];
       const c = a?.kind === 'container' && b?.kind === 'container' ? joinCut(a, b, e) : null;
       const long = c ? c.to - c.from : (e.removal?.widthMm ?? BEAM_CUT_MM);
-      if (e.removal && e.removal.widthMm <= BEAM_CUT_MM) cut.large++;
+      if (e.removal && e.removal.widthMm <= BEAM_CUT_MM) cut.large += 2;
       else gone.set(Math.round(long / 304.8), [...(gone.get(Math.round(long / 304.8)) ?? []), long]);
     }
-    if (e.kind !== 'opening' || e.hostId === null || d.entities[e.hostId]?.kind !== 'container') continue;
-    cut[e.widthMm >= LARGE_CUT_MM ? 'large' : OPENING_DEFS[e.type].kind === 'window' ? 'window' : 'door']++;
+    const host = e.kind === 'opening' && e.hostId !== null ? d.entities[e.hostId] : undefined;
+    if (e.kind !== 'opening' || host?.kind !== 'container') continue;
+    const through = openingNeighbour(e, host, containers);
+    if (through && e.type === 'cutout' && e.widthMm > BEAM_CUT_MM) {
+      const ft = Math.round(e.widthMm / 304.8);
+      gone.set(ft, [...(gone.get(ft) ?? []), e.widthMm]);
+    } else cut[e.widthMm >= LARGE_CUT_MM ? 'large' : OPENING_DEFS[e.type].kind === 'window' ? 'window' : 'door'] += through ? 2 : 1;
   }
   put('plan.cutDoor', cut.door);
   put('plan.cutWindow', cut.window);
@@ -267,10 +274,20 @@ export function planCost(d: Design): PlanCost {
     put('plan.crane', 1, 'Crane, one visit (assumed)');
     put('plan.engineer', 1);
     put('plan.permits', 1);
-    put('plan.electricService', 1);
+    // what stands at the lot is the owner's entry; a connection to something else than the city's main or line has no rate
+    const lot = (id: 'power' | 'waterSupply' | 'sewer') => d.conditions?.[id]?.value;
+    const extend = (what: string) => no(`Bringing ${what} to the lot`, 'the connection in the total starts from a main or line near the lot; the utility says what the way there costs');
+    const serve = (key: 'plan.electricService' | 'plan.waterService' | 'plan.sewerService', at: unknown, what: string) => {
+      put(key, 1, at === undefined ? `${PLAN_AVERAGES[key].label} (assumed)` : at === 'None yet' ? `${PLAN_AVERAGES[key].label} (assumed: nothing is at the lot yet)` : undefined);
+      if (at === 'None yet' || at === 'To be extended' || at === 'Public, to be extended') extend(what);
+    };
+    if (lot('power') === 'Off grid') no('Electricity without the grid', 'panels, batteries, generator and their equipment are not designed: get a quote; no connection to a line is in the total');
+    else serve('plan.electricService', lot('power'), 'electricity');
     if (fixtures.size) {
-      put('plan.waterService', 1, 'City water connection (assumed)');
-      put('plan.sewerService', 1, 'City sewer connection (assumed)');
+      if (lot('waterSupply') === 'Well') no('Well, pump and pressure tank', 'a well is entered for this lot: depth and water decide the price; no city connection is in the total');
+      else serve('plan.waterService', lot('waterSupply'), 'city water');
+      if (lot('sewer') === 'Septic system') no('Septic system', 'it is entered for this lot: the soil and the health department decide its size; no city connection is in the total');
+      else serve('plan.sewerService', lot('sewer'), 'the city sewer');
     }
   }
 
@@ -304,6 +321,10 @@ export function planCost(d: Design): PlanCost {
     no('Survey, site inspections and waste disposal', 'they depend on the lot, the building department and the dump; no rate is on record');
     const yard = designSnapshot(d).total.courtyardMm2;
     if (yard > 1e6) no('Drainage and surface of the courtyard', `about ${Math.round(yard / 92903.04)} sq ft with walls round it: rain has no way out until a drain is designed; no rate is on record`);
+  }
+  if (boxes) {
+    no('Power, water, toilet and fence while it is built', 'they depend on the lot and on how long the work takes; no rate is on record');
+    no('Insurance during the work, and the cost of a loan', 'the insurer and the lender say; they grow with the time the work takes');
   }
   no('Land', 'its price is not part of a building estimate');
   for (const k of boxes ? OWN_SUM_KEYS : []) {
@@ -543,11 +564,11 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       heading: 'From the prices entered in this project',
       level: 2,
       paragraphs: [
-        `Approved products, labour and equipment rates, and contractors’ prices: ${about(entered.totals.totalCents)}${entered.complete ? '' : `, with ${entered.unpriced.length} of ${entered.toPrice} items still without a price and not in it`}.`,
+        `Approved products, labor and equipment rates, and contractors’ prices: ${about(entered.totals.totalCents)}${entered.complete ? '' : `, with ${entered.unpriced.length} of ${entered.toPrice} items still without a price and not in it`}.`,
         'This is a second way of counting the same home. Do not add it to the estimate above.',
       ],
       table: {
-        columns: [col('c', 'Category', 30), col('m', 'Materials', 12, 'money', '—'), col('l', 'Labour', 12, 'money', '—'), col('k', 'Contractors', 12, 'money', '—'), col('o', 'Equipment and other', 12, 'money', '—'), col('t', 'Total', 13, 'money', 'No price'), col('u', 'Without a price', 8, 'number')],
+        columns: [col('c', 'Category', 30), col('m', 'Materials', 12, 'money', '—'), col('l', 'Labor', 12, 'money', '—'), col('k', 'Contractors', 12, 'money', '—'), col('o', 'Equipment and other', 12, 'money', '—'), col('t', 'Total', 13, 'money', 'No price'), col('u', 'Without a price', 8, 'number')],
         rows: entered.categories.filter((x) => x.totalCents !== 0 || x.unpriced > 0).map((x): Cell[] => [COST_CATEGORIES[x.id], amount(x.materialCents), amount(x.labourCents), amount(x.contractCents), amount(x.equipmentCents + x.otherCents), x.totalCents === 0 && x.unpriced ? null : x.totalCents, x.unpriced]),
         total: ['Total', amount(entered.totals.materialCents), amount(entered.totals.labourCents), amount(entered.totals.contractCents), amount(entered.totals.equipmentCents + entered.totals.otherCents), entered.totals.totalCents, entered.unpriced.length],
       },

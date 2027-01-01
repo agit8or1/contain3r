@@ -49,6 +49,24 @@ d('project files', () => {
     expect((await xc.req('GET', `/api/projects/${p.id}/files/${up.json().id}`)).statusCode).toBe(404);
   });
 
+  it('a deleted project takes its documents with it, but not one that another project keeps', async () => {
+    resetLoginLimiter();
+    const u = await addUser(env.db, 'member', 'files-delete@example.test');
+    const c = await new Client(env.app).login(u.email, u.password);
+    const make = async (name: string) => (await c.req('POST', '/api/projects', { doc: emptyDesign(name, new Date('2026-12-19T12:00:00Z')) })).json().id as string;
+    const [a, b] = [await make('Goes'), await make('Stays')];
+    const store = async (id: string, text: string) => (await c.req('POST', `/api/projects/${id}/files`, { name: 'x.pdf', mediaType: 'application/pdf', dataBase64: Buffer.from(text).toString('base64') })).json().sha256 as string;
+    const [own, shared] = [await store(a, '%PDF-1.4 only here'), await store(a, '%PDF-1.4 in both')];
+    await store(b, '%PDF-1.4 in both');
+    const kept = (sha: string) => existsSync(join(env.cfg.filesDir, sha.slice(0, 2), sha));
+    expect([kept(own), kept(shared)]).toEqual([true, true]);
+    expect((await c.req('DELETE', `/api/projects/${a}`)).statusCode).toBe(409);
+    expect(kept(own)).toBe(true);
+    await c.req('PATCH', `/api/projects/${a}`, { archived: true });
+    expect((await c.req('DELETE', `/api/projects/${a}`)).statusCode).toBe(204);
+    expect([kept(own), kept(shared)]).toEqual([false, true]);
+  });
+
   it('HTML and SVG are refused; bad base64 and empty files are refused', async () => {
     resetLoginLimiter();
     const u = await addUser(env.db, 'member', 'files-types@example.test');

@@ -42,8 +42,8 @@ export function colName(i: number): string {
 
 const str = (ref: string, s: string, style = S.text) =>
   `<c r="${ref}" t="inlineStr" s="${style}"><is><t xml:space="preserve">${xmlText(s.slice(0, 32_000))}</t></is></c>`;
-const num = (ref: string, v: number, style: number) =>
-  `<c r="${ref}" s="${style}"><v>${Number.isFinite(v) ? v : 0}</v></c>`;
+/** a number that is none is said to be unknown: a zero would be read as a price or a quantity */
+const num = (ref: string, v: number, style: number) => (Number.isFinite(v) ? `<c r="${ref}" s="${style}"><v>${v}</v></c>` : str(ref, 'not known'));
 
 function cellXml(ref: string, c: Cell, col: Column, total = false): string {
   // total rows leave unknown cells blank (the placeholder belongs to the lines)

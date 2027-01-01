@@ -438,7 +438,7 @@ export function MaterialMatchingSection() {
           <span className="fine">
             ({sum.priced} of {sum.approved} approved items priced
             {sum.approvedUnpriced ? `, ${sum.approvedUnpriced} without a usable price` : ''}; {sum.suggested} with a
-            suggestion; {sum.unmatched} without a product; {sum.notMatchable} labour, measurement or engineering items).
+            suggestion; {sum.unmatched} without a product; {sum.notMatchable} labor, measurement or engineering items).
           </span>
           {sum.withLowerPrice > 0 && (
             <span className="fine" id="matching-savings">
@@ -780,7 +780,7 @@ export function MaterialMatchingSection() {
               onChange={(e) => setShowAll(e.target.checked)}
               id="matching-show-all"
             />{' '}
-            Show labour, measurement and engineering items too
+            Show labor, measurement and engineering items too
           </label>{' '}
           <label className="check fine">
             <input

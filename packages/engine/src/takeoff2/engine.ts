@@ -46,6 +46,7 @@ import {
   type TakeoffSettings,
   type TakeoffUnit,
   type WallEntity,
+  foundationRecord,
 } from '@contain3r/model/v4';
 import { frameWall, hostOfWall, type WallFrame } from '../framing.js';
 import { TOUCH_TOL, containerRect, containerSurfaces, detectRooms, detectSpaces, envelope, interiorRect, intersectionArea, joinCut, netCuts, openingNeighbour, openingPieces, outdoorFloor, overlappedBy, removalPieces, removedFromContainer, retainedSections, removalGroup, sharedFace, sideNames, type JoinCut, type Rect, type Room, type SteelCut, type WallRun } from '@contain3r/geometry';
@@ -1073,7 +1074,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
   /* ---------------------------------------------------------------- foundation (directive §11, milestone 8) */
   if (fd) {
     const fs = foundationSurvey(doc)!;
-    const { rs, deps } = use('foundation', ['foundation.system'], { 'foundation.system': compiledWp(foundationAssembly(fd)) });
+    const { rs, deps } = use('foundation', ['foundation.system'], { 'foundation.system': compiledWp(foundationAssembly(fd, foundationRecord(doc) === 'current')) });
     out.push({
       key: 'foundation:system',
       kind: 'foundation',

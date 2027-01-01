@@ -30,7 +30,7 @@ export function CostDashboardSection() {
   const over = budget?.totalCents !== undefined ? total - budget.totalCents : null;
   const columns: [string, string, number][] = [
     ['material', 'Materials', t.materialCents],
-    ['labour', 'Labour', t.labourCents],
+    ['labour', 'Labor', t.labourCents],
     ['equipment', 'Equipment', t.equipmentCents],
     ['contract', 'Contractors', t.contractCents],
     ['other', 'Fees, tax and other', t.otherCents],
@@ -93,7 +93,7 @@ export function CostDashboardSection() {
                       {c.totalCents > plan ? `, ${usd(c.totalCents - plan)} over` : ''}
                     </span>
                   )}
-                  <Bar value={c.totalCents} max={max} title={`Materials ${usd(c.materialCents)}, labour ${usd(c.labourCents)}, equipment ${usd(c.equipmentCents)}, contractors ${usd(c.contractCents)}, other ${usd(c.otherCents)}`} />
+                  <Bar value={c.totalCents} max={max} title={`Materials ${usd(c.materialCents)}, labor ${usd(c.labourCents)}, equipment ${usd(c.equipmentCents)}, contractors ${usd(c.contractCents)}, other ${usd(c.otherCents)}`} />
                 </td>
                 <td className="n" data-role="cost">
                   {c.totalCents === 0 && c.unpriced > 0 ? 'not priced' : usd(c.totalCents)}
@@ -132,7 +132,7 @@ export function CostDashboardSection() {
         </tfoot>
       </table>
 
-      <BarTable id="cost-columns" head="Materials, labour and equipment" total={total} rows={columns.filter((x) => x[2] !== 0).map(([key, label, cents]) => ({ key, label, cents }))} />
+      <BarTable id="cost-columns" head="Materials, labor and equipment" total={total} rows={columns.filter((x) => x[2] !== 0).map(([key, label, cents]) => ({ key, label, cents }))} />
       <BarTable id="cost-classes" head="How sure the prices are" total={total} rows={PRICE_CLASSES.filter((k) => est.byClass[k]).map((k) => ({ key: k, label: PRICE_CLASS_LABELS[k], cents: est.byClass[k]! }))} />
 
       <h3>
@@ -205,7 +205,7 @@ function Line({ l }: { l: CostLine }) {
           )}
         </summary>
         <div className="fine">
-          Materials {usd(l.materialCents)} · labour {usd(l.labourCents)} · equipment {usd(l.equipmentCents)}
+          Materials {usd(l.materialCents)} · labor {usd(l.labourCents)} · equipment {usd(l.equipmentCents)}
           {l.contractCents !== 0 && <> · contractor {usd(l.contractCents)}</>} · other {usd(l.otherCents)} · installed {usd(l.totalCents)}
           {l.product && (
             <div>

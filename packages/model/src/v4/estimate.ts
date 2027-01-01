@@ -24,7 +24,7 @@ export const COST_CATEGORIES = {
   openings: 'Windows and doors',
   hvac: 'HVAC and humidity control',
   other: 'Other project materials and trades',
-  general: 'Labour, equipment and costs not tied to a part',
+  general: 'Labor, equipment and costs not tied to a part',
   delivery: 'Mobilization and delivery',
   engineering: 'Engineering, inspections and permits',
   taxes: 'Taxes',

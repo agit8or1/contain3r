@@ -128,7 +128,7 @@ export function shoppingReport(input: ShoppingInput, opts: ShoppingOptions): Rep
       paras.push(
         o.totalCents === null
           ? `Order total incomplete: ${o.gaps.map((g) => g.message).join('; ')}.`
-          : `Order total ${formatMoney(o.totalCents)} (materials ${formatMoney(o.subtotalCents!)}, ${input.pickup ? 'pickup' : `delivery ${formatMoney(o.deliveryCents!)}`}, tax ${formatMoney(o.taxCents!)}).`,
+          : `Order total ${formatMoney(o.totalCents)} (materials ${formatMoney(o.subtotalCents!)}, ${input.pickup ? 'pickup' : `delivery ${formatMoney(o.deliveryCents!)}`}, tax ${formatMoney(o.taxCents!)}).${o.gaps.length ? ` Not settled: ${o.gaps.map((g) => g.message).join('; ')}.` : ''}`,
       );
     const problems = rows.filter((r) => r.status === 'approved-problem');
     if (problems.length)

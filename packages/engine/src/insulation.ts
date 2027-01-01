@@ -114,7 +114,7 @@ export function compileInsulation(d: InsulationDesign, pick: (s: SurfaceClass) =
     corrugationFill_in:
       d.corrugationFillIn !== undefined
         ? { value: d.corrugationFillIn, unit: 'in', label: 'Average extra depth spray foam fills in the corrugation', source: SOURCE }
-        : { value: 0, unit: 'in', label: 'Average extra depth spray foam fills in the corrugation', source: 'not known: flat area × thickness (enter the average fill depth from the container profile drawing in the insulation design)' },
+        : { value: 0, unit: 'in', label: 'Average extra depth spray foam fills in the corrugation (not known: the foam is counted too low)', source: 'not known: flat area × thickness (enter the average fill depth from the container profile drawing in the insulation design)' },
     furringFastenerSpacing_in: p(16, 'in', 'Fastener spacing along each furring strip or member'),
     seamTapePerSf: p(0.375, 'lf/sf', 'Board seam tape per square foot (4 × 8 ft sheets: 12 lf of seams per 32 sf, each seam shared by two sheets)'),
     waste_siding: waste(0.1, 'siding'),

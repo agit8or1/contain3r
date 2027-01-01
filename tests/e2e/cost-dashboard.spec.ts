@@ -60,7 +60,7 @@ test('dashboard: categories, price certainty, breakdowns, missing information, l
   await d.locator('tr[data-category="cutting"] button').click();
   const line = d.locator('[data-line="item:labor.steel-cutting"]');
   await line.locator('summary').click();
-  await expect(line).toContainText('× $60.00/labour-hour');
+  await expect(line).toContainText('× $60.00/labor-hour');
   await expect(d.locator('#cost-breakdown tr[data-key="a"]')).toContainText('$4,869.20');
   await page.selectOption('#cost-by', 'byOpening');
   await expect(d.locator('#cost-breakdown tr[data-key="j"]')).toContainText('$1,738.40');

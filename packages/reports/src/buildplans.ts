@@ -1537,7 +1537,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Riser diagrams',
       level: 2,
-      paragraphs: ['The same pipes as on the plans, seen at an angle with the floors above each other, not to scale. Water and drains are apart. Vents are not designed: every trap needs one, so each drain is marked. Whether the drains have enough fall is not known: the height of the sewer or septic inlet and of the ground is not in the design.'],
+      paragraphs: ['The same pipes as on the plans, seen at an angle with the floors above each other, not to scale. Water and drains are apart. Vents are not designed: every trap needs one, so each drain is marked. ' + (drainSpace(d, w, len)?.outside ? 'Whether the drains have enough fall to the sewer or septic inlet is said below, from the elevations entered.' : 'Whether the drains have enough fall is not known: the height of the floor, of the ground and of the sewer or septic inlet, and the way to it, are not all entered.')],
       figures: figuresOf('riser', compose({ parts: [riserPart(d, w, 'supply'), riserPart(d, w, 'drain')], scales: NO_SCALE, readable: Infinity, notice: PLUMBING_NOTICE, number: (n) => `P-${201 + n}`, title: (ids) => (ids.length > 1 ? 'Water and drain riser diagrams' : ids[0] === 'supply' ? 'Water riser diagram' : 'Drain riser diagram') })),
     });
     const run = (k: 'cold' | 'hot' | 'drain') => {

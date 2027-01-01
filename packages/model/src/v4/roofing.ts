@@ -18,6 +18,7 @@
  * (and warned about: ponding).
  */
 import * as z from 'zod/mini';
+import type { EngineeredRecord } from './approvals.js';
 
 export const ROOF_SYSTEMS = ['container-upgrade', 'tpo', 'epdm', 'pvc', 'standing-seam', 'over-roof'] as const;
 export type RoofSystem = (typeof ROOF_SYSTEMS)[number];
@@ -103,7 +104,7 @@ export interface RoofingDesign {
   /** open courtyards: covered by a roof (and then counted), and conditioned (in the conditioned floor) */
   courtyards?: { covered: boolean; conditioned?: boolean };
   /** the wind-uplift attachment is engineered (fastening pattern, edge securement) */
-  uplift?: { documented: boolean; reference?: string };
+  uplift?: EngineeredRecord;
   /** installation labour: the roofer's production rate (roof sf per crew-hour) and crew size, from the contractor or the user's own records */
   labor?: { sfPerCrewHour?: number; crewSize?: number; source?: string };
   waste?: number;
@@ -193,7 +194,7 @@ export const roofingDesignSchema = z.object({
   drainage: z.optional(z.object({ drains: int(0, 200), overflow: z.enum(OVERFLOWS), overflowCount: z.optional(int(0, 200)) })),
   openings: z.record(id, openingSchema),
   courtyards: z.optional(z.object({ covered: z.boolean(), conditioned: z.optional(z.boolean()) })),
-  uplift: z.optional(z.object({ documented: z.boolean(), reference: z.optional(txt(300)) })),
+  uplift: z.optional(z.object({ documented: z.boolean(), reference: z.optional(txt(300)), fingerprint: z.optional(txt(80)) })),
   labor: z.optional(z.object({ sfPerCrewHour: z.optional(pos(100000)), crewSize: z.optional(int(1, 50)), source: z.optional(txt(300)) })),
   waste: z.optional(nonneg(1)),
 });

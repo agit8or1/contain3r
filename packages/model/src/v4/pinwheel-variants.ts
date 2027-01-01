@@ -25,7 +25,7 @@ type Way = 'usable' | 'steel' | 'energy';
 const NAMES: Readonly<Record<Way, string>> = {
   usable: 'Pinwheel courtyard home A: easier to live in',
   steel: 'Pinwheel courtyard home B: less steel cut',
-  energy: 'Pinwheel courtyard home C: less energy and upkeep',
+  energy: 'Pinwheel courtyard home C: laid out for less energy and upkeep',
 };
 
 /** a wing whose bedroom has a window large enough for the size of the room */

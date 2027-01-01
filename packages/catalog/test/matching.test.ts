@@ -134,7 +134,7 @@ describe('material matching', () => {
     expect(gone.approvedProblem).toMatch(/no longer available/);
   });
 
-  it('engineering, labour and unknown items are not matched; custom approvals still work', () => {
+  it('engineering, labor and unknown items are not matched; custom approvals still work', () => {
     expect(matchItem({ itemKey: 'steel.removal-beam', label: 'Beam', unit: 'lf', quantity: 20 }, ctx()).status).toBe(
       'not-matchable',
     );

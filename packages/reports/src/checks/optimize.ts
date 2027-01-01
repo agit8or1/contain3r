@@ -260,7 +260,7 @@ function compared(a: MeasuredPlan, b: MeasuredPlan, parts: number, units: Design
   if (n.bedrooms > m.bedrooms) out.better.push(`Bedrooms: ${n.bedrooms} instead of ${m.bedrooms}`);
   if (n.bathrooms > m.bathrooms) out.better.push(`Bathrooms: ${n.bathrooms} instead of ${m.bathrooms}`);
   if (n.beds < m.beds) out.worse.push(`Beds: ${n.beds} instead of ${m.beds}`);
-  if (n.containers !== m.containers) out.worse.push(`Containers: ${n.containers} instead of ${m.containers}`);
+  say('Containers', m.containers, n.containers);
   return out;
 }
 
@@ -408,7 +408,7 @@ const LOOKS_EACH = 480;
 export function budgetText(cents: number | null, budgetCents: number): string {
   if (cents === null) return 'not known';
   const by = measureText('cost', Math.abs(cents - budgetCents), 'imperial');
-  return cents > budgetCents ? `${by} over` : `${by} under`;
+  return cents > budgetCents ? `${by} over` : `${by} under, before the work without a price`;
 }
 
 /** Up to three plans that serve the priorities better than the design; says what it is making. */

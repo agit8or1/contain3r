@@ -11,7 +11,13 @@ import {
   CONTROL_LABELS,
   CONTROL_WORDS,
   controlLayers,
+  CROSSING_NEAR,
+  CROSSING_SERVICES,
+  CROSSING_SIDES,
+  crossingHoles,
+  crossingPlace,
   passageList,
+  passageRegister,
   CHECKLIST_PHASES,
   TASK_STATUS_LABELS,
   computeTakeoffV2,
@@ -63,7 +69,7 @@ export const CONSTRUCTION_SECTION_LABEL: Record<ConstructionSection, string> = {
   waterproofing: 'Waterproofing and corrosion',
   insulation: 'Insulation',
   roofing: 'Roofing and drainage',
-  labour: 'Labour',
+  labour: 'Labor',
   equipment: 'Equipment',
   costs: 'Cost breakdown',
   alternatives: 'Alternatives compared',
@@ -273,6 +279,24 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         rows: holes.passages.map((p): Cell[] => [p.what, p.through, p.count === null ? 'at least 1' : String(p.count), p.note ?? '']),
       },
     });
+  const crossings = holes ? passageRegister(doc) : [];
+  if (crossings.length) {
+    const { most, least } = crossingHoles(crossings);
+    const len = (mm: number) => crossingPlace(mm, doc);
+    const box = (id: string | null) => { const c = id ? doc.entities[id] : undefined; return c?.kind === 'container' ? containerLabel(c) : null; };
+    const place = (x: (typeof crossings)[number]) => (!x.at ? 'not known: nothing in the design says where' : !x.containerId ? 'not in a container: open ground or a framed part' : [x.fromWestMm === null ? '' : `${len(x.fromWestMm)} from the west end`, x.fromNorthMm === null ? '' : `${len(x.fromNorthMm)} from the north side`].filter(Boolean).join(', '));
+    sub('Register of crossings: every place where a service passes the steel or the floor', {
+      paragraphs: [
+        `${most} crossings that what is drawn needs. They are not holes yet: none is in the design until it is entered under Weatherproofing. ${least < most ? `Refrigerant lines and the condensate drain of one unit come out within ${len(CROSSING_NEAR.shareMm)} of each other in ${most - least} places; sharing a hole there leaves ${least}, if both trades agree.` : ''}`.trim(),
+        'Before the dash stands the mark of the fixture or unit on the plans of its trade. The place is where the drawing puts the fixture or the way out, measured on the outside faces of the container, west and north as on the plan. The hole is larger than the pipe.',
+        `“Near” names corner posts within ${len(CROSSING_NEAR.cornerMm)} and bottom rails within ${len(CROSSING_NEAR.railMm)}: planning distances of this program. The members under the floor are not known to it: look at the container before a place is fixed. Sleeve, seal against water and air, insulation, rust and fire protection, inspection and approval are open for every one of them.`,
+      ],
+      table: {
+        columns: [col('m', 'Mark', 9), col('s', 'Service', 20), col('o', 'For', 18), col('c', 'Container', 18), col('t', 'Through', 11), col('p', 'Place', 26), col('h', 'Height', 10), col('d', 'Pipe', 8), col('n', 'Near, or may share with', 22)],
+        rows: crossings.map((x): Cell[] => [x.mark, CROSSING_SERVICES[x.service], x.of, box(x.containerId) ?? '—', x.side ? CROSSING_SIDES[x.side] : x.through, place(x), x.through === 'floor' ? '—' : x.heightMm === null ? 'open' : len(x.heightMm), x.pipeIn === null ? 'open' : `${x.pipeIn} in`, [...x.near, ...(x.shares.length ? [`shares with ${x.shares.join(', ')}`] : [])].join('; ')]),
+      },
+    });
+  }
   if (want('insulation')) {
     const d = doc.insulation;
     const builds = assemblySchedule(doc);
@@ -343,7 +367,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     const l = items.filter((i) => pick(i.itemKey));
     top(key, { paragraphs: [l.length ? note : none], ...(l.length ? { table: itemTable(l) } : {}) });
   };
-  if (want('labour')) hours('labour', isLabour, 'Hours from the production rates entered in the design. Crew-hours and labour-hours of the same work are the same work, counted two ways.', 'No labour hours yet: enter production rates in the takeoff.');
+  if (want('labour')) hours('labour', isLabour, 'Hours from the production rates entered in the design. Crew-hours and labor-hours of the same work are the same work, counted two ways.', 'No labor hours yet: enter production rates in the takeoff.');
   if (want('equipment')) hours('equipment', isEquipment, 'Machine hours from the production rates entered in the design.', 'No equipment hours yet.');
 
   /** an amount of zero is left blank: it is not a price */
@@ -352,7 +376,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     top('costs', {
       paragraphs: [estimate.complete ? 'Every item that needs a price has one.' : `INCOMPLETE: ${estimate.unpriced.length} of ${estimate.toPrice} items have no price and are not in the total.`, 'An estimate from the prices approved or entered in the project, not a quote.'],
       table: {
-        columns: [col('c', 'Category', 30), col('m', 'Materials', 12, 'money', '—'), col('l', 'Labour', 12, 'money', '—'), col('e', 'Equipment', 12, 'money', '—'), col('k', 'Contractors', 12, 'money', '—'), col('o', 'Other', 12, 'money', '—'), col('t', 'Total', 13, 'money', 'No price'), col('u', 'Without a price', 8, 'number')],
+        columns: [col('c', 'Category', 30), col('m', 'Materials', 12, 'money', '—'), col('l', 'Labor', 12, 'money', '—'), col('e', 'Equipment', 12, 'money', '—'), col('k', 'Contractors', 12, 'money', '—'), col('o', 'Other', 12, 'money', '—'), col('t', 'Total', 13, 'money', 'No price'), col('u', 'Without a price', 8, 'number')],
         rows: estimate.categories.filter((c) => c.totalCents !== 0 || c.unpriced > 0).map((c): Cell[] => [COST_CATEGORIES[c.id], amount(c.materialCents), amount(c.labourCents), amount(c.equipmentCents), amount(c.contractCents), amount(c.otherCents), c.totalCents === 0 && c.unpriced ? null : c.totalCents, c.unpriced]),
         total: ['Total', amount(estimate.totals.materialCents), amount(estimate.totals.labourCents), amount(estimate.totals.equipmentCents), amount(estimate.totals.contractCents), amount(estimate.totals.otherCents), amount(estimate.totals.totalCents), estimate.unpriced.length],
       },
@@ -435,7 +459,7 @@ export function quoteRequest(input: Pick<ConstructionInput, 'project' | 'at' | '
   const firm = mine.filter((i) => !onHold(i));
   const hold = mine.filter(onHold);
   const table = (l: typeof mine): Table => ({
-    columns: [col('i', 'Item', 34), col('q', 'Quantity', 10, 'quantity', 'to measure'), col('u', 'Unit', 6), col('m', 'Material price', 11), col('l', 'Labour price', 11), col('n', 'Your notes', 20)],
+    columns: [col('i', 'Item', 34), col('q', 'Quantity', 10, 'quantity', 'to measure'), col('u', 'Unit', 6), col('m', 'Material price', 11), col('l', 'Labor price', 11), col('n', 'Your notes', 20)],
     rows: l.map((i): Cell[] => [i.label, i.withWaste || null, i.unit, '', '', i.gaps ? `${i.gaps} part${i.gaps === 1 ? '' : 's'} not measured yet` : '']),
   });
   return {

@@ -310,8 +310,28 @@ function fnv(s: string): string {
 /** the project-wide element */
 export const PROJECT_ELEMENT = 'project';
 
-/** what an approval of an element depends on: the element, its host containers, its members and connections and their sections (labels, `updatedAt`, notes and document links left out: they change no structure) */
+const pick = (o: object, keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, (o as Record<string, unknown>)[k]]));
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+/** containers, what is cut out of them and what joins them, without names and looks; `hosts`: only what touches these, and every container on another floor */
+export function structuralShape(doc: Design, hosts?: ReadonlySet<string>) {
+  const es = Object.values(doc.entities).sort(byId);
+  const levels = new Set([...(hosts ?? [])].map((h) => doc.entities[h]?.levelId));
+  return {
+    containers: es.filter((e) => e.kind === 'container' && (!hosts || hosts.has(e.id) || !levels.has(e.levelId))).map((e) => pick(e, ['id', 'spec', 'custom', 'cx', 'cy', 'rot', 'levelId'])),
+    openings: es.filter((e) => e.kind === 'opening' && e.hostId !== null && (hosts ? hosts.has(e.hostId) : doc.entities[e.hostId]?.kind === 'container')).map((e) => pick(e, ['id', 'type', 'hostId', 'side', 'offsetMm', 'widthMm', 'heightMm', 'sillMm'])),
+    joins: es.filter((e) => e.kind === 'join' && (!hosts || hosts.has(e.a) || hosts.has(e.b))).map((e) => pick(e, ['id', 'a', 'b', 'removal'])),
+  };
+}
+const SHAPE = 'v2:';
+/** what an approval given today covers: the element with its members and connections, everything cut out of the same containers, and what stands on other floors; for the whole project every container */
 export function elementFingerprint(doc: Design, elementId: string): string {
+  const e = doc.entities[elementId];
+  const hosts = elementId === PROJECT_ELEMENT ? undefined : new Set(e?.kind === 'join' ? [e.a, e.b] : e?.kind === 'opening' && e.hostId ? [e.hostId] : [elementId]);
+  return SHAPE + fnv(canonical([ownFingerprint(doc, elementId), structuralShape(doc, hosts)]));
+}
+
+/** the element by itself, which is all an approval kept before 2027 covers: the element, its host containers, its members and connections and their sections (labels, `updatedAt`, notes and document links left out: they change no structure) */
+function ownFingerprint(doc: Design, elementId: string): string {
   const st = doc.structure;
   const omit = (o: unknown, keys: readonly string[]) => {
     if (!o || typeof o !== 'object') return o ?? null;
@@ -347,7 +367,10 @@ export type DocumentStatus = { state: 'not-approved' } | { state: 'approved'; at
 /** an engineering document's approval: current, invalidated by a change (and which elements), or none */
 export function documentStatus(doc: Design, d: EngineeringDocument): DocumentStatus {
   if (!d.approval) return { state: 'not-approved' };
-  const changed = d.elements.filter((e) => d.approval!.fingerprints[e] !== elementFingerprint(doc, e));
+  const changed = d.elements.filter((e) => {
+    const was = d.approval!.fingerprints[e];
+    return was !== (was?.startsWith(SHAPE) ? elementFingerprint(doc, e) : ownFingerprint(doc, e));
+  });
   return changed.length ? { state: 'invalidated', at: d.approval.at, changed } : { state: 'approved', at: d.approval.at };
 }
 

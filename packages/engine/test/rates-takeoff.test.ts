@@ -28,14 +28,14 @@ describe('rates on the plasma-cut passage', () => {
   };
   const s = rateSummary(rates, t.items, { approved: [] });
 
-  it('labour (16 cutting + 8 grinding + 1 handling) = 25 labour-hours × $60 = $1,500', () => {
+  it('labor (16 cutting + 8 grinding + 1 handling) = 25 labor-hours × $60 = $1,500', () => {
     expect(s.lines.find((l) => l.id === 'l')).toMatchObject({ quantity: 25, costCents: 150_000 });
   });
   it('plasma cutter 8 hr × $25 = $200; disposal 192 sf × 2 lb/sf = 384 lb × $0.10 = $38.40', () => {
     expect(s.equipmentCents).toBe(20_000);
     expect(s.otherCents).toBe(3_840);
   });
-  it('crew-hours 8 + 4 = 12 and labour-hours 25 kept apart; every hour is priced', () => {
+  it('crew-hours 8 + 4 = 12 and labor-hours 25 kept apart; every hour is priced', () => {
     expect(s.hours.crew).toBe(12);
     expect(s.hours.labour).toBe(25);
     expect(s.hours.equipment).toBe(8);

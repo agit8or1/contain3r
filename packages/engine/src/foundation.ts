@@ -27,7 +27,7 @@ import {
   type Engineering,
   type FloorTreatment,
   type FoundationDesign,
-  type ParamDef,
+  type ParamDef, RECORD_NOTES, foundationRecord
 } from '@contain3r/model/v4';
 import { CASTING_TOL, containerCorners, containersOnLevel, envelope } from '@contain3r/geometry';
 import { MISSING_SOURCE, assemblyBuilders } from './takeoff2/assemblies.js';
@@ -173,7 +173,7 @@ export function supportPlan(doc: Design): SupportPlan {
   raw.sort((p, q) => row(p.y) - row(q.y) || p.x - q.x || p.y - q.y);
   const out: SupportPlan = {
     points: raw.map((p, i) => ({ mark: `F${i + 1}`, ...p })),
-    basis: !fd ? 'assumed' : fd.engineered?.documented ? 'documented' : 'entered',
+    basis: !fd ? 'assumed' : foundationRecord(doc) === 'current' ? 'documented' : 'entered',
     system: fd?.system ?? null,
     unplaced: fd?.extraSupports ?? 0,
     gridX,
@@ -227,9 +227,8 @@ function pierLines(fd: FoundationDesign, params: Record<string, ParamDef>, conf:
   return out;
 }
 
-/** The foundation system's assembly. */
-export function compileFoundation(fd: FoundationDesign): Assembly {
-  const documented = !!fd.engineered?.documented;
+/** The foundation system's assembly; `documented`: an engineer's document is on record for the design as it is. */
+export function compileFoundation(fd: FoundationDesign, documented = false): Assembly {
   const conf: Partial<AssemblyLine> = documented ? { confidence: 'engineer-specified' } : { confidence: 'preliminary-engineering', engineering: ENG };
   const params: Record<string, ParamDef> = {
     waste_concrete: fd.concreteWaste !== undefined ? { value: fd.concreteWaste, unit: 'fraction', label: 'Waste allowance, concrete', source: SOURCE } : waste(0.05, 'concrete (spillage, uneven excavation)'),
@@ -388,7 +387,7 @@ function memo(fd: FoundationDesign, key: string, make: () => Assembly): Assembly
   if (!a) m.set(key, (a = make()));
   return a;
 }
-export const foundationAssembly = (fd: FoundationDesign) => memo(fd, 'f', () => compileFoundation(fd));
+export const foundationAssembly = (fd: FoundationDesign, documented: boolean) => memo(fd, `f${documented}`, () => compileFoundation(fd, documented));
 export const subfloorAssembly = (fd: FoundationDesign, t: FloorTreatment) => memo(fd, `s:${t}`, () => compileSubfloor(fd, t));
 export const bridgeAssembly = (fd: FoundationDesign) => memo(fd, 'b', () => compileBridge(fd));
 export const floorTreatmentOf = (fd: FoundationDesign, containerId: string): FloorTreatment => fd.containers[containerId]?.floor ?? fd.floor.treatment;
@@ -410,9 +409,10 @@ export function foundationWarnings(doc: Design): FoundationWarning[] {
   if (!fd || !s) return [];
   const out: FoundationWarning[] = [];
   const w = (code: FoundationWarningCode, severity: FoundationWarning['severity'], message: string, containerId?: string) => out.push({ code, severity, message, ...(containerId ? { containerId } : {}) });
-  const documented = !!fd.engineered?.documented;
+  const documented = foundationRecord(doc) === 'current';
+  const note = RECORD_NOTES[foundationRecord(doc)];
   if (!documented)
-    w('not-engineered', 'warning', `The foundation is not engineered yet: ${s.supports} support point(s) are an engineering allowance; sizes, depths, reinforcement and anchorage come from the engineer’s design for the site (soil, frost, wind, flood).`);
+    w('not-engineered', 'warning', `The foundation is not engineered yet: ${s.supports} support point(s) are an engineering allowance; sizes, depths, reinforcement and anchorage come from the engineer’s design for the site (soil, frost, wind, flood).${note ? ` ${note}` : ''}`);
   for (const m of s.modified) {
     if (m.intermediate > 0) continue;
     const c = doc.entities[m.id] as ContainerEntity | undefined;

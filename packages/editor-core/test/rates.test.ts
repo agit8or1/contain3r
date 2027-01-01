@@ -55,7 +55,7 @@ describe('rate summary (hand-checked)', () => {
   const s = rateSummary(LIB, ITEMS, { approved: APPROVED, contractors: { el: ELECTRIC } });
   const line = (id: string) => s.lines.find((l) => l.id === id)!;
 
-  it('labour: (16 + 8) labour-hours × $65.00 = $1,560.00; DIY panel handling costs nothing, worth 1 × $30', () => {
+  it('labor: (16 + 8) labor-hours × $65.00 = $1,560.00; DIY panel handling costs nothing, worth 1 × $30', () => {
     expect(line('a')).toMatchObject({ status: 'priced', quantity: 24, costCents: 156_000 });
     expect(line('c')).toMatchObject({ status: 'diy', costCents: 0, ownerValueCents: 3_000 });
     expect(s.labourCents).toBe(156_000);
@@ -85,7 +85,7 @@ describe('rate summary (hand-checked)', () => {
     expect(s.adjustmentCents).toBe(4_200 + 84_984);
   });
 
-  it('total $9,390.24, complete; crew-hours and labour-hours kept apart', () => {
+  it('total $9,390.24, complete; crew-hours and labor-hours kept apart', () => {
     // 600 + 1,560 + 150 + 1,188.40 + 5,000 + 42 + 849.84
     expect(s.totalCents).toBe(939_024);
     expect(s.complete).toBe(true);
@@ -117,13 +117,13 @@ describe('rates never invent or hide a price', () => {
     expect(s.unpriced).toBe(1);
   });
 
-  it('hours no rate prices are listed once per task (labour-hours, not also its crew-hours), equipment apart', () => {
+  it('hours no rate prices are listed once per task (labor-hours, not also its crew-hours), equipment apart', () => {
     const s = rateSummary({}, ITEMS, { approved: APPROVED });
     expect(s.unpricedHours.map((h) => h.itemKey).sort()).toEqual(['equipment.plasma-cutter', 'labor.edge-grinding', 'labor.panel-handling', 'labor.steel-cutting']);
     expect(s.complete).toBe(false);
   });
 
-  it('a crew-hour rate never prices labour-hours (and the reverse)', () => {
+  it('a crew-hour rate never prices labor-hours (and the reverse)', () => {
     const s = rateSummary(
       {
         a: L('a', { category: 'labour', unit: 'hr', hourBasis: 'crew-hour', items: ['labor.steel-cutting'], rateCents: 13_000 }),
@@ -136,7 +136,7 @@ describe('rates never invent or hide a price', () => {
     expect(s.labourCents).toBe(0);
   });
 
-  it('a crew-hour rate prices crew-hours: 8 crew-hours × $130 = $1,040; its labour-hours are then not unpriced', () => {
+  it('a crew-hour rate prices crew-hours: 8 crew-hours × $130 = $1,040; its labor-hours are then not unpriced', () => {
     const s = rateSummary({ a: L('a', { category: 'labour', unit: 'hr', hourBasis: 'crew-hour', items: ['crew.steel-cutting'], rateCents: 13_000 }) }, ITEMS);
     expect(s.labourCents).toBe(104_000);
     expect(s.unpricedHours.map((h) => h.itemKey)).not.toContain('labor.steel-cutting');
@@ -177,7 +177,7 @@ describe('double charging with contractors', () => {
   const steel: ContractorPrice = { id: 'st', trade: 'steel', basis: 'quote', amountCents: 300_000, includesMaterials: false, include: true };
   const lab = L('a', { category: 'labour', unit: 'hr', hourBasis: 'labour-hour', items: ['labor.steel-cutting'], rateCents: 6_500 });
 
-  it('labour on items a contractor trade covers is flagged, never removed', () => {
+  it('labor on items a contractor trade covers is flagged, never removed', () => {
     const s = rateSummary({ a: lab }, ITEMS, { contractors: { st: steel } });
     expect(s.lines[0]!.possibleDoubleCharge).toEqual(['st']);
     expect(s.doubleCharge).toBe(1);
@@ -253,7 +253,7 @@ describe('rate-entry CSV', () => {
     expect(Object.fromEntries(r.lines.map((l) => [l.id, l]))).toEqual(LIB);
   });
 
-  it('the template lists labour and equipment hours with EMPTY rates, then fees and percentages', () => {
+  it('the template lists labor and equipment hours with EMPTY rates, then fees and percentages', () => {
     const csv = rateTemplateCsv(ITEMS);
     const r = ratesFromCsv(csv);
     expect(r.errors).toEqual([]);

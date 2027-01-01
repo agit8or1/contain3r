@@ -161,3 +161,14 @@ describe('homes', () => {
     expect(r!.text).toMatch(/replaced one day: leave a way out/);
   });
 });
+
+it('theater seats and showers are not left out: their packing is asked for, and an entered size is checked', () => {
+  const d = sampleDesign('pinwheel-eight-b')!;
+  const seats = Object.values(d.entities).filter((e) => e.kind === 'furniture' && /^(theaterSeats|shower)/.test(e.type));
+  expect(seats.length).toBeGreaterThan(1);
+  const rows = deliveryCheck(d)!;
+  for (const e of seats) expect(rows.find((r) => r.id === e.id)?.state, e.id).toBe('ask');
+  const s = new EditorStore(d);
+  s.execute(setPackedSize(seats[0]!.id, { widthMm: 700, depthMm: 700, heightMm: 900 }));
+  expect(deliveryCheck(s.doc)!.find((r) => r.id === seats[0]!.id)!.state).not.toBe('ask');
+});

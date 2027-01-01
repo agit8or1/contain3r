@@ -432,7 +432,7 @@ const openingCut = A('opening.container-cut', 'opening.cut', 'opening', 'Opening
     rounding: 'none',
     assumptions: ['In a wall shared with a touching container both steel walls are cut (panels = 2).', 'Steel a wall removal or an earlier overlapping opening already removed is not counted again.'],
   }),
-  L('steel.cut-perimeter', 'Cut perimeter (cutting and labour basis)', 'lf', 'cutLen', 'steel', '05 50 00', {
+  L('steel.cut-perimeter', 'Cut perimeter (cutting and labor basis)', 'lf', 'cutLen', 'steel', '05 50 00', {
     rounding: 'none',
     assumptions: ['All four edges of each panel are cut, less any edge an overlapping cut already made. Cut length is not weld length: welds come from the connection details.'],
   }),
@@ -548,7 +548,7 @@ const wallRemoval = A('join.wall-removal', 'join.removal', 'join', 'Shared wall 
     rounding: 'none',
     assumptions: ['Corner posts stay: the panel length is the removed length inside each container.', 'A partial removal cuts the same opening through both walls.'],
   }),
-  L('steel.cut-perimeter', 'Cut perimeter, both walls (cutting and labour basis)', 'lf', '2*(La + Hr) + 2*(Lb + Hr)', 'steel', '05 50 00', {
+  L('steel.cut-perimeter', 'Cut perimeter, both walls (cutting and labor basis)', 'lf', '2*(La + Hr) + 2*(Lb + Hr)', 'steel', '05 50 00', {
     rounding: 'none',
     assumptions: ['All four edges of each wall’s cut-out are cut. Cut length is not weld length: welds come from the connection details.'],
   }),
@@ -573,8 +573,8 @@ const EN_SHORING: Engineering = {
   checklistItem: 'Engineer’s temporary support and cutting sequence',
 };
 const CUT_COMMON = {
-  crewSize: p(1, 'people', 'Crew size cutting (labour-hours = crew-hours × crew size)'),
-  handling_hr: p(null, 'hr/panel', 'Labour-hours to handle and remove each cut-out panel'),
+  crewSize: p(1, 'people', 'Crew size cutting (labor-hours = crew-hours × crew size)'),
+  handling_hr: p(null, 'hr/panel', 'Labor-hours to handle and remove each cut-out panel'),
   panelWeight_psf: p(null, 'lb/sf', 'Weight of the corrugated wall panel per square foot of wall (from the container maker’s drawing, or weigh an offcut)'),
   scrapRecovery: p(0, 'yes = 1', 'Take the removed steel to a scrap recycler for credit (1) instead of disposal (0)'),
 };
@@ -585,7 +585,7 @@ const GRIND = {
 };
 const cutCommonLines = (disposalWhen = '1'): Line[] => [
   L('fabrication.panel-handling', 'Cut-out panels to handle and remove', 'ea', 'panels', 'fabrication', '05 05 00', { rounding: 'none' }),
-  L('labor.panel-handling', 'Panel handling (labour-hours)', 'hr', 'panels*handling_hr', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+  L('labor.panel-handling', 'Panel handling (labor-hours)', 'hr', 'panels*handling_hr', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
   L('fabrication.temporary-support', 'Temporary support while cutting (one set per opening)', 'ea', 'openings', 'fabrication', '05 05 00', {
     rounding: 'none',
     confidence: 'preliminary-engineering',
@@ -607,7 +607,7 @@ const cutCommonLines = (disposalWhen = '1'): Line[] => [
 ];
 const grindLines: Line[] = [
   L('crew.edge-grinding', 'Edge grinding and preparation (crew-hours)', 'hr', 'cutLen*grindEdges/grind_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
-  L('labor.edge-grinding', 'Edge grinding and preparation (labour-hours)', 'hr', 'cutLen*grindEdges/grind_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
+  L('labor.edge-grinding', 'Edge grinding and preparation (labor-hours)', 'hr', 'cutLen*grindEdges/grind_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', when: 'grindEdges' }),
   L('consumable.grinding-disc', 'Grinding or flap discs', 'ea', 'cutLen*grindEdges/discLife_lf', 'fabrication', '05 05 00', { confidence: 'derived', when: 'grindEdges' }),
 ];
 const cutHours = (equipment: string, equipmentLabel: string, consumable: string, consumableLabel: string, lifeParam: string): Line[] => [
@@ -616,14 +616,14 @@ const cutHours = (equipment: string, equipmentLabel: string, consumable: string,
     confidence: 'derived',
     assumptions: ['Actual cut length (edges already cut by an overlapping cut are not cut again) ÷ the production rate.'],
   }),
-  L('labor.steel-cutting', 'Steel cutting (labour-hours)', 'hr', 'cutLen/cut_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+  L('labor.steel-cutting', 'Steel cutting (labor-hours)', 'hr', 'cutLen/cut_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
   L(equipment, equipmentLabel, 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived', assumptions: ['Equipment time = cutting crew-hours. Daily or weekly hire is chosen at pricing.'] }),
   L(consumable, consumableLabel, 'ea', `cutLen/${lifeParam}`, 'fabrication', '05 05 00', { confidence: 'derived' }),
 ];
 const cutRate = (what: string) => p(null, 'lf/hr', `${what} production rate, linear feet of cut per crew-hour`);
 
 const cutNotChosen = A('cut.not-chosen', 'cut.method', 'cut', 'Cutting method not chosen', { ...CUT_COMMON }, [
-  G('fabrication.cutting-method', 'Cutting and fabrication labour, equipment and consumables', 'lf', 'Choose the cutting method (plasma, mechanical, abrasive, contractor or custom) in Takeoff settings → Steel cuts, or for this cut in its properties.', 'fabrication', '05 05 00'),
+  G('fabrication.cutting-method', 'Cutting and fabrication labor, equipment and consumables', 'lf', 'Choose the cutting method (plasma, mechanical, abrasive, contractor or custom) in Takeoff settings → Steel cuts, or for this cut in its properties.', 'fabrication', '05 05 00'),
   ...cutCommonLines(),
 ]);
 const cutPlasma = A('cut.plasma', 'cut.method', 'cut', 'Plasma cutting', { cut_lfph: cutRate('Plasma cutting'), tipLife_lf: p(null, 'lf/set', 'Linear feet cut per set of plasma consumables (electrode and nozzle)'), ...GRIND, ...CUT_COMMON }, [
@@ -650,7 +650,7 @@ const cutContractor = A(
   [
     L('subcontract.steel-cutting', 'Openings cut by the fabricator (priced from the quote)', 'ea', 'openings', 'fabrication', '05 05 00', {
       rounding: 'none',
-      assumptions: ['The quote covers cutting labour, equipment, consumables and edge preparation: those are not taken off separately, so nothing is charged twice.', 'Cut length and steel removed are listed in the opening and wall-removal lines for comparing quotes.'],
+      assumptions: ['The quote covers cutting labor, equipment, consumables and edge preparation: those are not taken off separately, so nothing is charged twice.', 'Cut length and steel removed are listed in the opening and wall-removal lines for comparing quotes.'],
     }),
     L('fabrication.temporary-support', 'Temporary support while cutting (one set per opening)', 'ea', 'openings', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_SHORING }),
     ...cutCommonLines('(1 - quoteIncludesDisposal)').filter((l) => l.item.startsWith('disposal.') || l.item.startsWith('credit.')),
@@ -669,7 +669,7 @@ const cutCustom = A(
   },
   [
     L('crew.steel-cutting', 'Steel cutting (crew-hours)', 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
-    L('labor.steel-cutting', 'Steel cutting (labour-hours)', 'hr', 'cutLen/cut_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
+    L('labor.steel-cutting', 'Steel cutting (labor-hours)', 'hr', 'cutLen/cut_lfph*crewSize', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
     L('equipment.cutting-custom', 'Cutting equipment, custom method (equipment hours)', 'hr', 'cutLen/cut_lfph', 'fabrication', '05 05 00', { rounding: 'none', confidence: 'derived' }),
     L('consumable.cutting-custom', 'Cutting consumables, custom method', 'ea', 'cutLen*consumable_per_lf', 'fabrication', '05 05 00', { confidence: 'derived' }),
     ...grindLines,
@@ -1041,8 +1041,8 @@ const memberSteel = A('member.steel', 'member.steel', 'member', 'Structural memb
 
 const WELD_COMMON = {
   weld_lfph: p(null, 'lf/hr', 'Weld deposited per crew-hour, linear feet (from the crew or the fabricator, for this weld size and position)'),
-  crewSize: p(1, 'people', 'Welding crew size (labour-hours = crew-hours × crew size)'),
-  prep_hr: p(null, 'hr/joint', 'Preparation labour per joint (fit-up, cleaning to bright metal), labour-hours'),
+  crewSize: p(1, 'people', 'Welding crew size (labor-hours = crew-hours × crew size)'),
+  prep_hr: p(null, 'hr/joint', 'Preparation labor per joint (fit-up, cleaning to bright metal), labor-hours'),
   discLife_lf: p(null, 'lf/disc', 'Linear feet of weld prepared and finished per grinding disc'),
   repair_sf: p(null, 'sf/joint', 'Coating repair area per joint (both faces of the heat-affected zone)'),
   inspect: p(1, 'yes = 1', 'Weld inspection (count of joints to inspect)'),
@@ -1060,18 +1060,18 @@ const weldCore = (): Line[] => [
   L('weld.segments', 'Weld segments', 'ea', 'segments', 'welding', '05 05 23', { when: 'welded*(1 - allowance)', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
   L('consumable.grinding-disc', 'Grinding discs (weld preparation and finishing)', 'ea', 'weldLf/discLife_lf', 'welding', '05 05 23', { when: 'welded', confidence: 'derived' }),
   L('crew.welding', 'Welding (crew-hours)', 'hr', 'weldLf/weld_lfph', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
-  L('labor.welding', 'Welding (labour-hours)', 'hr', 'weldLf/weld_lfph*crewSize', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('labor.welding', 'Welding (labor-hours)', 'hr', 'weldLf/weld_lfph*crewSize', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
   L('equipment.welder', 'Welding machine (equipment hours, while welding)', 'hr', 'weldLf/weld_lfph', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
-  L('labor.weld-prep', 'Weld preparation and fit-up (labour-hours)', 'hr', 'joints*prep_hr', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
+  L('labor.weld-prep', 'Weld preparation and fit-up (labor-hours)', 'hr', 'joints*prep_hr', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' }),
   L('inspection.weld', 'Weld joints to inspect', 'ea', 'joints*inspect', 'welding', '01 45 00', { when: 'welded*inspect', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD, assumptions: ['Priced per joint or per visit in the rate library; the extent of inspection comes from the engineer.'] }),
   L('coating.weld-repair', 'Protective coating repair at welds', 'sf', 'joints*repair_sf', 'welding', '09 96 00', { when: 'welded', rounding: 'none', confidence: 'derived' }),
   L('fabrication.temporary-support', 'Temporary support while connecting (one set per connection)', 'ea', '1', 'fabrication', '05 05 00', { when: 'tempSupport', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_SHORING }),
 ];
 const boltLines = (): Line[] => [
   L('fastener.structural-bolt', 'Structural bolts (as the connection detail specifies)', 'ea', 'bolts', 'steel', '05 05 23', { when: 'bolted', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
-  L('labor.bolting', 'Bolting (labour-hours)', 'hr', 'joints*bolt_hr', 'steel', '05 05 23', { when: 'bolted', rounding: 'none', confidence: 'derived' }),
+  L('labor.bolting', 'Bolting (labor-hours)', 'hr', 'joints*bolt_hr', 'steel', '05 05 23', { when: 'bolted', rounding: 'none', confidence: 'derived' }),
 ];
-const BOLT = { bolt_hr: p(null, 'hr/joint', 'Labour-hours per bolted joint (drilling, fit-up, tightening)') };
+const BOLT = { bolt_hr: p(null, 'hr/joint', 'Labor-hours per bolted joint (drilling, fit-up, tightening)') };
 const filler = (item: string, label: string, paramLabel: string) => L(item, label, 'lb', 'weldLf*filler_lb', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived', assumptions: [`${paramLabel}: from the weld size and the filler maker’s deposition data.`] });
 const gasLine = L('welding.shielding-gas', 'Shielding gas', 'cf', 'weldLf*gas_cf', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'derived' });
 const connGmaw = A('connection.gmaw', 'connection.method', 'connection', 'MIG welding (GMAW)', { filler_lb: p(null, 'lb/lf', 'Welding wire per linear foot of weld'), gas_cf: p(null, 'cf/lf', 'Shielding gas per linear foot of weld'), ...WELD_COMMON }, [
@@ -1102,14 +1102,14 @@ const connMixed = A('connection.mixed', 'connection.method', 'connection', 'Mixe
   filler('welding.filler', 'Welding filler metal', 'Filler per foot'),
   ...boltLines(),
 ]);
-const connMechanical = A('connection.mechanical', 'connection.method', 'connection', 'Mechanical container connector', { install_hr: p(null, 'hr/ea', 'Labour-hours to install each connector') }, [
+const connMechanical = A('connection.mechanical', 'connection.method', 'connection', 'Mechanical container connector', { install_hr: p(null, 'hr/ea', 'Labor-hours to install each connector') }, [
   L('connector.container', 'Container connectors (as the detail specifies)', 'ea', 'joints', 'steel', '05 05 23', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
-  L('labor.connector', 'Connector installation (labour-hours)', 'hr', 'joints*install_hr', 'steel', '05 05 23', { rounding: 'none', confidence: 'derived' }),
+  L('labor.connector', 'Connector installation (labor-hours)', 'hr', 'joints*install_hr', 'steel', '05 05 23', { rounding: 'none', confidence: 'derived' }),
 ]);
 const connCustom = A('connection.custom', 'connection.method', 'connection', 'Custom engineered connection', {}, [
   L('weld.{category}.{loc}', '{categoryLabel}, {locLabel} (weld length)', 'lf', 'weldLf', 'welding', '05 05 23', { when: 'welded', rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
   L('weld.joints', 'Weld joints', 'ea', 'joints', 'welding', '05 05 23', { rounding: 'none', confidence: 'preliminary-engineering', engineering: EN_WELD }),
-  G('connection.custom-materials', 'Connection materials, labour and consumables', 'ea', 'Custom connection: its materials, consumables and labour come from the engineer’s detail; add them as takeoff items or price the connection as a quote.', 'steel', '05 05 23', { confidence: 'preliminary-engineering', engineering: EN_WELD }),
+  G('connection.custom-materials', 'Connection materials, labor and consumables', 'ea', 'Custom connection: its materials, consumables and labor come from the engineer’s detail; add them as takeoff items or price the connection as a quote.', 'steel', '05 05 23', { confidence: 'preliminary-engineering', engineering: EN_WELD }),
 ]);
 /** the connection assembly a method starts with */
 export const CONNECTION_ASSEMBLY: Readonly<Record<string, string>> = {

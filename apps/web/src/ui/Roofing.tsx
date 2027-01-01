@@ -22,6 +22,8 @@ import {
   formatLength,
   type RoofingDesign,
   type RoofOpening,
+  RECORD_NOTES,
+  upliftRecord,
 } from '@contain3r/model/v4';
 import { addRoofOpening, clearRoofing, removeRoofOpening, setRoofOpening, setRoofOverride, setRoofing, startRoofing } from '@contain3r/editor-core';
 import { roofingSurvey, roofingWarnings } from '@contain3r/engine';
@@ -40,6 +42,7 @@ export function RoofingSection() {
     const r = ed.run(m);
     setErr(r.ok ? null : `Not changed: ${r.error}`);
   };
+  const record = upliftRecord(doc);
   const survey = useMemo(() => roofingSurvey(doc), [doc]);
   const warnings = useMemo(() => roofingWarnings(doc), [doc]);
   const u = doc.units;
@@ -248,8 +251,16 @@ export function RoofingSection() {
           <input aria-label="Uplift engineering reference" maxLength={300} defaultValue={rf.uplift?.reference ?? ''} key={`up${rf.uplift?.reference}`} onBlur={(e) => (e.target.value.trim() || undefined) !== rf.uplift?.reference && set({ uplift: patch(rf.uplift ?? { documented: false }, { reference: e.target.value.trim() || undefined }) })} />
         </label>
       </div>
+      {RECORD_NOTES[record] && (
+        <p className="note warn" id="rf-record">
+          {RECORD_NOTES[record]}{' '}
+          <button className="btn small" id="btn-rf-record" onClick={() => set({ uplift: { documented: true, ...(rf.uplift?.reference ? { reference: rf.uplift.reference } : {}) } })}>
+            The document applies to the design as it is now
+          </button>
+        </p>
+      )}
       <Fields role="labor" value={rf.labor ?? {}} onSave={(v) => set({ labor: v })} fields={[{ k: 'sfPerCrewHour', label: 'Installation rate', unit: 'sf / crew-hour', max: 100000, width: 56 }, { k: 'crewSize', label: 'Crew', unit: 'people', step: 1, max: 50, width: 40 }]}>
-        <span className="fine">Labour (from the roofer or your records): </span>
+        <span className="fine">Labor (from the roofer or your records): </span>
       </Fields>
 
       <h3>Roof openings</h3>
@@ -263,7 +274,7 @@ export function RoofingSection() {
           + Roof opening
         </button>
       )}
-      <p className="fine">Labour and installed prices: rates per square foot, linear foot or item in the rate library.</p>
+      <p className="fine">Labor and installed prices: rates per square foot, linear foot or item in the rate library.</p>
     </div>
   );
 }

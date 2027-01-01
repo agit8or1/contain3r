@@ -5,8 +5,8 @@
  * moves it, and nothing here says that a design is safe, engineered or permitted.
  */
 import { constructionChecklist, designSnapshot, hvacPlan, openCircuits, plumbingPlan, projectEstimate, supportPlan, type PriceBook, type TakeoffV2 } from '@contain3r/engine';
-import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design } from '@contain3r/model/v4';
-import { codeCheck, editionFor, type RuleReviews } from './code.js';
+import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design, RECORD_NOTES, foundationRecord } from '@contain3r/model/v4';
+import { codeCheck, editionFor, otherState, type RuleReviews } from './code.js';
 import { conflicts, type Conflict } from './conflicts.js';
 import { designFacts } from './facts.js';
 import { geometryRemarks } from './measured.js';
@@ -227,7 +227,7 @@ export function readiness(i: ReadinessInput): Readiness {
   if (sp.basis === 'assumed') needs.foundation.push({ state: 'missing', text: 'No foundation is chosen.', where: 'foundation' }, { state: 'assumed', text: `${plural(sp.points.length, 'support')} under the container corners are assumed in the plans and in the average costs.`, where: 'foundation' });
   else entered('foundation', 'foundation-design', true, 'foundation design');
   if (sp.unplaced) needs.foundation.push({ state: 'missing', text: `${plural(sp.unplaced, 'extra support')} entered by number only: where they stand is not known.`, where: 'foundation' });
-  say('foundation', sp.basis === 'documented', 'An engineer’s foundation document is recorded.', 'missing', 'No engineered foundation document is recorded.', { where: 'foundation' });
+  say('foundation', sp.basis === 'documented', 'An engineer’s foundation document is recorded.', 'missing', RECORD_NOTES[foundationRecord(d)] || 'No engineered foundation document is recorded.', { where: 'foundation' });
   for (const id of CONDITION_IDS) {
     const c = d.conditions?.[id];
     const label = CONDITIONS[id].label;
@@ -252,7 +252,7 @@ export function readiness(i: ReadinessInput): Readiness {
   clash('electrical', 'E');
   const w = plumbingPlan(d);
   checked('plumbing', 'Water and drains');
-  if (w.fixtures.length) needs.plumbing.push({ state: 'missing', text: 'Where water and sewer enter is a place on the drawing to be confirmed.' }, { state: 'missing', text: 'Vents, cleanouts and drain slopes are not drawn.' });
+  if (w.fixtures.length) needs.plumbing.push({ state: 'missing', text: 'Where water and sewer enter is a place on the drawing to be confirmed.' }, { state: 'missing', text: 'Vents are not drawn. The places of cleanouts and the fall of the drains are proposals, not the plumber’s design.' });
   clash('plumbing', 'P');
   checked('hvac', 'Heating, cooling and air');
   if (hvacPlan(d).units.length) needs.hvac.push({ state: 'missing', text: 'Unit sizes: no load calculation is entered.' });
@@ -260,6 +260,7 @@ export function readiness(i: ReadinessInput): Readiness {
 
   /* code: a rule is met only when a person compared it and the design meets it */
   const rows = codeCheck(d, editionFor(i.permitDate ?? i.now.toISOString().slice(0, 10)), i.reviews ?? {}, facts);
+  if (otherState(d)) needs.code.push({ state: 'missing', text: `The code of ${otherState(d)} is not in this program: Florida’s rules are compared, as a hint.` });
   for (const r of rows) {
     if (r.result === 'none') continue;
     const what = `${r.rule.section}, ${r.rule.topic}`;

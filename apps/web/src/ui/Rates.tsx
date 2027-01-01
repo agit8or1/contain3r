@@ -86,10 +86,10 @@ export function RatesSection() {
 
   return (
     <div className="section" id="rates">
-      <h2>Labour and equipment rates</h2>
+      <h2>Labor and equipment rates</h2>
       <p className="fine">
-        Your own rates for materials without an approved product, labour, equipment, deliveries, fees, tax, overhead, markup and contingency, priced on the takeoff quantities. No
-        rates are filled in for you: a rate without an amount is <i>not priced</i>, never $0. Crew-hours and labour-hours are kept apart: a
+        Your own rates for materials without an approved product, labor, equipment, deliveries, fees, tax, overhead, markup and contingency, priced on the takeoff quantities. No
+        rates are filled in for you: a rate without an amount is <i>not priced</i>, never $0. Crew-hours and labor-hours are kept apart: a
         rate per crew-hour prices crew-hours only.
       </p>
       <div className="row">
@@ -243,9 +243,9 @@ export function RatesSection() {
                         ))}
                       </select>
                       {isLabour && (r.unit === 'hr' || r.unit === 'day') && (
-                        <select aria-label="Per crew-hour or labour-hour" data-role="hour-basis" value={r.hourBasis ?? ''} onChange={(e) => save(r, { hourBasis: (e.target.value || undefined) as RateLine['hourBasis'] })}>
-                          <option value="">choose: crew or labour hour</option>
-                          <option value="labour-hour">per labour-hour (one person)</option>
+                        <select aria-label="Per crew-hour or labor-hour" data-role="hour-basis" value={r.hourBasis ?? ''} onChange={(e) => save(r, { hourBasis: (e.target.value || undefined) as RateLine['hourBasis'] })}>
+                          <option value="">choose: crew or labor hour</option>
+                          <option value="labour-hour">per labor-hour (one person)</option>
                           <option value="crew-hour">per crew-hour (whole crew)</option>
                         </select>
                       )}
@@ -315,7 +315,7 @@ export function RatesSection() {
                               }}
                             />{' '}
                             {i.label} ({fmtQ(i.withWaste)} {i.unit}
-                            {i.unit === 'hr' ? `, ${hourKind(i.itemKey) === 'crew' ? 'crew-hours' : hourKind(i.itemKey) === 'labour' ? 'labour-hours' : 'equipment hours'}` : ''})
+                            {i.unit === 'hr' ? `, ${hourKind(i.itemKey) === 'crew' ? 'crew-hours' : hourKind(i.itemKey) === 'labour' ? 'labor-hours' : 'equipment hours'}` : ''})
                           </label>
                         ))}
                         {!r.items?.length && (
@@ -431,11 +431,11 @@ export function RatesSection() {
       <div className="note" id="rates-summary">
         <div>
           Hours in the takeoff: <b data-role="crew-hours">{fmtQ(sum.hours.crew)}</b> crew-hours, <b data-role="labour-hours">{fmtQ(sum.hours.labour)}</b>{' '}
-          labour-hours, {fmtQ(sum.hours.equipment)} equipment hours{sum.hours.owner > 0 && <>; {fmtQ(sum.hours.owner)} hours your own work</>}.
+          labor-hours, {fmtQ(sum.hours.equipment)} equipment hours{sum.hours.owner > 0 && <>; {fmtQ(sum.hours.owner)} hours your own work</>}.
         </div>
         {sum.unpricedHours.length > 0 && (
           <div className="warn" data-role="unpriced-hours">
-            Not priced: {sum.unpricedHours.map((h) => `${h.label} (${fmtQ(h.hours)} ${h.kind === 'crew' ? 'crew-hours' : h.kind === 'labour' ? 'labour-hours' : h.kind === 'equipment' ? 'equipment hours' : 'hr'})`).join('; ')}.
+            Not priced: {sum.unpricedHours.map((h) => `${h.label} (${fmtQ(h.hours)} ${h.kind === 'crew' ? 'crew-hours' : h.kind === 'labour' ? 'labor-hours' : h.kind === 'equipment' ? 'equipment hours' : 'hr'})`).join('; ')}.
           </div>
         )}
         {ordered.length > 0 && (
@@ -455,7 +455,7 @@ export function RatesSection() {
               <tr>
                 <th>Installed, by trade</th>
                 <th>Materials</th>
-                <th>Labour</th>
+                <th>Labor</th>
                 <th>Equipment</th>
                 <th>Other</th>
                 <th>Installed</th>
@@ -479,7 +479,7 @@ export function RatesSection() {
         )}
         {ordered.length > 0 && (
           <div id="installed-total">
-            Materials {sum.materialsCents === null ? '(run Products and prices)' : money(sum.materialsCents)} + contractors {money(sum.contractorCents)} + labour,
+            Materials {sum.materialsCents === null ? '(run Products and prices)' : money(sum.materialsCents)} + contractors {money(sum.contractorCents)} + labor,
             equipment and other costs {money(sum.labourCents + sum.equipmentCents + sum.otherCents)} + percentages {money(sum.adjustmentCents)} ={' '}
             <b data-role="total">{money(sum.totalCents ?? 0)}</b>{' '}
             <Completeness e={est} />. An estimate unless every line is a quote or a verified price.

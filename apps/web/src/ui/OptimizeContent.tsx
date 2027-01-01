@@ -235,6 +235,7 @@ export function OptimizeContent() {
                   {MEASURE_IDS.map((id) => row(MEASURES[id].label, (m) => measureText(id, m.measures[id], doc.units), id, MEASURES[id].about))}
                   {row('Share of the steel walls cut away', (m) => `${(100 * m.traits.steel.share).toFixed(1)} %`, 'steel-share', 'Of the walls of all containers. An engineer designs every opening.')}
                   {budget !== undefined && row(`Against your budget of ${measureText('cost', budget, doc.units)}`, (m) => budgetText(m.measures.cost, budget), 'budget')}
+                  {row('Kinds of work without a price', (m) => String(m.traits.cost.unpriced.length), 'unpriced', 'They are not in the estimated cost, so the cost of every plan here is higher than its figure. The build plans name them.')}
                   {row('Remaining problems', (m) => (m.problems.critical + m.problems.warning ? `${m.problems.critical} critical, ${m.problems.warning} warnings` : 'none found'), 'problems')}
                   {row('Open for you or a professional', (m) => String(m.problems.open), 'open')}
                   <tr data-role="better">

@@ -143,7 +143,7 @@ import {
   normaliseYawDeg,
   type Tour,
   type Viewpoint,
-  type JoinRemoval,
+  type JoinRemoval, foundationBasis, recorded, upliftBasis
 } from '@contain3r/model/v4';
 import { containerRect, entityRect, freeSpanForRemoval, rotateQ, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
 import { clearProblem, type DeviceEntity, type OpeningClear } from '@contain3r/model/v4';
@@ -2370,13 +2370,14 @@ export function clearRoofing(): Mutation {
 }
 /** Change top-level fields of the roofing design (a sub-object given replaces the old one; null removes it). */
 export function setRoofing(patch: { [K in keyof RoofingDesign]?: RoofingDesign[K] | null }): Mutation {
-  return roofingEdit('Roofing: change', (rf) => {
+  return roofingEdit('Roofing: change', (rf, d) => {
     const r = rf as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(patch)) {
       if (k === 'roofs' || k === 'openings') continue;
       if (v === null || v === undefined) delete r[k];
       else r[k] = JSON.parse(JSON.stringify(v));
     }
+    if (patch.uplift) rf.uplift = recorded(d.roofing!.uplift, patch.uplift, () => upliftBasis({ ...(d as Design), roofing: rf }));
   });
 }
 /** One container's roof changes (configuration, low side, pitch, custom area); null clears them. */
@@ -2457,7 +2458,7 @@ export function clearFoundation(): Mutation {
 }
 /** Change top-level fields of the foundation design (a sub-object given replaces the old one; null removes it). */
 export function setFoundation(patch: { [K in keyof FoundationDesign]?: FoundationDesign[K] | null }): Mutation {
-  return foundationEdit('Foundation: change', (fd) => {
+  return foundationEdit('Foundation: change', (fd, d) => {
     const r = fd as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(patch)) {
       if (k === 'containers') continue;
@@ -2466,6 +2467,7 @@ export function setFoundation(patch: { [K in keyof FoundationDesign]?: Foundatio
         delete r[k];
       } else r[k] = JSON.parse(JSON.stringify(v));
     }
+    if (patch.engineered) fd.engineered = recorded(d.foundation!.engineered, patch.engineered, () => foundationBasis({ ...(d as Design), foundation: fd }));
   });
 }
 /** Enter one condition of the building site, or take it out with null. */

@@ -55,7 +55,7 @@ export const RATE_TAKEOFF_UNIT: Readonly<Record<RateUnit, string | null>> = {
 export type RateGroup = 'materials' | 'labour' | 'equipment' | 'other' | 'owner-materials' | 'adjustment';
 export const RATE_GROUP_LABELS: Readonly<Record<RateGroup, string>> = {
   materials: 'Materials at your own unit prices',
-  labour: 'Labour',
+  labour: 'Labor',
   equipment: 'Equipment',
   other: 'Deliveries, fees and other costs',
   'owner-materials': 'Owner-supplied materials (deducted)',
@@ -65,8 +65,8 @@ export const RATE_GROUP_LABELS: Readonly<Record<RateGroup, string>> = {
 export const RATE_CATEGORIES = {
   container: { label: 'Container purchase', group: 'materials' },
   material: { label: 'Material (your unit price)', group: 'materials' },
-  labour: { label: 'Labour', group: 'labour' },
-  'owner-labour': { label: 'Owner labour (DIY)', group: 'labour' },
+  labour: { label: 'Labor', group: 'labour' },
+  'owner-labour': { label: 'Owner labor (DIY)', group: 'labour' },
   equipment: { label: 'Equipment hire', group: 'equipment' },
   'welding-equipment': { label: 'Welding equipment', group: 'equipment' },
   lift: { label: 'Lifts', group: 'equipment' },
@@ -209,7 +209,7 @@ export const RATE_STATUS_LABELS: Readonly<Record<RateStatus, string>> = {
   'not-priced': 'not priced: enter the rate',
   'no-quantity': 'no quantity: choose takeoff items or enter a quantity',
   'unit-mismatch': 'unit does not match the chosen items',
-  'hour-basis': 'per crew-hour or per labour-hour does not match the chosen hours',
+  'hour-basis': 'per crew-hour or per labor-hour does not match the chosen hours',
   'needs-hours-per-day': 'enter the working hours in a hire day',
   'base-incomplete': 'what the percentage is of is not fully priced',
   covered: 'already in a contractor’s price: not counted',
@@ -481,6 +481,9 @@ export function rateSummary(
     if (r.unit === 'hr' || r.unit === 'day') for (const f of from) pricedHours.add(f.itemKey);
     if (r.diy) {
       for (const f of from) if (f.unit === 'hr') out.hours.owner += f.quantity;
+      // hours typed by hand belong to no item of the takeoff
+      if (!from.length && r.unit === 'hr') out.hours.owner += qty;
+      if (!from.length && r.unit === 'day' && r.hoursPerDay) out.hours.owner += qty * r.hoursPerDay;
       base.ownerValueCents = typeof r.rateCents === 'number' ? Math.round(qty * r.rateCents) : null;
       if (base.ownerValueCents !== null) out.ownerValueCents += base.ownerValueCents;
       base.costCents = 0;
@@ -602,7 +605,7 @@ export function rateSummary(
     if (pricedHours.has(it.itemKey)) continue;
     const twin = k === 'crew' ? `labor.${it.itemKey.slice(5)}` : k === 'labour' ? `crew.${it.itemKey.slice(6)}` : null;
     if (twin && pricedHours.has(twin)) continue;
-    if (twin && k === 'crew' && byKey.has(twin)) continue; // listed once, as its labour-hours
+    if (twin && k === 'crew' && byKey.has(twin)) continue; // listed once, as its labor-hours
     out.unpricedHours.push({ itemKey: it.itemKey, label: it.label, hours: it.withWaste, kind: k });
   }
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -851,7 +854,7 @@ export function rateLineProblem(r: RateLine): string | null {
   if (r.unit === 'percent' && r.items?.length) return 'a percentage does not take takeoff items';
   if (r.replaces && r.replaces === r.id) return 'a line cannot replace itself';
   if (RATE_CATEGORIES[r.category].group === 'materials' && (r.unit === 'percent' || r.unit === 'hr' || r.unit === 'day')) return 'a material price is per quantity or a fixed amount, not per hour or a percentage';
-  if (r.diy && RATE_CATEGORIES[r.category].group !== 'labour') return 'only labour can be your own work (DIY)';
-  if (r.category === 'owner-labour' && !r.diy) return 'owner labour is your own work (DIY)';
+  if (r.diy && RATE_CATEGORIES[r.category].group !== 'labour') return 'only labor can be your own work (DIY)';
+  if (r.category === 'owner-labour' && !r.diy) return 'owner labor is your own work (DIY)';
   return null;
 }

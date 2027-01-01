@@ -14,6 +14,8 @@ const UPRIGHT = /^(fridge|stove|dishwasher|washer|dryer|waterHeater|hvac)$/;
 /** replaced within the life of the house */
 const EQUIPMENT = /^(fridge|stove|dishwasher|washer|dryer|waterHeater|hvac)$/;
 const TURNED = /^(sofa|loveseat|armchair|diningTable|desk|dresser|pantry|bookshelf|vanity|bathtub|tubFreestanding|filingCab|tvStand)/;
+/** large, and nothing is known here of how it is packed: some come in parts, some in one piece */
+const ASK = /^(theater|shower|counter|island)/;
 /** tilted through a door, a seat passes where a box of its size does not: about this much of its depth and height */
 const SEAT = /^(sofa|loveseat|armchair)/;
 const TILTED = 0.85;
@@ -37,7 +39,7 @@ export function carryWays(type: FurnitureType, own: PackedSize | null = null): C
 
 const waysOf = (e: FurnitureEntity) => carryWays(e.type, packedOf(e));
 
-export type DeliveryState = 'fits' | 'up' | 'lift' | 'tight' | 'before-fittings' | 'before-walls' | 'no' | 'stairs';
+export type DeliveryState = 'fits' | 'up' | 'lift' | 'tight' | 'before-fittings' | 'before-walls' | 'no' | 'stairs' | 'ask';
 export const DELIVERY_STATES: Readonly<Record<DeliveryState, string>> = {
   no: 'Does not go in',
   lift: 'Not up the stairs in one piece',
@@ -45,6 +47,7 @@ export const DELIVERY_STATES: Readonly<Record<DeliveryState, string>> = {
   'before-fittings': 'Only before cabinets and fixtures are fitted',
   tight: 'Too close to tell: measure it',
   stairs: 'On another floor without a flight up to it: not checked',
+  ask: 'Not checked: how it is packed is not known',
   up: 'Goes up the stairs by the drawing: measure between the handrails',
   fits: 'Goes in, at the size of the library or the one entered',
 };
@@ -63,7 +66,7 @@ export function* delivering(d: Design): Generator<string, DeliveryRow[]> {
   const facts = designFacts(d);
   const rooms = facts.rooms;
   const ground = d.levels[0]?.id;
-  const items = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && waysOf(e).length > 0 && rooms.some((r) => r.furniture.some((q) => q.id === e.id)));
+  const items = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && (waysOf(e).length > 0 || ASK.test(e.type)) && rooms.some((r) => r.furniture.some((q) => q.id === e.id)));
   // like things one after another: they share the search
   items.sort((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id));
   const out: DeliveryRow[] = [];
@@ -73,6 +76,10 @@ export function* delivering(d: Design): Generator<string, DeliveryRow[]> {
     const room = rooms.find((r) => r.furniture.some((q) => q.id === e.id))!.name;
     yield `${label}, ${room}`;
     const row = (state: DeliveryState, how: CarryWay | null) => out.push({ id: e.id, label, room, levelId: e.levelId, state, how: how?.how ?? null, text: say(d, e, state, how) });
+    if (!waysOf(e).length) {
+      row('ask', null);
+      continue;
+    }
     if (!floors.has(e.levelId)) floors.set(e.levelId, e.levelId === ground ? deliveries(d, ground) : upstairs(facts, e.levelId));
     const ways = floors.get(e.levelId)!;
     if (!ways) {
@@ -208,6 +215,8 @@ function say(d: Design, e: FurnitureEntity, state: DeliveryState, way: CarryWay 
       return `Passes the rooms and the flight ${way!.how} (${size}). Handrails are not drawn and take some of the width: measure between them${own ? '' : ', and the product in its box'}.`;
     case 'lift':
       return `The flight, or the way to it, does not take it in one piece (${size}). ${EQUIPMENT.test(e.type) ? 'Choose a smaller one, or plan how it is lifted in from outside, now and when it is replaced.' : 'Choose one that comes in parts, or lift it in from outside through a door or window large enough: that is not checked here.'}`;
+    case 'ask':
+      return `Some come in parts and some in one piece (${size} put together). Take the largest package from the data sheet and enter it: then the way in is checked.`;
     case 'stairs':
       return 'No flight is drawn up to this floor. Lifting it in from outside is not checked by this program.';
   }

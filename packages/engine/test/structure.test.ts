@@ -139,7 +139,7 @@ describe('welding: quantities only from the connection detail or an explicit all
     expect(conn('weld.segments').map((r) => r.required)).toEqual([16]);
   });
 
-  it('consumables and hours: wire 8 × 0.05 = 0.4 lb, gas 8 cf, 8 ÷ 4 = 2 crew-hours (4 labour-hours), prep 8 × 0.25 = 2 hr, discs 2, repair 4 sf, 8 joints inspected', () => {
+  it('consumables and hours: wire 8 × 0.05 = 0.4 lb, gas 8 cf, 8 ÷ 4 = 2 crew-hours (4 labor-hours), prep 8 × 0.25 = 2 hr, discs 2, repair 4 sf, 8 joints inspected', () => {
     expect(conn('welding.wire')[0]!.required).toBeCloseTo(0.4, 9);
     expect(conn('welding.shielding-gas')[0]!.required).toBe(8);
     expect(conn('crew.welding')[0]!.required).toBe(2);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MARKET_AVERAGES, SAMPLE_DESIGNS, defaultAllowances, emptyDesign, sampleDesign, starterFoundation, validateDesign, type Design } from '@contain3r/model/v4';
+import { MARKET_AVERAGES, SAMPLE_DESIGNS, defaultAllowances, emptyDesign, sampleDesign, starterFoundation, validateDesign, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import { openingNeighbour } from '@contain3r/geometry';
 import { computeTakeoffV2, plumbingPlan, projectEstimate, withElectrical, withHvac } from '@contain3r/engine';
 import { EditorStore, resetAllowances, setAllowanceRate } from '@contain3r/editor-core';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, wallRemovedRate } from '../src/cost-averages.js';
@@ -13,6 +14,16 @@ const two = (): Design => {
   d.entities.a = { id: 'a', levelId, kind: 'container', spec: '40std', cx: 0, cy: 0, rot: 0 };
   d.entities.b = { id: 'b', levelId, kind: 'container', spec: '40std', cx: 0, cy: 6000, rot: 0 };
   return d;
+};
+
+/** steel walls cut: an opening between two containers goes through both */
+const cuts = (d: Design) => {
+  const boxes = Object.values(d.entities).filter((e): e is ContainerEntity => e.kind === 'container');
+  return Object.values(d.entities).reduce((n, e) => {
+    if (e.kind === 'join') return n + (e.removal && e.removal.widthMm <= 2438 ? 2 : 0);
+    const host = e.kind === 'opening' && e.hostId !== null ? d.entities[e.hostId] : undefined;
+    return n + (e.kind === 'opening' && host?.kind === 'container' ? (openingNeighbour(e, host, boxes) ? 2 : 1) : 0);
+  }, 0);
 };
 
 describe('estimated cost in the build plans', () => {
@@ -36,7 +47,7 @@ describe('estimated cost in the build plans', () => {
     const n = (f: (e: Design['entities'][string]) => boolean) => Object.values(d.entities).filter(f).length;
     expect(q['plan.toilet']).toBe(n((e) => e.kind === 'furniture' && e.type === 'toilet'));
     expect(q['plan.zoneFirst']! + q['plan.zoneNext']!).toBe(n((e) => e.kind === 'device' && e.type === 'miniSplit'));
-    expect((q['plan.cutDoor'] ?? 0) + (q['plan.cutWindow'] ?? 0) + (q['plan.cutLarge'] ?? 0)).toBe(n((e) => (e.kind === 'opening' && e.hostId !== null && d.entities[e.hostId]?.kind === 'container') || (e.kind === 'join' && !!e.removal)));
+    expect((q['plan.cutDoor'] ?? 0) + (q['plan.cutWindow'] ?? 0) + (q['plan.cutLarge'] ?? 0)).toBe(cuts(d));
     expect(q['plan.wiring']).toBe(q['finish.interior']);
     // doors in interior walls are not priced as exterior doors, and none is left out or counted twice
     const doors = (host: string) => n((e) => e.kind === 'opening' && e.type === 'door' && e.hostId !== null && d.entities[e.hostId]?.kind === host);
@@ -217,7 +228,7 @@ it('an opening between containers wider than 8 ft costs what a removed wall cost
   };
   const [walls, large] = n(null) as [number, number];
   expect(n(5000)).toEqual([walls, large]);
-  expect(n(1829)).toEqual([walls - 1, large + 1]);
+  expect(n(1829)).toEqual([walls - 1, large + 2]);
 });
 
 it('a removed wall is priced by its length, not all at one sum (brief of 2026-12-31, section 21)', () => {
@@ -298,5 +309,39 @@ describe('prices of a region (directive 2026-12-27 part 2, section 16.10)', () =
   it('is kept when saved', () => {
     const v = validateDesign(JSON.parse(JSON.stringify(at(90))));
     expect(v.ok && v.design.conditions?.costIndexPct?.value).toBe(90);
+  });
+});
+
+describe('the total and what stands at the lot (directive of 2026-12-31, sections 22 and 24)', () => {
+  const lot = (c: Record<string, string>) => {
+    const d = home();
+    const cost = planCost({ ...d, conditions: { ...d.conditions, ...Object.fromEntries(Object.entries(c).map(([k, value]) => [k, { value, source: 'own' as const }])) } });
+    return { ...cost, keys: cost.rows.map((r) => r.key), missing: cost.excluded.map((x) => x.label) };
+  };
+  it('a well, a septic system and a home off the grid pay for no city connection, and are said to have no price', () => {
+    const c = lot({ waterSupply: 'Well', sewer: 'Septic system', power: 'Off grid' });
+    for (const k of ['plan.waterService', 'plan.sewerService', 'plan.electricService']) expect(c.keys).not.toContain(k);
+    expect(c.missing).toEqual(expect.arrayContaining(['Well, pump and pressure tank', 'Septic system', 'Electricity without the grid']));
+  });
+  it('a main that has to be brought there is in the total as far as the connection, and the way to it is named', () => {
+    const c = lot({ waterSupply: 'Public, to be extended', sewer: 'None yet', power: 'To be extended' });
+    expect(c.keys).toEqual(expect.arrayContaining(['plan.waterService', 'plan.sewerService', 'plan.electricService']));
+    expect(c.missing).toEqual(expect.arrayContaining(['Bringing city water to the lot', 'Bringing the city sewer to the lot', 'Bringing electricity to the lot']));
+  });
+  it('what is entered is no assumption, and what is not entered is called one', () => {
+    const label = (c: ReturnType<typeof lot>) => c.rows.find((r) => r.key === 'plan.waterService')!.label;
+    expect(label(lot({}))).toMatch(/assumed/);
+    expect(label(lot({ waterSupply: 'Public, at the lot' }))).not.toMatch(/assumed/);
+  });
+  it('site services while it is built, insurance and the loan are named as missing', () => {
+    expect(lot({}).missing).toEqual(expect.arrayContaining(['Power, water, toilet and fence while it is built', 'Insurance during the work, and the cost of a loan']));
+  });
+  it('a wide cut-out between containers costs what the same opening in a removed wall costs', () => {
+    const d = two();
+    (d.entities.b as ContainerEntity).cy = 2438;
+    const wide = (widthMm: number) => planCost({ ...d, entities: { ...d.entities, o: { id: 'o', kind: 'opening', type: 'cutout', levelId: (d.entities.a as ContainerEntity).levelId, hostId: 'a', side: 'S', offsetMm: 6000, widthMm, heightMm: 2032, sillMm: 0 } as never } }).rows.filter((r) => /^plan\.(cut|wallRemoved)/.test(r.key)).map((r) => [r.key, r.quantity]);
+    expect(wide(3000)).toEqual([['plan.wallRemoved', 1]]);
+    expect(wide(1829)).toEqual([['plan.cutLarge', 2]]);
+    expect(wide(900)).toEqual([['plan.cutDoor', 2]]);
   });
 });

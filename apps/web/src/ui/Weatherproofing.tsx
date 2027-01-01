@@ -226,7 +226,7 @@ export function WeatherproofingSection() {
           <JointEditor key={k} kind={k} seal={wp.joints[k] ?? { enabled: false }} measured={measured(k)} onSave={(n) => run(setJointSeal(k, n))} />
         ))}
       </div>
-      <p className="fine">Labour and installed prices: rates per linear foot, square foot or item in the rate library.</p>
+      <p className="fine">Labor and installed prices: rates per linear foot, square foot or item in the rate library.</p>
 
       <h3>Sealant products</h3>
       <div id="wp-sealants">

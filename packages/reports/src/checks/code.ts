@@ -230,7 +230,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       const said = (mm: number) => (mm >= LOOK_MM ? `${len(LOOK_MM)} or more` : len(mm));
       return ([['foot', q.footMm], ['head', q.topMm]] as const).map(([end, mm]) => ({ text: `${s.label}: ${said(mm)} of free floor straight ahead at its ${end}, over its width`, ids: [s.e.id], ok: (p: Record<string, number>) => mm + TOL >= p.minIn! * IN }));
     }),
-    handrail: () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers; ${s.e.railMm === undefined ? 'no handrail is entered' : `handrail ${len(s.e.railMm)} above the steps`}`, ids: [s.e.id], ok: (p) => (s.g.risers < p.risers! || s.e.railMm !== undefined ? true : null) })),
+    handrail: () => stairs.map((s) => ({ text: `${s.label}: ${s.g.risers} risers; ${s.e.railMm === undefined ? 'no handrail is entered' : `handrail ${len(s.e.railMm)} above the steps; the height a code asks for is not compared here`}`, ids: [s.e.id], ok: (p) => (s.g.risers < p.risers! || s.e.railMm !== undefined ? true : null) })),
     guards: () => all.flatMap((e) => (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && e.type !== 'framedFloor' && e.levelId !== ground ? [{ text: `${OUTDOOR_DEFS[e.type].label}, ${f.levelName(e.levelId)}: ${e.guardMm === undefined ? 'no height of its guard is entered' : `guard ${len(e.guardMm)} high`}`, ids: [e.id], ok: (p: Record<string, number>) => (e.guardMm === undefined ? null : e.guardMm + TOL >= p.minIn! * IN) }] : [])),
     smoke: () => {
       const has = (r: RoomFacts) => r.devices.some((e) => e.type === 'smokeAlarm');
@@ -249,10 +249,11 @@ function measures(f: Facts): Record<string, () => Measure[]> {
       const gas = uses.filter((u) => d.energy?.[u] === 'gas').map((u) => ENERGY_USES[u].toLowerCase());
       const open = uses.filter((u) => !d.energy?.[u]).map((u) => ENERGY_USES[u].toLowerCase());
       const burns = gas.length ? `gas is chosen for: ${gas.join(', ')}` : open.length ? `electric or gas is not chosen for: ${open.join(', ')}` : 'no appliance in the design burns fuel';
+      const garage = Object.values(d.spaces ?? {}).some((t) => t.sort === 'garage');
       return bedrooms.map((r) => {
         const near = Math.min(...all.flatMap((e) => (e.kind === 'device' && e.type === 'smokeAlarm' && e.levelId === r.room.levelId ? r.room.rects.map((q) => Math.hypot(Math.max(q.minX - e.cx, 0, e.cx - q.maxX), Math.max(q.minY - e.cy, 0, e.cy - q.maxY))) : [])));
         const alarm = near === Infinity ? 'no smoke and CO alarm on this floor' : near < 1 ? 'smoke and CO alarm in the room' : `nearest smoke and CO alarm ${len(near)} away`;
-        return { text: `${r.name}: ${alarm}; ${burns}. A fireplace or an attached garage is not in the design`, ok: (p) => (near <= p.withinFt! * 304.8 ? true : gas.length ? false : null) };
+        return { text: `${r.name}: ${alarm}; ${burns}. ${garage ? 'A room is named a garage: one attached to the home asks for the alarm' : 'No garage or fireplace is in the design'}`, ok: (p) => (near <= p.withinFt! * 304.8 ? true : gas.length || garage ? false : null) };
       });
     },
     'toilet-side': () => around.map((t) => ({ text: `${t.r.name}: ${len(t.sideMm)} from the middle to the nearest side`, ids: [t.e.id], ok: (p) => t.sideMm + TOL >= p.minIn! * IN })),
@@ -320,10 +321,21 @@ export const storiesOf = (d: Design) => d.levels.filter((l) => Object.values(d.e
 /** whether this code is for a building like this one, before any of its rules is looked at */
 export const packApplies = (d: Design, pack: Pick<RulePack, 'code'>) => !/Residential/.test(pack.code) || storiesOf(d) <= RESIDENTIAL_STORIES;
 
+const STATES = 'Alabama AL,Alaska AK,Arizona AZ,Arkansas AR,California CA,Colorado CO,Connecticut CT,Delaware DE,Georgia GA,Hawaii HI,Idaho ID,Illinois IL,Indiana IN,Iowa IA,Kansas KS,Kentucky KY,Louisiana LA,Maine ME,Maryland MD,Massachusetts MA,Michigan MI,Minnesota MN,Mississippi MS,Missouri MO,Montana MT,Nebraska NE,Nevada NV,New Hampshire NH,New Jersey NJ,New Mexico NM,New York NY,North Carolina NC,North Dakota ND,Ohio OH,Oklahoma OK,Oregon OR,Pennsylvania PA,Rhode Island RI,South Carolina SC,South Dakota SD,Tennessee TN,Texas TX,Utah UT,Vermont VT,Virginia VA,Washington WA,West Virginia WV,Wisconsin WI,Wyoming WY'
+  .split(',').map((x) => [x.slice(0, -3), x.slice(-2)] as const);
+/** The state the entered location ends with, when it is another than Florida; null when it is Florida, not entered or not understood. */
+export function otherState(d: Design): string | null {
+  const said = String(d.conditions?.location?.value ?? '').replace(/\([^)]*\)/g, '').replace(/,?\s*(USA?|United States)\.?\s*$/i, '').replace(/\s+\d{5}(-\d{4})?\s*$/, '').trim();
+  const last = said.split(',').at(-1)!.trim();
+  return STATES.find(([name, code]) => last.toLowerCase() === name.toLowerCase() || last === code || (said === last && said.endsWith(` ${code}`)))?.[0] ?? null;
+}
+
 export function codeCheck(d: Design, pack: RulePack, reviews: RuleReviews = {}, facts: Facts = designFacts(d)): CodeRow[] {
   const m = measures(facts);
   const containers = Object.values(d.entities).filter((e) => e.kind === 'container').length;
   const applies = packApplies(d, pack);
+  // another state's code may be the same or not: a comparison with Florida's is a hint there, and no result
+  const elsewhere = pack.jurisdiction === 'US-FL' && otherState(d) !== null;
   return pack.rules.map((rule): CodeRow => {
     const review = reviewOf(pack, rule, reviews);
     const found = m[rule.id]?.() ?? [];
@@ -333,7 +345,7 @@ export function codeCheck(d: Design, pack: RulePack, reviews: RuleReviews = {}, 
     const open = BY_PRODUCT.has(rule.id) ? 'product' : 'unknown';
     // a draft rule gives no result: how it looks is said apart, as provisional
     const screening: Screening | null = review || !oks.length ? null : oks.includes(false) ? 'short' : oks.includes(null) ? (open === 'product' ? 'product' : 'open') : 'enough';
-    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? open : rule.automation === 'automated' ? 'meets' : 'confirm';
+    const result: CodeResult = outside && found.length ? 'outside' : !found.length ? 'none' : !review ? 'compare' : oks.includes(false) ? 'below' : oks.includes(null) ? open : rule.automation === 'automated' && !elsewhere ? 'meets' : 'confirm';
     return { rule, review, result, screening, measured: found.map((x, i) => ({ text: x.text, ...(x.ids ? { ids: x.ids } : {}), ...(oks[i] === false ? (review ? { below: true } : { short: true }) : {}) })) };
   });
 }

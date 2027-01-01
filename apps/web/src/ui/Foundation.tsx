@@ -22,6 +22,8 @@ import {
   formatLength,
   type ConcreteRuns,
   type FoundationDesign,
+  RECORD_NOTES,
+  foundationRecord,
 } from '@contain3r/model/v4';
 import { clearFoundation, setFoundation, setFoundationContainer, startFoundation } from '@contain3r/editor-core';
 import { foundationSurvey, foundationWarnings } from '@contain3r/engine';
@@ -49,6 +51,7 @@ export function FoundationSection() {
     const r = ed.run(m);
     setErr(r.ok ? null : `Not changed: ${r.error}`);
   };
+  const record = foundationRecord(doc);
   const survey = useMemo(() => foundationSurvey(doc), [doc]);
   const warnings = useMemo(() => foundationWarnings(doc), [doc]);
   const u = doc.units;
@@ -103,6 +106,14 @@ export function FoundationSection() {
           <input aria-label="Foundation engineering reference" maxLength={300} defaultValue={fd.engineered?.reference ?? ''} key={`fr${fd.engineered?.reference}`} onBlur={(e) => (e.target.value.trim() || undefined) !== fd.engineered?.reference && set({ engineered: patch(fd.engineered ?? { documented: false }, { reference: e.target.value.trim() || undefined }) })} />
         </label>
       </div>
+      {RECORD_NOTES[record] && (
+        <p className="note warn" id="fd-record">
+          {RECORD_NOTES[record]}{' '}
+          <button className="btn small" id="btn-fd-record" onClick={() => set({ engineered: { documented: true, ...(fd.engineered?.reference ? { reference: fd.engineered.reference } : {}) } })}>
+            The document applies to the design as it is now
+          </button>
+        </p>
+      )}
       <p className="fine" id="fd-summary">
         {survey.ground.length} container(s) on the ground: {survey.supports} support point(s) ({survey.corners} corner, {survey.intermediate} intermediate, {survey.extra} extra). Outline{' '}
         {formatLength(survey.outlineFt * FT, u)}, footprint {formatArea(survey.footSf * SF, u)}

@@ -1,6 +1,6 @@
 /**
  * Which floor is heated and cooled, by what is drawn (owner's directive of 2026-12-31, section 12). A container that is
- * insulated is inside the thermal envelope; that says nothing about whether a unit serves the room. Six states, kept
+ * insulated is inside the thermal envelope; that says nothing about whether a unit serves the room. Five states, kept
  * apart, that add up to the finished floor. A door is taken as closed: air that only comes through it is not counted.
  */
 import { type Design, type OpeningEntity } from '@contain3r/model/v4';
@@ -70,7 +70,8 @@ function look(d: Design): ServedFloor {
   const rooms = known.map((room) => {
     const state: AirState = !room.conditioned ? 'unheated' : own.has(room) ? 'direct' : !own.size ? 'undecided' : back.has(room) ? 'indirect' : 'unserved';
     total[state] += room.usableMm2;
-    byLevel.get(room.levelId)![state] += room.usableMm2;
+    const floor = byLevel.get(room.levelId);
+    if (floor) floor[state] += room.usableMm2;
     return { room, state };
   });
   return { rooms, total, byLevel, thermalMm2: total.direct + total.indirect + total.unserved + total.undecided };

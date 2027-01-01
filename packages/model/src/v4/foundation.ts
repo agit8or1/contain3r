@@ -15,6 +15,7 @@
  * wind, flood and frost depth are site facts Contain3r does not have.
  */
 import * as z from 'zod/mini';
+import type { EngineeredRecord } from './approvals.js';
 
 export const FOUNDATION_SYSTEMS = ['piers', 'continuous-footing', 'slab', 'grade-beams', 'piles'] as const;
 export type FoundationSystem = (typeof FOUNDATION_SYSTEMS)[number];
@@ -119,7 +120,7 @@ export interface FoundationDesign {
   moisture?: { groundCover: boolean; rollSf?: number };
   pest?: { treatment: PestTreatment };
   /** the foundation is engineered (drawings and calculations for this site) */
-  engineered?: { documented: boolean; reference?: string };
+  engineered?: EngineeredRecord;
 }
 
 /** The design a project starts from: a choice to review; sizes are left out on purpose. */
@@ -204,7 +205,7 @@ export const foundationDesignSchema = z.object({
   bridges: z.optional(z.object({ enabled: z.boolean(), material: z.enum(BRIDGE_MATERIALS), widthIn: z.optional(pos(120)), plateLbSf: z.optional(pos(1000)) })),
   moisture: z.optional(z.object({ groundCover: z.boolean(), rollSf: z.optional(pos(100000)) })),
   pest: z.optional(z.object({ treatment: z.enum(PEST_TREATMENTS) })),
-  engineered: z.optional(z.object({ documented: z.boolean(), reference: z.optional(txt(300)) })),
+  engineered: z.optional(z.object({ documented: z.boolean(), reference: z.optional(txt(300)), fingerprint: z.optional(txt(80)) })),
 });
 
 /** A rule the schema cannot state; null when consistent. */

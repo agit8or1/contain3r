@@ -72,7 +72,7 @@ export function stepsOf({ design: d, check, optimized, plans }: StepInput): Step
     optimize: before(optimized ? { state: 'done', now: 'Other plans were made for this design.' } : { state: 'skip', now: 'Not looked for since this page was opened.' }),
     compare: before(kept ? { state: 'done', now: `${count(kept, 'version')} kept beside the design.` } : { state: 'skip', now: 'No other version is kept.' }),
     selections: before(open.length ? { state: 'next', now: `${chosen.length ? `Chosen: ${list(chosen)}. ` : ''}Open: ${list(open)}.` } : { state: 'done', now: 'Insulation, foundation, roof and sealing are chosen.' }),
-    costs: before(own ? { state: 'done', now: 'A budget is entered; the dashboard compares it with the estimate.' } : { state: 'next', now: 'No budget is entered.' }),
+    costs: before(own ? { state: 'done', now: 'A budget is entered; the dashboard compares it with what has a price. Read there what has none.' } : { state: 'next', now: 'No budget is entered.' }),
     quality: before(!plans ? { state: 'wait', now: 'Make the plans first.' } : !plans.current ? { state: 'again', now: 'The plans no longer show the design.' } : plans.wrong === null ? { state: 'next', now: 'The program did not look this file over: look through it yourself.' } : plans.wrong ? { state: 'next', now: `${count(plans.wrong, 'point')} in ${plans.file} did not agree with the design.` } : { state: 'done', now: 'The program found no difference between the file and the design.' }),
     plans: before(!plans ? { state: 'next', now: 'None were made on this device.' } : plans.current ? { state: 'done', now: `${plans.file} shows the design as it is now.` } : { state: 'again', now: `${plans.file} was made before the last changes.` }),
   };

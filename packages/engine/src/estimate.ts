@@ -440,7 +440,7 @@ export function projectEstimate({ doc: input, takeoff, prices, now, rooms: given
       unit: '',
       status: has ? 'priced' : 'unpriced',
       repriced: false,
-      how: [has ? `${c.basis === 'quote' ? 'Written quote' : 'Your estimate'} ${usd(cents)}${c.includesMaterials ? ', materials included' : ', labour only'}` : 'Not priced: contractor included without a price.'],
+      how: [has ? `${c.basis === 'quote' ? 'Written quote' : 'Your estimate'} ${usd(cents)}${c.includesMaterials ? ', materials included' : ', labor only'}` : 'Not priced: contractor included without a price.'],
       gaps: 0,
     });
   }
@@ -550,7 +550,7 @@ function missingInfo(doc: Design, e: ProjectEstimate, t: TakeoffV2, prices: Pric
   if (rl.length) add('rates', 'warning', `${plural(rl.length, 'rate line')} not counted: ${listed(rl.map((u) => `${u.label} (${u.why})`))}.`, 'rates');
   if (cs.includedUnpriced) add('contractors', 'warning', `${plural(cs.includedUnpriced, 'included contractor')} without a price.`, 'contractors');
   if (cs.expired) add('expired', 'warning', `${plural(cs.expired, 'contractor quote')} past the expiry date.`, 'contractors');
-  if (cs.doubleCounted || e.rates.doubleCharge) add('double', 'warning', 'A contractor’s price may repeat materials or labour counted elsewhere: see the lines marked there.', cs.doubleCounted ? 'contractors' : 'rates');
+  if (cs.doubleCounted || e.rates.doubleCharge) add('double', 'warning', 'A contractor’s price may repeat materials or labor counted elsewhere: see the lines marked there.', cs.doubleCounted ? 'contractors' : 'rates');
   if (t.gaps) add('gaps', 'warning', `${plural(t.gaps, 'takeoff line')} without a quantity (missing specifications).`, 'takeoff2');
   const eng = e.engineering.items.length + e.engineering.flags.length;
   if (eng) add('engineering', 'warning', `Engineering outstanding: ${plural(e.engineering.items.length, 'preliminary quantity').replace('quantitys', 'quantities')}, ${plural(e.engineering.flags.length, 'open structural point')}.`, 'structure');
@@ -700,7 +700,7 @@ export const CHANGE_GROUP_LABELS: Readonly<Record<ChangeGroup, string>> = {
   materials: 'Materials',
   steel: 'Steel reinforcement',
   fabrication: 'Welding and fabrication',
-  labour: 'Labour and equipment',
+  labour: 'Labor and equipment',
   envelope: 'Insulation, roofing and waterproofing',
   other: 'Contractors, fees, tax and contingency',
 };

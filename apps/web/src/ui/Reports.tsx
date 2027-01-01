@@ -5,6 +5,7 @@
  * and rendered to PDF, Word (DOCX), Excel (XLSX) or CSV. Files are downloaded only: nothing is
  * sent to suppliers or ordered.
  */
+import type { Design } from '@contain3r/model/v4';
 import { useState } from 'react';
 import { deliveredCost, type MatchResult } from '@contain3r/catalog';
 import {
@@ -35,14 +36,16 @@ import { madeBy } from '../version';
 import { useStore, useUi } from './hooks';
 
 type Format = 'pdf' | 'docx' | 'xlsx' | 'csv';
-type Kind = 'project' | 'construction' | 'quote' | 'bom' | 'list' | 'rfq';
+type Kind = 'comparison' | 'project' | 'construction' | 'quote' | 'bom' | 'list' | 'rfq';
 const MIME: Record<Format, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   csv: 'text/csv;charset=utf-8',
 };
-const KIND_FILE: Record<Kind, string> = { project: 'project-report', construction: 'construction-schedules', quote: 'quote-request', bom: 'bom', list: 'shopping-list', rfq: 'rfq' };
+/** versions beside this design in one comparison */
+const MOST_VERSIONS = 4;
+const KIND_FILE: Record<Kind, string> = { comparison: 'design-comparison', project: 'project-report', construction: 'construction-schedules', quote: 'quote-request', bom: 'bom', list: 'shopping-list', rfq: 'rfq' };
 
 /** A table without its tick-box columns (CSV has nothing to tick). */
 function withoutChecks(t: Table): Table {
@@ -66,6 +69,10 @@ export function ReportsSection() {
   const [busy, setBusy] = useState<Format | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [last, setLast] = useState<string | null>(null);
+  const versions = Object.values(s.doc.alternatives ?? {}).sort((x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id));
+  const [without, setWithout] = useState<string[]>([]);
+  // more columns than this cannot be read on a page
+  const chosen = versions.map((v) => v.id).filter((id) => !without.includes(id)).slice(0, MOST_VERSIONS);
   const t = derived.takeoff2;
   const items = t.items.filter((i) => i.withWaste > 0 || i.gaps > 0);
   const stale = m !== null && m.designRevision !== t.designRevision;
@@ -77,13 +84,15 @@ export function ReportsSection() {
   const pickedSupplier = suppliers.some((x) => x.supplierId === supplier) ? supplier : '';
 
   const build = async (): Promise<{ doc: ReportDoc; drawings: ProjectDrawings | null }> => {
-    const { bomReport, constructionReport, projectReport, quoteRequest, shoppingReport } = await loadReports();
+    const { bomReport, comparisonReport, constructionReport, projectReport, quoteRequest, shoppingReport } = await loadReports();
     const at = new Date();
     const project = {
       name: s.doc.name || 'Untitled design',
       revision: t.designRevision,
       ...madeBy(ui.deployment),
     };
+    if (kind === 'comparison')
+      return { doc: comparisonReport({ project, at, plans: [{ name: 'This design', design: s.doc }, ...versions.filter((v) => chosen.includes(v.id)).map((v) => ({ name: v.name, design: v.design as Design }))] }), drawings: null };
     if (kind === 'quote') return { doc: quoteRequest({ project, at, takeoff: t }, pickedTrade), drawings: null };
     if (kind === 'construction') {
       const doc = constructionReport({ project, at, doc: s.doc, takeoff: t, prices: priceBook(m), alternatives: Object.values(s.doc.alternatives ?? {}) }, { prices, sections: cparts });
@@ -197,6 +206,7 @@ export function ReportsSection() {
           <select className="input" id="report-kind" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
             <option value="project">Complete project report</option>
             <option value="construction">Construction schedules for contractors</option>
+            <option value="comparison">Design comparison</option>
             <option value="quote">Quote request for a trade</option>
             <option value="bom">Bill of materials</option>
             <option value="list">Shopping list per supplier</option>
@@ -242,7 +252,7 @@ export function ReportsSection() {
               ))}
             </select>
           </label>
-        ) : kind === 'construction' ? null : (
+        ) : kind === 'construction' || kind === 'comparison' ? null : (
           <label className="fine">
             Supplier{' '}
             <select
@@ -291,6 +301,16 @@ export function ReportsSection() {
           ))}
         </fieldset>
       )}
+      {kind === 'comparison' && versions.length > 0 && (
+        <fieldset className="row" id="report-versions" style={{ flexWrap: 'wrap', border: 0, padding: 0, margin: 0 }}>
+          <legend className="fine">Compared with this design</legend>
+          {versions.map((v) => (
+            <label key={v.id} className="check fine">
+              <input type="checkbox" data-version={v.id} checked={chosen.includes(v.id)} disabled={!chosen.includes(v.id) && chosen.length >= MOST_VERSIONS} onChange={(e) => setWithout((xs) => (e.target.checked ? xs.filter((x) => x !== v.id) : [...xs, v.id]))} /> {v.name}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {kind === 'construction' && (
         <fieldset className="row" id="report-cparts" style={{ flexWrap: 'wrap', border: 0, padding: 0, margin: 0 }}>
           <legend className="fine">Sections</legend>
@@ -309,7 +329,11 @@ export function ReportsSection() {
         </fieldset>
       )}
       <p className="fine">
-        {kind === 'construction'
+        {kind === 'comparison'
+          ? versions.length
+            ? 'Areas, rooms, steel, services, cost and open points of each version, with the difference from this design. What is not known is named.'
+            : 'There is no other version yet. Keep one under Try changes and compare alternatives, or from Optimize Design.'
+          : kind === 'construction'
           ? `Schedules from revision ${t.designRevision}. Structural work without an approved, current engineering document is listed apart as unresolved, never as ready to fabricate.`
           : kind === 'quote'
             ? 'Quantities for one trade with blank price columns, and no prices of yours. You send it yourself; the app sends nothing.'
@@ -321,7 +345,7 @@ export function ReportsSection() {
               ? 'What to buy from each supplier: packs, SKU, a link (QR code in the PDF), and boxes to tick when purchased and received. Nothing is ordered.'
               : 'The approved lines for each supplier without any price, with blank columns for their price, availability and lead time. You send it yourself; the app sends nothing.'}
       </p>
-      {!m && (
+      {!m && kind !== 'comparison' && (
         <p className="fine" id="reports-note">
           {needsProducts
             ? 'Check products under Products and prices first: shopping lists and requests for quotation list approved products.'
@@ -330,7 +354,7 @@ export function ReportsSection() {
               : `Products have not been checked in this session: the ${kind === 'project' ? 'report' : 'bill of materials'} lists quantities, with products "Not selected".`}
         </p>
       )}
-      {stale && (
+      {stale && kind !== 'comparison' && (
         <p className="note warn" id="reports-note">
           The design changed after products were checked:{' '}
           {needsProducts
@@ -348,7 +372,7 @@ export function ReportsSection() {
             className="btn small"
             id={`btn-report-${f}`}
             disabled={
-              busy !== null || (kind === 'project' ? !parts.length : kind === 'construction' ? !cparts.length || !items.length : !items.length) || (needsProducts && !usable)
+              busy !== null || (kind === 'comparison' ? !chosen.length : kind === 'project' ? !parts.length : kind === 'construction' ? !cparts.length || !items.length : !items.length) || (needsProducts && !usable)
             }
             onClick={() => void make(f)}
           >

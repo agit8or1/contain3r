@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Reports: a design comparison sets this design beside up to four versions you kept, in PDF, Word, Excel or CSV: areas, rooms, steel, services, cost and open points, each with its difference. What nobody knows, such as the time to build, is named and not guessed.
+- Construction schedules and build plans: a register of every place where a pipe, cable or duct passes the steel or the floor, with its mark, container, side, place, height, pipe size, what is near in the steel and what could share a hole.
 - How boards are cut: offcuts can be used on other walls and ceilings too, off until you tick it, and whole sheets you have already are taken off what is bought. The cutting diagrams, the plans and the purchase step follow.
 - Build plans: the steel a layout takes out is given in figures (area, share of all container walls, edges to cut, longest opening, the cut nearest to a corner post), beside the same layout with whole walls taken out.
 - Areas and heating plan: floor inside the insulated shell, floor with heating and cooling in the room, rooms served only through an opening without a door, rooms not served, rooms left unheated on purpose and rooms not decided yet are told apart, for each room and in total. The cost per square foot follows the same figures.
@@ -347,6 +349,13 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Estimated cost: an opening between two containers is cut through two steel walls and is counted twice; a wide cut-out there is priced like a removed wall. A well, a septic system or a home off the grid no longer pays for a city connection, and a main that has to be brought to the lot is named. Site services, insurance and the loan are named as not in the total.
+- A tick that the foundation or the roof attachment is engineered counts for the design it was given for. After a change to containers, openings or ground it is out of date until you confirm it. Ticks from older files ask once to be confirmed. Approved documents now also cover the other openings in the same containers.
+- No plan is called within your budget while work has no price. In Optimize Design a plan with fewer containers is no longer listed as worse for it.
+- Florida’s rules are only a hint for a home in another state, and a room named a garage counts for the alarm rule.
+- Large things that were left out of the delivery check without a word, such as theater seats and showers, are listed until you enter their packed size.
+- Deleting a project on the server also removes its stored documents, unless another project keeps the same file.
+- Hours you type for your own work are counted; an unknown number in an Excel file is no longer written as zero.
 - The whole finished floor was called heated and cooled when its containers were insulated, also rooms with no unit.
 - A patio or deck had up to three sizes in one set of plans. The area table, the takeoffs and the estimate now measure it in one place, to the container walls it was drawn against, and without what containers stand on.
 - Gross floor and courtyards were up to 2 mm off along a wall, so gross floor and the ground covered differed in a home of one floor.

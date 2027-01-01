@@ -219,7 +219,7 @@ export function AlternativesSection() {
                   ))}
                 </tr>
                 {metric('Materials', (e) => amount(e, e.totals.materialCents))}
-                {metric('Labour', (e) => amount(e, e.totals.labourCents))}
+                {metric('Labor', (e) => amount(e, e.totals.labourCents))}
                 {metric('Equipment', (e) => amount(e, e.totals.equipmentCents))}
                 {metric('Contractors, fees, tax', (e) => amount(e, e.totals.contractCents + e.totals.otherCents))}
                 {layout('Estimate of the build plans, at published averages or your rates', (t) => `${usd(t.cost.cents)} (${usd(t.cost.lowCents)} to ${usd(t.cost.highCents)})`, 'averages')}
