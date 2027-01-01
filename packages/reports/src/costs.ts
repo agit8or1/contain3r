@@ -475,6 +475,9 @@ export function costConfidence(c: PlanCost): string {
   return `How sure it is: ${share(c.countedCents)} of the total is counted from the drawing, and ${share(c.provisionalCents)} is provisional until the site, the engineer or an authority decides it. ${own ? `${share(own)} is at rates entered in this project. ` : 'None of it is at a price quoted for this home. '}${weak ? `${share(weak)} rests on sources that are few or disagree widely. ` : ''}The range runs from ${Math.round((c.lowCents / Math.max(1, c.totalCents)) * 100)}% to ${Math.round((c.highCents / Math.max(1, c.totalCents)) * 100)}% of the estimate.`;
 }
 
+/** the items whose published prices lie farthest apart, in money; what the owner entered has no range */
+export const mostOpen = (c: PlanCost, most = 10): CostRow[] => c.rows.filter((r) => r.highCents > r.lowCents).sort((a, b) => b.highCents - b.lowCents - (a.highCents - a.lowCents) || a.label.localeCompare(b.label)).slice(0, most);
+
 export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: string): Section[] {
   const out: Section[] = [];
   const entered = e && e.totals.totalCents !== 0 ? e : null;
@@ -537,6 +540,20 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
         columns: [col('k', 'Work', 34), col('a', 'Amount', 14, 'money', '—'), col('w', 'Where it is', 70)],
         rows: costByWork(c).map((w): Cell[] => [w.label, w.cents, w.where]),
         total: ['Total estimated cost', c.totalCents, ''],
+      },
+    });
+  const open = mostOpen(c);
+  if (open.length)
+    out.push({
+      heading: 'What can move the total most',
+      level: 2,
+      paragraphs: [
+        'The ten items with the widest range between the typical low and high price: what the total would be with only that one at its low or high price. Get quotes for these first. Work without a price is not among them.',
+        'Prices often rise together, for example those of steel or of labor in one place. So several of these can go the same way at once; how likely that is, is not known.',
+      ],
+      table: {
+        columns: [col('i', 'Item', 44), col('n', 'Estimate', 14, 'money'), col('l', 'Total with its low price', 18, 'money'), col('h', 'Total with its high price', 18, 'money'), col('w', 'Range', 14, 'money')],
+        rows: open.map((r): Cell[] => [r.label, r.cents, c.totalCents - r.cents + r.lowCents, c.totalCents - r.cents + r.highCents, r.highCents - r.lowCents]),
       },
     });
   out.push({ heading: 'Not in the total', level: 2, paragraphs: ['Get quotes for these.'], table: { columns: [col('i', 'Cost', 34), col('w', 'In this design', 70)], rows: c.excluded.map((x) => [x.label, x.what]) } });

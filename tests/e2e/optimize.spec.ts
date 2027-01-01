@@ -148,3 +148,21 @@ test('up to five designs for chosen goals: different plans, why there are fewer,
   if (process.env.SHOTS) await page.locator('#optimize-modal').screenshot({ path: `${process.env.SHOTS}/five.png` });
   expect(await doc(page)).toBe(before);
 });
+
+test('how many containers: a plan for each number, and which one is recommended and why', async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.goto('/apps/web/dist/index.html');
+  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.evaluate(() => (window as any).__contain3r.editor.openSample('courtyard-six'));
+  const before = await doc(page);
+  await page.locator('#rtab-checks').click();
+  await page.locator('#btn-optimize').click();
+  await page.locator('#optimize-mode-counts').check();
+  await expect(page.locator('#optimize .optimize-weight')).toHaveCount(0);
+  await page.locator('#btn-optimize-go').click();
+  await expect(page.locator('#optimize-advice')).toContainText(/ecommended/, { timeout: 150_000 });
+  expect(await page.locator('#optimize-table [data-try]').count()).toBeGreaterThan(2);
+  await expect(page.locator('#optimize-table [data-role="worse"]')).toContainText('No courtyard');
+  if (process.env.SHOTS) await page.locator('#optimize-modal').screenshot({ path: `${process.env.SHOTS}/counts.png` });
+  expect(await doc(page)).toBe(before);
+});

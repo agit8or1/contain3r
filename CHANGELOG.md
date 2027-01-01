@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Optimize Design → How many containers: the best plan for each number of containers near yours, with the same rooms, which number is recommended and why, and why there is no plan with the others.
+- Build plans, cost: what each container gives and costs (floor, walls kept, buying, delivery, cutting, finish, cost for each square foot), and which ones serve mostly as a frame; and the ten items that can move the total most, each with the total at its low and its high price.
 - Optimize Design: up to five really different designs, each the best at one of the goals you choose: lowest cost, least steel cut, most floor, least outside surface and balanced, or others such as shortest pipes, fewest pieces of work and fewest holes through the steel. When there are fewer than five it says why, and every figure of all plans stands side by side. What a drawing cannot tell, such as the time to build or resale, is named and not offered.
 - Quantities → Calculations of the trades: record that the electrician's load calculation, the heating and cooling loads and the plumber's design exist, with a reference. Each counts for the design it was made for and is out of date after a change that matters to it. Before, these points stayed open for ever.
 - Wall details are drawn from the corrugation entered under Weatherproofing, and say so; the depth foam fills in it is offered from the same profile.

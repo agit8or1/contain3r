@@ -37,6 +37,7 @@ import { findings, type Finding } from './findings.js';
 import { finishing, withRoom } from './generate.js';
 import type { Section } from '../doc.js';
 import { comparisonSections } from '../comparison.js';
+import { planCost } from '../costs.js';
 import { GOALS, GOAL_IDS, MOST_GOALS, OTHER_LAYOUT, apart, floorPattern, variants, type FloorPattern, type GoalId } from './goals.js';
 import { healthArea } from './health.js';
 import { intentGaps } from './intent.js';
@@ -146,6 +147,8 @@ export interface OptimizeResult {
   goalsKept?: GoalId[];
   /** why there are fewer plans than goals asked for; null when there are as many */
   fewer?: string | null;
+  /** with `counts`: how many containers are recommended, and why */
+  advice?: string;
   /** every figure of the design and the plans side by side, when one was looked for each */
   figures?: Section[];
 }
@@ -274,6 +277,9 @@ function compared(a: MeasuredPlan, b: MeasuredPlan, parts: number, units: Design
   if (n.bathrooms > m.bathrooms) out.better.push(`Bathrooms: ${n.bathrooms} instead of ${m.bathrooms}`);
   if (n.beds < m.beds) out.worse.push(`Beds: ${n.beds} instead of ${m.beds}`);
   say('Containers', m.containers, n.containers);
+  // first, because it changes what kind of home it is
+  if (a.traits.courtyard && !b.traits.courtyard) out.worse.unshift('No courtyard: your design has one');
+  if (!a.traits.courtyard && b.traits.courtyard) out.better.push('A courtyard: your design has none');
   return out;
 }
 
@@ -436,11 +442,15 @@ export interface OptimizeOptions {
   each?: boolean;
   /** with `each`: only these, at most MOST_GOALS, and as many different plans as there are goals where they can be made */
   goals?: readonly GoalId[];
+  /** the best plan for each number of containers near that of the design, in place of the best three */
+  counts?: boolean;
   /** which other layouts are tried besides the usual ones, with `each`: the same number gives the same plans */
   seed?: number;
   /** another number of rooms than the design has, asked for by the owner: only new plans can have it */
   rooms?: RoomsAsked;
 }
+/** numbers of containers below that of the design that are looked at, with `counts` */
+const FEWER = 3;
 /** layouts by the seed that are drawn in full, with `each` */
 const VARIANTS = 6;
 /** ways the space engine looks at for all the plans shown together, with `each` */
@@ -483,7 +493,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
     if (over(plan) && over(plan) >= over(base)) return void leftOut.push({ name: m.name, why: `It is ${budgetText(plan.measures.cost, budgetCents!)} your budget${over(base) ? ', no less than your design' : ''}.` });
     const worth = worthOf(plan);
     // the rooms are what was asked for: what they cost is shown, not held against the plan
-    if (options.each || rooms) return void plans.push({ ...m, ...plan, ...compared(base, plan, parts, d.units), worth });
+    if (options.each || options.counts || rooms) return void plans.push({ ...m, ...plan, ...compared(base, plan, parts, d.units), worth });
     // over the budget, a plan that comes nearer to it is worth seeing whatever else matters
     if (worth <= 0 && over(plan) >= over(base)) return void leftOut.push({ name: m.name, why: 'It serves what you chose no better than your design.' });
     plans.push({ ...m, ...plan, ...compared(base, plan, parts, d.units), worth });
@@ -492,7 +502,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
   // your own plan first: what can get better without starting again
   const first = [...MEASURE_IDS].filter((id) => PREFER[id]).sort((a, b) => share[b] - share[a])[0]!;
   const prefer = share[first] > 1 / MEASURE_IDS.length ? PREFER[first]! : 'balanced';
-  if (!rooms) {
+  if (!rooms && !options.counts) {
     yield 'your plan, corrected';
     const mended = correctAll(d, { allowAsks: true, sameRooms: true, keepBeds: true, keepShell: true, prefer });
     if (mended.steps.length) look({ name: 'Your plan, corrected', kind: 'own', next: mended.next, changes: mended.steps.map((s) => s.proposal.label) });
@@ -540,6 +550,48 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
   }
 
   const w = wishes(d, facts, rooms ?? {});
+  if (options.counts) {
+    plans.length = 0;
+    const was = base.traits.counts.containers;
+    const why = 'why' in w ? w.why : w.options.containers ? `You asked for ${w.options.containers} containers, no more and no fewer: take that wish away to compare other numbers.` : null;
+    const none: string[] = [];
+    if (!why && 'options' in w) {
+      const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (deviceDef(e.type).group === 'hvac') === hvac);
+      for (let n = Math.max(1, was - FEWER); n <= was + 1; n++) {
+        yield `homes of ${n} containers`;
+        const able: { name: string; layout: WizardLayout; drawn: Design; cents: number }[] = [];
+        let lost: string | null = null;
+        for (const layout of Object.keys(WIZARD_LAYOUTS) as WizardLayout[]) {
+          // in containers of the usual length first, then in others
+          const o = [...new Set([w.options.length ?? 40, 40, 45, 20])].map((length) => ({ ...w.options, layout, length: length as WizardLength, containers: null })).find((x) => wizardContainerCounts(x).includes(n));
+          if (!o) continue;
+          const drawn = around(wish, wizardDesign({ ...o, containers: n }));
+          const no = givenUp(wish, drawn) ?? tooLarge(d, drawn);
+          if (no) lost ??= no;
+          else able.push({ name: `${n} containers, ${WIZARD_LAYOUTS[layout].label}`, layout, drawn, cents: planCost(drawn).totalCents });
+        }
+        const before = plans.length;
+        // the cheapest two before they are finished: the finish adds nearly the same to each
+        for (const x of able.sort((a, b) => a.cents - b.cents).slice(0, 2)) {
+          yield x.name;
+          const home = yield* finishing(x.drawn, { electrical: has(false), hvac: has(true), space: false });
+          look({ name: x.name, kind: 'new', next: home.design, changes: [`A new plan from what you asked for: ${WIZARD_LAYOUTS[x.layout].about} None of the rooms, furniture and changes you drew are in it.`] });
+        }
+        const made = plans.splice(before).sort((a, b) => b.worth - a.worth);
+        if (made[0]) plans.push(made[0]);
+        for (const x of made.slice(1)) leftOut.push({ name: x.name, why: `${made[0]!.name} is better when everything is weighed together.` });
+        if (!made[0] && n !== was) none.push(`${n}: ${lost ?? (able.length ? 'the plans had more problems than your design, see below' : 'these rooms do not fit in that many')}`);
+      }
+    }
+    const best = plans.reduce<(typeof plans)[number] | null>((a, p) => (p.worth > Math.max(0, a?.worth ?? 0) ? p : a), null);
+    const text = (p: OptimizedPlan) => [...p.better.slice(0, 3)].join('; ');
+    const advice = why ?? (best
+      ? `Recommended: ${best.traits.counts.containers} containers (${best.name.replace(/^\d+ containers, /, '')}). With every measure weighed the same it is better than your design and the other numbers. ${text(best)}.${best.worse.length ? ` What it gives up: ${best.worse.slice(0, 3).join('; ')}.` : ''}`
+      : `Your ${was} containers are recommended: with every measure weighed the same, no plan with another number is better.`);
+    yield 'every figure side by side';
+    const figures = plans.length ? comparisonSections([{ name: 'Your design', design: d }, ...plans.map((p) => ({ name: p.name, design: p.next, compromises: p.worse }))]) : [];
+    return { base, budgetCents, plans: plans.map(({ worth: _w, ...p }) => { void _w; return p; }), tried, leftOut, noNew: null, advice, figures, fewer: none.length ? `No plan with ${none.join('. ')}.` : null };
+  }
   if ('options' in w) {
     const has = (hvac: boolean) => Object.values(d.entities).some((e) => e.kind === 'device' && (deviceDef(e.type).group === 'hvac') === hvac);
     const systems = { electrical: has(false), hvac: has(true) };

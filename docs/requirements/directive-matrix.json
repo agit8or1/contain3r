@@ -709,11 +709,15 @@
    "line": 1447,
    "status": "Partially implemented",
    "existing": "low/expected/high totals labelled as every item at its low or high; counted versus provisional shares; weak-source share; no invented percentages (packages/reports/src/costs.ts costConfidence, costBySort)",
-   "missing": "optimistic/conservative/custom scenarios; correlated-cost treatment; sensitivity analysis; ten largest uncertain costs",
-   "changes": "",
-   "files": [],
+   "missing": "optimistic, conservative and custom scenarios; items that rise together are named in words only",
+   "changes": "The ten items with the widest price range, each with the total at its low and its high price",
+   "files": [
+    "packages/reports/src/costs.ts"
+   ],
    "dependencies": "none for ranking and scenarios; cost distribution data for real statistics",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/container-value.test.ts"
+   ],
    "testsExisting": "costs.test.ts"
   },
   {
@@ -1120,11 +1124,15 @@
    "line": 2009,
    "status": "Partially implemented",
    "existing": "whole-home steel removed, share, major and longest openings, containers cut (packages/reports/src/checks/steel.ts); cost by container from entered prices (`byContainer`, packages/engine/src/estimate.ts); what is left of each cut wall (buildplans.ts)",
-   "missing": "utilization report per container, allocated purchase/delivery/insulation/framing/fabrication, cost per usable sq ft, \"expensive framing\" flag, hybrid recommendation",
-   "changes": "",
-   "files": [],
+   "missing": "insulation and lining frame as shares of their own (the published finish price does not part them); reinforcement by member; a drawn hybrid alternative",
+   "changes": "A table for each container: floor, walls kept, steel taken out, buying, delivery, cutting, finish and cost for each square foot; those with more than half of their walls gone are named, with the advice to price a framed part",
+   "files": [
+    "packages/reports/src/container-value.ts"
+   ],
    "dependencies": "none for the report",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/container-value.test.ts"
+   ],
    "testsExisting": "packages/reports/test/steel.test.ts"
   },
   {
@@ -1133,11 +1141,17 @@
    "line": 2038,
    "status": "Partially implemented",
    "existing": "optimizer tries ten layouts, and with \"one plan for each goal\" one further container count for some (packages/reports/src/checks/optimize.ts, goals.ts); wizard lists homes within a container limit (packages/model/src/v4/wizard-wishes.ts)",
-   "missing": "systematic 8/7/6 study, mixed lengths beyond short wings, conventional framing or connectors, foundation/roof complexity, install time, maintenance, a reasoned recommended count",
-   "changes": "",
-   "files": [],
+   "missing": "lengths mixed on purpose beyond short wings; conventional framing or connectors between containers; time to build and upkeep (not known)",
+   "changes": "The best plan for each number of containers from three fewer to one more, in the usual length or another that fits, all figures side by side, a recommended number with its reasons, and why a number has no plan",
+   "files": [
+    "apps/web/src/ui/OptimizeContent.tsx",
+    "packages/reports/src/checks/optimize.ts"
+   ],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/container-counts.test.ts",
+    "tests/e2e/optimize.spec.ts"
+   ],
    "testsExisting": "goals.test.ts, optimize.test.ts, wizard-wishes.test.ts"
   },
   {

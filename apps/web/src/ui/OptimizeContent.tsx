@@ -15,7 +15,7 @@ import { FloorSketch } from './WizardSketch';
 
 const WORDS = ['off', 'a little', 'some', 'usual', 'much', 'most'];
 /** kept while the page is open, so that closing the dialog to look at the drawing loses nothing */
-let last: { weights: PriorityWeights; each: boolean; five: boolean; goals: readonly GoalId[]; seed: number; limit: boolean; bedrooms: number; bathrooms: number; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: true, five: true, goals: FIVE_GOALS, seed: 1, limit: false, bedrooms: 0, bathrooms: 0, of: null, result: null, kept: {} };
+let last: { weights: PriorityWeights; each: boolean; counts: boolean; five: boolean; goals: readonly GoalId[]; seed: number; limit: boolean; bedrooms: number; bathrooms: number; of: Design | null; result: OptimizeResult | null; kept: Record<string, string> } = { weights: { balanced: 3 }, each: true, counts: false, five: true, goals: FIVE_GOALS, seed: 1, limit: false, bedrooms: 0, bathrooms: 0, of: null, result: null, kept: {} };
 
 /** whether other plans were looked for since the page was opened, for the list of steps */
 export const optimizedFor = (d: Design): boolean => last.of?.id === d.id && !!last.result;
@@ -32,15 +32,15 @@ export function OptimizeContent() {
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const stop = useRef(false);
   const doc = s.doc;
-  const { weights, each, five, goals, result } = last;
+  const { weights, each, counts, five, goals, result } = last;
   // keeping a plan changes only the list of alternatives, so the drawing itself is compared
   const stale = !!last.of && (last.of.entities !== doc.entities || last.of.id !== doc.id || last.of.levels !== doc.levels);
   const full = alternativesFull(doc);
   const weigh = (k: OptimizePriority, v: number) => put({ weights: { ...weights, [k]: v } });
   const budget = doc.budget?.totalCents;
   const limit = last.limit && budget !== undefined;
-  const any = each ? !five || goals.length > 0 : Object.values(weights).some((v) => v > 0);
-  const mode = !each ? 'best' : five ? 'five' : 'each';
+  const any = counts ? true : each ? !five || goals.length > 0 : Object.values(weights).some((v) => v > 0);
+  const mode = counts ? 'counts' : !each ? 'best' : five ? 'five' : 'each';
 
   const go = async (seed = 1) => {
     stop.current = false;
@@ -49,7 +49,7 @@ export function OptimizeContent() {
     setBusy('Starting…');
     try {
       const own = ed.store.doc;
-      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(last.bedrooms || last.bathrooms ? { rooms: { bedrooms: last.bedrooms, bathrooms: last.bathrooms } } : {}), ...(each ? { each, seed, ...(five ? { goals } : {}) } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
+      const r = await inBackground('optimize', own, [weights, { withinBudget: limit, ...(last.bedrooms || last.bathrooms ? { rooms: { bedrooms: last.bedrooms, bathrooms: last.bathrooms } } : {}), ...(counts ? { counts } : each ? { each, seed, ...(five ? { goals } : {}) } : {}) }], (t) => setBusy(`Looking at ${t}…`), () => stop.current);
       if (!r) setSaid({ text: 'Stopped. Nothing was changed.' });
       else put({ of: own, result: r, kept: {} });
     } catch (e) {
@@ -103,13 +103,16 @@ export function OptimizeContent() {
       <fieldset disabled={!!busy} className="optimize-weights">
         <legend>What to look for</legend>
         <label className="check">
-          <input type="radio" name="optimize-mode" id="optimize-mode-five" checked={mode === 'five'} onChange={() => put({ each: true, five: true })} /> Up to five really different designs, one for each of these
+          <input type="radio" name="optimize-mode" id="optimize-mode-five" checked={mode === 'five'} onChange={() => put({ each: true, five: true, counts: false })} /> Up to five really different designs, one for each of these
         </label>
         <label className="check">
-          <input type="radio" name="optimize-mode" id="optimize-mode-best" checked={mode === 'best'} onChange={() => put({ each: false })} /> The best plans for what matters to me
+          <input type="radio" name="optimize-mode" id="optimize-mode-best" checked={mode === 'best'} onChange={() => put({ each: false, counts: false })} /> The best plans for what matters to me
         </label>
         <label className="check">
-          <input type="radio" name="optimize-mode" id="optimize-mode-each" checked={mode === 'each'} onChange={() => put({ each: true, five: false })} /> One plan for every goal
+          <input type="radio" name="optimize-mode" id="optimize-mode-each" checked={mode === 'each'} onChange={() => put({ each: true, five: false, counts: false })} /> One plan for every goal
+        </label>
+        <label className="check">
+          <input type="radio" name="optimize-mode" id="optimize-mode-counts" checked={mode === 'counts'} onChange={() => put({ each: false, counts: true })} /> How many containers: the best plan for each number near yours
         </label>
         {mode === 'five' && (
           <div id="optimize-goals">
@@ -123,7 +126,7 @@ export function OptimizeContent() {
         )}
         {mode === 'each' && <p className="fine">{Object.values(GOALS).map((g) => g.label).join(', ')}. Only plans that are really different are shown: one plan can be the best for several goals.</p>}
       </fieldset>
-      {!each && <fieldset disabled={!!busy} className="optimize-weights">
+      {mode === 'best' && <fieldset disabled={!!busy} className="optimize-weights">
         <legend>What matters, and how much</legend>
         {(Object.keys(OPTIMIZE_PRIORITIES) as OptimizePriority[]).map((k) => {
           const v = weights[k] ?? 0;
@@ -211,7 +214,12 @@ export function OptimizeContent() {
       {result && !busy && (
         <>
           {stale && <p className="note warn">The design changed after this: look again to compare with it as it is now.</p>}
-          {!result.plans.length && (
+          {result.advice && (
+            <p className="note" id="optimize-advice">
+              {result.advice}
+            </p>
+          )}
+          {!result.plans.length && !result.advice && (
             <p className="note" id="optimize-none">
               No plan serves what you chose better than your design, of {result.tried} made and checked. {result.noNew ?? 'The reasons are below; other weights may give another answer.'}
             </p>

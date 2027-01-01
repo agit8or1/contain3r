@@ -59,7 +59,7 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 | [47](#section-47) | Property and site designer | Partially implemented |  |
 | [48](#section-48) | Site orientation | Partially implemented |  |
 | [49](#section-49) | Complete land development cost | Partially implemented |  |
-| [50](#section-50) | Estimate confidence | Partially implemented |  |
+| [50](#section-50) | Estimate confidence | Partially implemented | yes |
 | [51](#section-51) | Procurement and supplier quotes | Partially implemented | yes |
 | [52](#section-52) | Standardized components | Not implemented |  |
 | [53](#section-53) | Furniture and equipment delivery | Partially implemented | yes |
@@ -89,8 +89,8 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 | [77](#section-77) | Interior mounting system comparison | Partially implemented |  |
 | [78](#section-78) | Material performance and product library | Partially implemented |  |
 | [79](#section-79) | Adhesive and material compatibility | Not implemented |  |
-| [80](#section-80) | Structural efficiency and container value | Partially implemented |  |
-| [81](#section-81) | Automatic container count optimization | Partially implemented |  |
+| [80](#section-80) | Structural efficiency and container value | Partially implemented | yes |
+| [81](#section-81) | Automatic container count optimization | Partially implemented | yes |
 | [82](#section-82) | Automatic floor plan generation from requirements | Partially implemented |  |
 | [83](#section-83) | Design diversity and optimization quality | Partially implemented |  |
 | [84](#section-84) | Automatic requirement conflict resolution | Partially implemented |  |
@@ -704,11 +704,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Estimate confidence** (requirement: line 1447 of the directive). Status: **Partially implemented**.
 
 - Existing: low/expected/high totals labelled as every item at its low or high; counted versus provisional shares; weak-source share; no invented percentages (packages/reports/src/costs.ts costConfidence, costBySort)
-- Missing, and remaining limits: optimistic/conservative/custom scenarios; correlated-cost treatment; sensitivity analysis; ten largest uncertain costs
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: optimistic, conservative and custom scenarios; items that rise together are named in words only
+- Changes: The ten items with the widest price range, each with the total at its low and its high price
+- Files changed: `packages/reports/src/costs.ts`
 - Depends on: none for ranking and scenarios; cost distribution data for real statistics
-- Tests added: none
+- Tests added: `packages/reports/test/container-value.test.ts`
 - Tests there before: costs.test.ts
 
 ## Section 51
@@ -1064,11 +1064,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Structural efficiency and container value** (requirement: line 2009 of the directive). Status: **Partially implemented**.
 
 - Existing: whole-home steel removed, share, major and longest openings, containers cut (packages/reports/src/checks/steel.ts); cost by container from entered prices (`byContainer`, packages/engine/src/estimate.ts); what is left of each cut wall (buildplans.ts)
-- Missing, and remaining limits: utilization report per container, allocated purchase/delivery/insulation/framing/fabrication, cost per usable sq ft, "expensive framing" flag, hybrid recommendation
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: insulation and lining frame as shares of their own (the published finish price does not part them); reinforcement by member; a drawn hybrid alternative
+- Changes: A table for each container: floor, walls kept, steel taken out, buying, delivery, cutting, finish and cost for each square foot; those with more than half of their walls gone are named, with the advice to price a framed part
+- Files changed: `packages/reports/src/container-value.ts`
 - Depends on: none for the report
-- Tests added: none
+- Tests added: `packages/reports/test/container-value.test.ts`
 - Tests there before: packages/reports/test/steel.test.ts
 
 ## Section 81
@@ -1076,11 +1076,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Automatic container count optimization** (requirement: line 2038 of the directive). Status: **Partially implemented**.
 
 - Existing: optimizer tries ten layouts, and with "one plan for each goal" one further container count for some (packages/reports/src/checks/optimize.ts, goals.ts); wizard lists homes within a container limit (packages/model/src/v4/wizard-wishes.ts)
-- Missing, and remaining limits: systematic 8/7/6 study, mixed lengths beyond short wings, conventional framing or connectors, foundation/roof complexity, install time, maintenance, a reasoned recommended count
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: lengths mixed on purpose beyond short wings; conventional framing or connectors between containers; time to build and upkeep (not known)
+- Changes: The best plan for each number of containers from three fewer to one more, in the usual length or another that fits, all figures side by side, a recommended number with its reasons, and why a number has no plan
+- Files changed: `apps/web/src/ui/OptimizeContent.tsx`, `packages/reports/src/checks/optimize.ts`
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/container-counts.test.ts`, `tests/e2e/optimize.spec.ts`
 - Tests there before: goals.test.ts, optimize.test.ts, wizard-wishes.test.ts
 
 ## Section 82

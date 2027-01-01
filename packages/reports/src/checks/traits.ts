@@ -2,6 +2,7 @@ import type { Design } from '@contain3r/model/v4';
 import { containerRect, containsPt } from '@contain3r/geometry';
 import { homeCounts, type HomeCounts } from './counts.js';
 import { designFacts } from './facts.js';
+import { hasCourtyard } from './intent.js';
 import { outdoorsOnly } from './plan.js';
 import { steelImpact, type SteelImpact } from './steel.js';
 import { planCost } from '../costs.js';
@@ -22,6 +23,8 @@ export interface HomeTraits {
   cost: { cents: number; lowCents: number; highCents: number; /** kinds of work without a price: the cost is that much too low */ unpriced: string[] };
   /** rooms reached only by going outdoors */
   outdoors: string[];
+  /** open ground with containers all or nearly all round it */
+  courtyard: boolean;
 }
 export function homeTraits(d: Design): HomeTraits {
   const f = designFacts(d);
@@ -39,5 +42,6 @@ export function homeTraits(d: Design): HomeTraits {
     floorMm2: f.rooms.reduce((n, r) => n + r.areaMm2, 0),
     cost: { cents: c.totalCents, lowCents: c.lowCents, highCents: c.highCents, unpriced: c.excluded.map((x) => x.label) },
     outdoors: main.length ? apart.flat().map((r) => r.name) : [],
+    courtyard: hasCourtyard(d),
   };
 }

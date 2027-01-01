@@ -58,3 +58,4 @@ export * from './checks/delivery.js';
 export * from './checks/tied.js';
 export { isAdvice } from './checks/livability.js';
 export * from './space/index.js';
+export { MOSTLY_FRAME, containerValues, type ContainerValue } from './container-value.js';
