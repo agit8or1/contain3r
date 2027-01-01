@@ -44,7 +44,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Pinwheel courtyard home (8 containers) (`sample:pinwheel-eight`) | Passed | 4 | 0 | 0 | 25 | 9 | `electrical.no-circuit` | 13 |
 | Pinwheel courtyard home A: easier to live in (`sample:pinwheel-eight-a`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Pinwheel courtyard home B: less steel cut (`sample:pinwheel-eight-b`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
-| Pinwheel courtyard home C: less energy and upkeep (`sample:pinwheel-eight-c`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
+| Pinwheel courtyard home C: laid out for less energy and upkeep (`sample:pinwheel-eight-c`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Two-storey pinwheel courtyard home (16 containers) (`sample:pinwheel-sixteen`) | Passed | 4 | 0 | 0 | 49 | 9 | `electrical.no-circuit` | 17 |
 | Two-storey home with roof terrace (`sample:roof-terrace`) | Passed | 6 | 1 | 0 | 14 | 8 | `electrical.no-circuit` | 16 |
 | Two-bedroom home of 20′ containers (`sample:short-container-home`) | Passed | 6 | 2 | 0 | 21 | 8 | `electrical.no-circuit` | 12 |

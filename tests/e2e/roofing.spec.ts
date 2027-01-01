@@ -89,8 +89,8 @@ test('roofing: rolls, valley warning, drainage arrows in 2D and 3D, gutters; fou
 
   // installation labour: a gap until the roofer's rate is entered (synthetic 200 sf per crew-hour, crew of 2)
   expect((await records(page, 'crew.roofing'))[0]!.gap).toMatch(/Missing specification/);
-  await fill(page, '#roofing [data-role="labour"] input[aria-label="Installation rate"]', '200');
-  await fill(page, '#roofing [data-role="labour"] input[aria-label="Crew"]', '2');
+  await fill(page, '#roofing [data-role="labor"] input[aria-label="Installation rate"]', '200');
+  await fill(page, '#roofing [data-role="labor"] input[aria-label="Crew"]', '2');
   await expect.poll(() => total(page, 'crew.roofing')).toBeCloseTo(area / 200, 6);
   expect(await total(page, 'labor.roofing')).toBeCloseTo((area / 200) * 2, 6);
 
