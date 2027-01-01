@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 1 | 81 | 3 |
-| testing | 2 | 67 | 16 |
-| verification | 69 | 1 | 15 |
+| implementation | 0 | 82 | 3 |
+| testing | 1 | 67 | 17 |
+| verification | 68 | 1 | 16 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 22 | Structural steel preservation | partial | partial | open |
 | 23 | Alternative structural systems | partial | partial | open |
 | 24 | Architectural layout intelligence | partial | partial | open |
-| 25 | Reference floor plan corrections | open | open | open |
+| 25 | Reference floor plan corrections | partial | done | done |
 | 26 | Room size and space efficiency | partial | partial | open |
 | 27 | Furniture and real-world clearances | partial | partial | open |
 | 28 | Kitchen design intelligence | partial | partial | open |
@@ -269,10 +269,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 25 Reference floor plan corrections
 
-- There: five Pinwheel versions
-- Missing, and remaining limits: the listed corrections
-- Files: none yet
-- Tests: none yet
+- There: home F drawn to answer the listed points, each measured beside home C in docs/PINWHEEL-ROOM-CORRECTIONS.md: entry hall, gallery to the theater, study with a door, second closet, shelves in the laundry
+- Missing, and remaining limits: sound between theater and study: no tested wall is chosen; circulation is not less, the gallery is a hall of its own
+- Files: `packages/model/src/v4/pinwheel-variants.ts`, `docs/PINWHEEL-ROOM-CORRECTIONS.md`
+- Tests: `packages/reports/test/pinwheel-rooms.test.ts`
 
 ## 26 Room size and space efficiency
 

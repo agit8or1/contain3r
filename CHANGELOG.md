@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- New sample, pinwheel courtyard home F: an entry hall, a gallery to the theater so that nobody walks through the study, and more storage.
 - Where money can be saved: proposals worked out on the whole home, with what each gives up, several together, tried before you keep them. None takes a room away or brings a new problem.
 - Your budget: for the building or for everything, with a reserve and the money at hand. A budget is never called enough while work has no price.
 - Hours of work from the quantities, by trade and stage, with wages, burden and pace you can change. They stand beside the estimate and are never added to it. Your own hours can have a value, apart from what is paid.

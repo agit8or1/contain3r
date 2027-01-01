@@ -393,13 +393,18 @@
    "section": 25,
    "title": "Reference floor plan corrections",
    "line": 1291,
-   "implementation": "open",
-   "testing": "open",
-   "verification": "open",
-   "existing": "five Pinwheel versions",
-   "missing": "the listed corrections",
-   "files": [],
-   "tests": []
+   "implementation": "partial",
+   "testing": "done",
+   "verification": "done",
+   "existing": "home F drawn to answer the listed points, each measured beside home C in docs/PINWHEEL-ROOM-CORRECTIONS.md: entry hall, gallery to the theater, study with a door, second closet, shelves in the laundry",
+   "missing": "sound between theater and study: no tested wall is chosen; circulation is not less, the gallery is a hall of its own",
+   "files": [
+    "packages/model/src/v4/pinwheel-variants.ts",
+    "docs/PINWHEEL-ROOM-CORRECTIONS.md"
+   ],
+   "tests": [
+    "packages/reports/test/pinwheel-rooms.test.ts"
+   ]
   },
   {
    "section": 26,

@@ -27,6 +27,7 @@ const PLACES: Readonly<Record<string, readonly Place[]>> = {
   'pinwheel-eight-a': [['ground', 'pantry', -8044, -6224, 90]],
   'pinwheel-eight-b': [['ground', 'pantry', -8044, -6224, 90]],
   'pinwheel-eight-c': [['ground', 'pantry', -8044, -6224, 90]],
+  'pinwheel-eight-f': [['ground', 'pantry', -8044, -6224, 90]],
   'pinwheel-sixteen': [['ground', 'pantry', -8044, -6224, 90]],
   'great-room-spa': [['ground', 'closet', 1653, 5729, 270]],
   'three-bedroom': [['ground', 'closet', 1653, 3204, 270]],

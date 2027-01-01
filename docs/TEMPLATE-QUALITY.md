@@ -3,7 +3,7 @@
 Written by `npm run gate:templates`; do not edit. Every sample, and every layout and kind of building of the design wizard, is
 made, finished and put through fifteen steps: rooms, geometry, furniture, ways through, utilities, Auto-Correct, Auto-Correct once more, saving and reading, the 2D plans, the 3D parts, a whole PDF of the build plans, materials, costs and the whole check.
 
-**85 templates, none with a failed step.**
+**86 templates, none with a failed step.**
 
 A pass is about the drawing. No template is an engineered design: *for a professional* and *not entered* count what stays open in each
 one, and *may stay* names problems that wait for an answer of the owner, with the reasons in `packages/reports/test/may-stay.ts`.
@@ -45,7 +45,8 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Pinwheel courtyard home A: easier to live in (`sample:pinwheel-eight-a`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Pinwheel courtyard home B: less steel cut (`sample:pinwheel-eight-b`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Pinwheel courtyard home C: laid out for less energy and upkeep (`sample:pinwheel-eight-c`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
-| Pinwheel courtyard home, corrected (`sample:pinwheel-eight-corrected`) | Passed | 4 | 1 | 0 | 25 | 9 | `electrical.no-circuit` | 13 |
+| Pinwheel courtyard home, corrected (`sample:pinwheel-eight-corrected`) | Passed | 4 | 0 | 0 | 25 | 9 | `electrical.no-circuit` | 13 |
+| Pinwheel courtyard home F: entry hall, gallery and a theater of its own (`sample:pinwheel-eight-f`) | Passed | 4 | 0 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Two-storey pinwheel courtyard home (16 containers) (`sample:pinwheel-sixteen`) | Passed | 4 | 0 | 0 | 49 | 9 | `electrical.no-circuit` | 17 |
 | Two-storey home with roof terrace (`sample:roof-terrace`) | Passed | 6 | 1 | 0 | 14 | 8 | `electrical.no-circuit` | 16 |
 | Two-bedroom home of 20′ containers (`sample:short-container-home`) | Passed | 6 | 2 | 0 | 21 | 8 | `electrical.no-circuit` | 12 |

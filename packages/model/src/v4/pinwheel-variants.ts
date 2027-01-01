@@ -4,7 +4,7 @@
  */
 import type { FurnitureType, OpeningType } from './catalog.js';
 import { presetDesign } from './insulation.js';
-import { BED_TO, END, FAR, IN, LONG, ROW, SIDE, SUITE, Wing, boxes, pinwheelEight, west } from './pinwheel.js';
+import { BED_TO, END, FAR, HALL_V, IN, LONG, ROW, SIDE, SUITE, Wing, boxes, pinwheelEight, west } from './pinwheel.js';
 import { starterFoundation } from './foundation.js';
 import { starterRoofing } from './roofing.js';
 import { mainSuite } from './row-homes.js';
@@ -20,12 +20,15 @@ const GUEST = 9200;
 const PANTRY = 10850;
 /** openings between two containers end below the top rail: a strip of the wall stays over them */
 const HEAD_MM = 2440;
+/** the wall between the kitchen and the entry hall, from the free end of the north wing */
+const FOYER = 6380;
 
-type Way = 'usable' | 'steel' | 'energy';
+type Way = 'usable' | 'steel' | 'energy' | 'rooms';
 const NAMES: Readonly<Record<Way, string>> = {
   usable: 'Pinwheel courtyard home A: easier to live in',
   steel: 'Pinwheel courtyard home B: less steel cut',
   energy: 'Pinwheel courtyard home C: laid out for less energy and upkeep',
+  rooms: 'Pinwheel courtyard home F: entry hall, gallery and a theater of its own',
 };
 
 /** a wing whose bedroom has a window large enough for the size of the room */
@@ -39,8 +42,18 @@ class BrightWing extends Wing {
   }
 }
 
+/** the suite with a second closet in place of the armchair */
+class ClosetWing extends BrightWing {
+  override put(type: FurnitureType, front: Parameters<Wing['put']>[1], u: number, v: number) {
+    if (type === 'armchair') super.put('closet', 'in', END, FAR - SIDE - 1524);
+    else super.put(type, front, u, v);
+  }
+}
+
 function pinwheelAgain(way: Way): Design {
   const steel = way === 'steel';
+  const rooms = way === 'rooms';
+  const plain = way === 'energy' || rooms;
   const b = new SampleBuilder(NAMES[way]);
   boxes(b, 0, ['Kitchen and dining', 'Living room and main suite', 'Theater and study', 'Bedrooms'], !steel);
   b.outdoor(b.lvl(0), 'patio', { minX: -3658, maxX: 3658, minY: -3658, maxY: 3658 });
@@ -62,7 +75,7 @@ function pinwheelAgain(way: Way): Design {
   }
 
   // north: refrigerator, sink and stove close together with a counter after each, the front door past the end of the run
-  b.opening('na', 'N', 6950 - 8534, 'door');
+  b.opening('na', 'N', (rooms ? 7040 : 6950) - 8534, 'door');
   b.opening('na', 'N', 2120 - 8534, 'window');
   b.opening('nb', 'S', 300, 'slidingDoor');
   b.kitchen('na', 10, 'N', ['fridge', 'counterSmall', 'sink', 'dishwasher', 'counterMedium', 'stove', 'counterMedium']);
@@ -84,6 +97,8 @@ function pinwheelAgain(way: Way): Design {
   n.put('toilet', 'in', GUEST + IN, 1400);
   n.put('vanitySmall', 'in', GUEST + IN, 400);
   n.put('storageShelves', 'out', LONG - END - 460, SIDE);
+  // one comes into a hall, not into the kitchen: a wall at the end of the counters hides them from the door
+  if (rooms) n.wall(FOYER, 0, FOYER, 1500);
   // coats beside the front door
   n.put('closet', 'down', 7540, SIDE);
   // the bins past the pantry, away from the door
@@ -98,12 +113,17 @@ function pinwheelAgain(way: Way): Design {
   e.put('armchair', 'down', 5350, SIDE);
   e.open('up', 2950, way === 'usable' ? 'picWindow' : 'largeWindow');
   e.open('down', 5900, 'window');
-  mainSuite(new BrightWing(b, 1, true, 'door'), SUITE);
+  mainSuite(new (rooms ? ClosetWing : BrightWing)(b, 1, true, 'door'), SUITE);
 
   west(b, 0, steel, true);
+  // what has no other place: shelves across from the washer
+  if (rooms) new Wing(b, 3).put('storageShelves', 'in', BED_TO + IN, 2100);
 
   // south: the desks have the window at their side; the theater behind them
-  s.door(s.wall(THEATER, 0, THEATER, FAR), FAR - 620);
+  // a leaf where the gallery meets that wall: a pocket would leave nothing to fasten it to
+  s.door(s.wall(THEATER, 0, THEATER, FAR), FAR - 620, 864, rooms ? 'door' : 'pocketDoor');
+  // a gallery along the courtyard leads to the theater, and the study has a door of its own
+  if (rooms) s.door(s.wall(THEATER, HALL_V, LONG, HALL_V), 3600);
   s.put('theaterScreen', 'in', END, 480);
   for (const u of ROWS) {
     s.put('theaterSeats', 'out', u, SIDE);
@@ -113,7 +133,7 @@ function pinwheelAgain(way: Way): Design {
     s.put('desk', 'in', THEATER + IN, v);
     s.put('officeChair', 'out', THEATER + IN + 850, v + 457);
   }
-  s.put('bookshelf', 'down', 10200, SIDE);
+  s.put('bookshelf', 'down', rooms ? 9900 : 10200, SIDE);
   s.put('loveseat', 'out', LONG - END - 914, 900);
   s.open('up', 7300, 'largeWindow');
   s.open('down', 8800, 'slidingDoor');
@@ -123,15 +143,15 @@ function pinwheelAgain(way: Way): Design {
   b.tag(['sa', 'sb'], 'living', 'Study and theater');
   b.tag(['wa', 'wb'], 'bedroom', 'Bedrooms');
   b.finishAll({
-    exterior: way === 'energy' ? { id: 'fibre-cement', color: '#d9d5c7' } : { id: 'painted-steel', color: '#3c4a3e' },
-    floor: { id: way === 'energy' ? 'laminate' : 'hardwood' },
-    roof: way === 'energy' ? { id: 'standing-seam', color: '#d7d9d6' } : { id: 'membrane' },
+    exterior: plain ? { id: 'fibre-cement', color: '#d9d5c7' } : { id: 'painted-steel', color: '#3c4a3e' },
+    floor: { id: plain ? 'laminate' : 'hardwood' },
+    roof: plain ? { id: 'standing-seam', color: '#d7d9d6' } : { id: 'membrane' },
   });
   b.ground('grass');
   const d = b.d;
   // what the first drawing left open and the program can work with: a starting point for the people who decide it
   d.insulation = presetDesign('A');
-  d.roofing = way === 'energy' ? { ...starterRoofing(), system: 'standing-seam', config: 'shed', pitchIn12: 1, overhangIn: 18 } : { ...starterRoofing(), pitchIn12: 0.25 };
+  d.roofing = plain ? { ...starterRoofing(), system: 'standing-seam', config: 'shed', pitchIn12: 1, overhangIn: 18 } : { ...starterRoofing(), pitchIn12: 0.25 };
   d.weatherproofing = { ...starterWeatherproofing(), drainage: { roof: true, courtyards: true } };
   d.foundation = { ...starterFoundation(), shareCorners: true, moisture: { groundCover: true } };
   return d;
@@ -158,4 +178,5 @@ export const PINWHEEL_VARIANTS: readonly SampleDesign[] = [
   { id: 'pinwheel-eight-a', name: NAMES.usable, description: SAME, build: () => pinwheelAgain('usable') },
   { id: 'pinwheel-eight-b', name: NAMES.steel, description: `${SAME} The containers keep their walls round the guest toilet, pantry and laundry and at both ends of the hall, and a strip of steel over every wide opening.`, build: () => pinwheelAgain('steel') },
   { id: 'pinwheel-eight-c', name: NAMES.energy, description: `${SAME} With less glass in the outside walls, a sloped metal roof that reaches past the walls, and siding that needs no paint for rust.`, build: () => pinwheelAgain('energy') },
+  { id: 'pinwheel-eight-f', name: NAMES.rooms, description: 'Home C with its rooms put right: an entry hall that hides the kitchen from the front door, a gallery along the courtyard so that nobody walks through the study to the theater, and a study with a door to close.', build: () => pinwheelAgain('rooms') },
 ];
