@@ -154,18 +154,35 @@ export function pocketCavity(d: Pick<Design, 'entities'>, o: OpeningEntity): { r
   return { rect: { minX: Math.min(a.x, b.x) - across.x, maxX: Math.max(a.x, b.x) + across.x, minY: Math.min(a.y, b.y) - across.y, maxY: Math.max(a.y, b.y) + across.y }, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, from: Math.min(...ends), to: Math.max(...ends) };
 }
 
-/** The runs less the pockets of pocket doors, for what needs a box or pipes in the wall. What is left beyond a pocket still counts as beside its door. */
+/** a corner post with its weld is about 7 in each way, mm */
+export const CORNER_POST_MM = 178;
+export const cornerPosts = (r: Rect): Rect[] => [r.minX, r.maxX - CORNER_POST_MM].flatMap((x) => [r.minY, r.maxY - CORNER_POST_MM].map((y) => ({ minX: x, maxX: x + CORNER_POST_MM, minY: y, maxY: y + CORNER_POST_MM })));
+
+/** room for a box beside a corner post, mm */
+const BOX_BESIDE_POST_MM = 50;
+/** The runs less the pockets of pocket doors and the corner posts, for what needs a box or pipes in the wall: a post is not drilled. What is left beyond a pocket still counts as beside its door. */
 export function runsClearOfPockets(d: Pick<Design, 'entities'>, levelId: string): WallRunPiece[] {
   const pockets = Object.values(d.entities).flatMap((o) => {
     const c = o.kind === 'opening' && o.levelId === levelId && o.hostId !== null ? pocketCavity(d, o) : null;
     return c ? [{ id: o.id, hostId: (o as OpeningEntity).hostId, rect: c.rect }] : [];
   });
+  const posts = Object.values(d.entities).flatMap((c) => (c.kind === 'container' && c.levelId === levelId ? cornerPosts(containerRect(c)) : []));
   return wallRuns(d, levelId).flatMap((run) => {
     let left = [run];
     for (const p of pockets) {
       if (p.hostId !== run.hostId || (run.horiz ? run.at < p.rect.minY || run.at > p.rect.maxY : run.at < p.rect.minX || run.at > p.rect.maxX)) continue;
       const [a, b] = run.horiz ? [p.rect.minX, p.rect.maxX] : [p.rect.minY, p.rect.maxY];
       left = left.flatMap((r) => (b <= r.from || a >= r.to ? [r] : [{ ...r, to: a, toDoor: p.id }, { ...r, from: b, fromDoor: p.id }].filter((x) => x.to - x.from >= 60)));
+    }
+    for (const p of posts) {
+      if (run.horiz ? run.at < p.minY || run.at > p.maxY : run.at < p.minX || run.at > p.maxX) continue;
+      const [a, b] = run.horiz ? [p.minX - BOX_BESIDE_POST_MM, p.maxX + BOX_BESIDE_POST_MM] : [p.minY - BOX_BESIDE_POST_MM, p.maxY + BOX_BESIDE_POST_MM];
+      left = left.flatMap((r) => {
+        if (b <= r.from || a >= r.to) return [r];
+        const [before, after] = [a - r.from >= 60, r.to - b >= 60];
+        // a post at the end of a run takes nothing from what ends it: the door is still the next thing along the wall
+        return [...(before ? [{ ...r, to: a, toDoor: after ? null : r.toDoor }] : []), ...(after ? [{ ...r, from: b, fromDoor: before ? null : r.fromDoor }] : [])];
+      });
     }
     return left;
   });

@@ -1625,6 +1625,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['trades.pocket-door-and-plumbing', otherDoor],
   ['trades.pocket-door-and-crossing-wall', otherDoor],
   ['trades.pocket-door-and-device', moveOrLayOut],
+  ['trades.wiring-and-corner-post', moveOrLayOut],
   ['trades.pipes-and-stair-opening', otherWall],
   ['trades.duct-and-beam-line', elsewhere],
   ['trades.duct-and-stair-opening', elsewhere],

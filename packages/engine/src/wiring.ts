@@ -4,7 +4,7 @@
  * lengths and crossings are read: the electrician chooses the real route.
  */
 import type { Design, DeviceEntity } from '@contain3r/model/v4';
-import { containerRect, entityRect, type Pt, type Rect } from '@contain3r/geometry';
+import { containerRect, cornerPosts, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { circuits, type Circuit } from './electrical.js';
 import { outdoorsMm } from './pipe-route.js';
 
@@ -16,10 +16,6 @@ export interface WireRun {
   from: string;
   to: string;
 }
-/** a corner post with its weld is about 7 in each way, mm */
-export const CORNER_POST_MM = 178;
-export const cornerPosts = (r: Rect): Rect[] => [r.minX, r.maxX - CORNER_POST_MM].flatMap((x) => [r.minY, r.maxY - CORNER_POST_MM].map((y) => ({ minX: x, maxX: x + CORNER_POST_MM, minY: y, maxY: y + CORNER_POST_MM })));
-
 /** a square run passes through a rectangle */
 export const runMeets = (pts: readonly Pt[], r: Rect): boolean =>
   pts.some((p, i) => {
@@ -149,7 +145,7 @@ export interface WireCrossing {
   /** the containers they go through */
   containers: string[];
   /** still through a corner post, with no way round found */
-  posts: { circuit: string; containerId: string; at: Pt }[];
+  posts: { circuit: string; containerId: string; at: Pt; /** the devices that sit on the post itself: no cable gets round it */ devices: string[] }[];
   /** still over the opening of a stair */
   stairs: { circuit: string; stairId: string }[];
 }
@@ -169,7 +165,7 @@ export function wireCrossings(d: Design, levelId: string, runs: readonly WireRun
       between.add(w.circuit);
       for (const b of through) containers.add(b.id);
     }
-    for (const b of through) for (const p of cornerPosts(b.r)) if (runMeets(w.pts, p)) posts.set(`${w.circuit}|${b.id}|${p.minX}|${p.minY}`, { circuit: w.circuit, containerId: b.id, at: { x: (p.minX + p.maxX) / 2, y: (p.minY + p.maxY) / 2 } });
+    for (const b of through) for (const p of cornerPosts(b.r)) if (runMeets(w.pts, p)) posts.set(`${w.circuit}|${b.id}|${p.minX}|${p.minY}`, { circuit: w.circuit, containerId: b.id, at: { x: (p.minX + p.maxX) / 2, y: (p.minY + p.maxY) / 2 }, devices: [...new Set([...(posts.get(`${w.circuit}|${b.id}|${p.minX}|${p.minY}`)?.devices ?? []), ...[w.from, w.to].filter((id) => { const e = d.entities[id]; return e?.kind === 'device' && e.levelId === levelId && e.cx >= p.minX && e.cx <= p.maxX && e.cy >= p.minY && e.cy <= p.maxY; })])] });
     for (const s of stairs) if (runMeets(w.pts, s.r)) over.set(`${w.circuit}|${s.id}`, { circuit: w.circuit, stairId: s.id });
   }
   return { between: [...between], containers: [...containers], posts: [...posts.values()], stairs: [...over.values()] };

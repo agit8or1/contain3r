@@ -5,7 +5,7 @@
  */
 import { drawingFaults, planSheet } from '@contain3r/render2d';
 import type { Design } from '@contain3r/model/v4';
-import { planCost } from '../costs.js';
+import { planCost, unpricedWork } from '../costs.js';
 import type { Section } from '../doc.js';
 import { codeCheck, editionFor } from './code.js';
 import { designFacts } from './facts.js';
@@ -122,7 +122,9 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
   if (!o.takeoff) for (const a of ['structure', 'foundation', 'envelope'] as const) say(a, 'missing', 1, 'Not looked at in this check.');
   if (built) {
     const cost = planCost(d);
-    say('cost', 'missing', cost.excluded.length, `Not in the estimate: ${cost.excluded.map((x) => x.label.toLowerCase()).join(', ')}.`);
+    // land and furniture are left out on purpose: no price is missing there
+    const open = unpricedWork(cost);
+    say('cost', 'missing', open.length, `Not in the estimate: ${open.map((x) => x.label.toLowerCase()).join(', ')}.`);
     const guess = cost.rows.filter((r) => r.provisional).length;
     say('cost', 'warning', guess, `${n(guess, 'sum rests', 'sums rest')} on an assumption, not on the drawing.`);
     const faults = d.levels.flatMap((l) => (es.some((e) => e.kind === 'container' && e.levelId === l.id) ? drawingFaults(`Plan ${l.name}`, planSheet(d, l.id, { rooms: f.rooms.map((r) => r.room) })) : []));

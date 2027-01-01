@@ -494,12 +494,12 @@ export function costBySort(c: PlanCost): CostSort[] {
       const rows = c.rows.filter((r) => s.rows.test(r.key));
       return rows.length ? { label: s.label, what: s.what, ...of(rows) } : { label: s.label, what: 'not known: not in the total', ...none };
     }),
-    ...(missing(c).length ? [{ label: 'Work and costs without a price', what: `${count(missing(c).length, 'kind')}, listed below: not in the total`, ...none }] : []),
+    ...(unpricedWork(c).length ? [{ label: 'Work and costs without a price', what: `${count(unpricedWork(c).length, 'kind')}, listed below: not in the total`, ...none }] : []),
   ];
 }
 
 /** what is not in the total and belongs to the building: land and furniture do not */
-const missing = (c: PlanCost) => c.excluded.filter((x) => x.label !== 'Land' && x.label !== 'Furniture');
+export const unpricedWork = (c: PlanCost) => c.excluded.filter((x) => x.label !== 'Land' && x.label !== 'Furniture');
 
 /** “$123,190”: an estimate is not shown to the cent */
 export const about = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
@@ -526,7 +526,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
     paragraphs: c.rows.length
       ? [
           `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of gross floor area (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).${([[c.thermalSf, 'floor inside the insulated shell'], [c.servedSf, 'floor with heating and cooling in the room'], [c.habitableSf, 'floor in rooms to live in']] as const).filter(([sf]) => sf > 0).map(([sf, of]) => ` Per square foot of ${of} (${Math.round(sf).toLocaleString('en-US')} sq ft) it is ${about(c.totalCents / sf)}.`).join('')}` : ''}`,
-          ...(missing(c).length ? [`This total is incomplete. ${count(missing(c).length, 'kind')} of work or cost that this home has or may need ${missing(c).length === 1 ? 'is' : 'are'} not in it, because nothing on record prices ${missing(c).length === 1 ? 'it' : 'them'}. The finished home will cost more.`] : []),
+          ...(unpricedWork(c).length ? [`This total is incomplete. ${count(unpricedWork(c).length, 'kind')} of work or cost that this home has or may need ${unpricedWork(c).length === 1 ? 'is' : 'are'} not in it, because nothing on record prices ${unpricedWork(c).length === 1 ? 'it' : 'them'}. The finished home will cost more.`] : []),
           costConfidence(c),
           'Insulation is part of the interior finish. Waste is only in it where a source’s installed price has it: nothing is added for it.',
           'It does not cover everything: what is not in it is listed below. The foundation, crane visit and utility connections are assumptions until the site and the engineer decide them.',
@@ -551,7 +551,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       table: {
         columns: [col('k', 'Kind of cost', 34), col('w', 'What the figure has in it', 52), col('l', 'Low', 14, 'money', '—'), col('t', 'Expected', 14, 'money', '—'), col('h', 'High', 14, 'money', '—')],
         rows: costBySort(c).map((x): Cell[] => [x.label, x.what, x.lowCents, x.cents, x.highCents]),
-        total: [missing(c).length ? 'Total of what has a price' : 'Total estimated cost', '', c.lowCents, c.totalCents, c.highCents],
+        total: [unpricedWork(c).length ? 'Total of what has a price' : 'Total estimated cost', '', c.lowCents, c.totalCents, c.highCents],
       },
     });
   if (c.rows.length)
@@ -594,7 +594,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
         rows: open.map((r): Cell[] => [r.label, r.cents, c.totalCents - r.cents + r.lowCents, c.totalCents - r.cents + r.highCents, r.highCents - r.lowCents]),
       },
     });
-  out.push({ heading: 'Not in the total', level: 2, paragraphs: ['Get quotes for these.'], table: { columns: [col('i', 'Cost', 34), col('w', 'In this design', 70)], rows: c.excluded.map((x) => [x.label, x.what]) } });
+  out.push({ heading: 'Not in the total', level: 2, paragraphs: [`Get quotes for these${c.excluded.length > unpricedWork(c).length ? `. ${c.excluded.filter((x) => !unpricedWork(c).includes(x)).map((x) => x.label).join(' and ')} ${c.excluded.length - unpricedWork(c).length === 1 ? 'is' : 'are'} listed too, but left out on purpose: the other ${unpricedWork(c).length} are the work and costs without a price counted elsewhere in this set` : ''}.`], table: { columns: [col('i', 'Cost', 34), col('w', 'In this design', 70)], rows: c.excluded.map((x) => [x.label, x.what]) } });
   if (c.rows.length) {
     out.push({
       heading: 'Cost by item',

@@ -361,6 +361,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- No outlet or other wall device is laid out on a corner post of a container any more (7 in the 54 samples were). One that is drawn there can be moved off it from the finding.
+- The count of work without a price is the same everywhere: land and furniture, left out on purpose, are no longer counted in one place and not in the other.
 - Drains: a pipe is now at least as wide as the widest one that runs into it. Before, a toilet's 3 in drain could run into a 1-1/2 in one. Lengths, sizes, fittings and heights in the plans change with it.
 - Drains: a dishwasher empties into the kitchen sink, as its schedule says, and no longer has a sewer branch of its own. The schedule of heights names each drain and what it takes along, apart from the fixture marks.
 - Build plans: the floor of all containers adds up to the finished floor; containers of one kind have roofs of one size; the summary tells full and half bathrooms apart; two desks with the same glare are one sentence.

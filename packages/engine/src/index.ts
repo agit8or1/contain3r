@@ -33,7 +33,7 @@ export * from './estimate.js';
 export * from './checklist.js';
 export * from './layers.js';
 export * from './electrical.js';
-export { CORNER_POST_MM, cornerPosts, runMeets, wireCrossings, wiringRuns, type WireRun } from './wiring.js';
+export { runMeets, wireCrossings, wiringRuns, type WireRun } from './wiring.js';
 export * from './equipment.js';
 export * from './service.js';
 export * from './standing.js';

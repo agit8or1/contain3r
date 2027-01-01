@@ -1,7 +1,8 @@
 /** Where cables could run, from the panel over the ceiling (directive 2026-12-27 part 2, sections 9.4 and 26). */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, emptyDesign, sampleDesign, wizardCombinations, wizardDesign, type Design, type DeviceEntity } from '@contain3r/model/v4';
-import { circuits, cornerPosts, runMeets, wireCrossings, wiringRuns, withElectrical } from '../src/index.js';
+import { cornerPosts } from '@contain3r/geometry';
+import { circuits, runMeets, wireCrossings, wiringRuns, withElectrical } from '../src/index.js';
 
 const dev = (id: string, type: DeviceEntity['type'], cx: number, cy: number, circuit?: string, levelId = 'g'): DeviceEntity => ({ id, kind: 'device', type, levelId, cx, cy, rot: 0, heightMm: type === 'light' ? 2400 : 400, ...(circuit ? { circuit } : {}) }) as DeviceEntity;
 const box = (...es: DeviceEntity[]): Design => {
