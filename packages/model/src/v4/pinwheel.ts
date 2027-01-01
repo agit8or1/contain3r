@@ -95,36 +95,50 @@ export function boxes(b: SampleBuilder, storey: number, names: readonly [string,
   if (joined) for (const [a, c] of [['na', 'nb'], ['ea', 'eb'], ['sa', 'sb'], ['wa', 'wb'], ['nb', 'eb'], ['sb', 'wb'], ['wb', 'nb']] as const) b.join(id(a), id(c));
 }
 
-function pinwheelEight(): Design {
-  const b = new SampleBuilder('Pinwheel courtyard home (eight 40′ high cubes)');
-  ground(b);
+/**
+ * `corrected`: the same home with only what its review found put right (owner's directive of 2027-01-01, section 99,
+ * version A): the same walls and roofs, furniture and a few openings in better places.
+ */
+export function pinwheelEight(corrected = false): Design {
+  const b = new SampleBuilder(corrected ? 'Pinwheel courtyard home, corrected' : 'Pinwheel courtyard home (eight 40′ high cubes)');
+  ground(b, false, corrected);
   b.finishAll({ exterior: { id: 'painted-steel', color: '#3c4a3e' }, floor: { id: 'hardwood' }, roof: { id: 'standing-seam', color: '#2b2f33' } });
   b.ground('grass');
   return b.d;
 }
 
 /** The home of eight containers, or the ground floor of the one of sixteen: with the stairs in the living room and the study. */
-function ground(b: SampleBuilder, stairs = false) {
+function ground(b: SampleBuilder, stairs = false, corrected = false) {
+  // the toilet for guests, a hand wider: its toilet then stands beside the door and not across from it
+  const guest = corrected ? 9200 : GUEST;
   boxes(b, 0, ['Kitchen and dining', 'Living room and main suite', 'Theater and study', 'Bedrooms']);
   b.outdoor(b.lvl(0), 'patio', { minX: -3658, maxX: 3658, minY: -3658, maxY: 3658 });
 
   // north: the kitchen in the corner with an island before it, the table by the garden door
   const n = new Wing(b, 0);
-  b.opening('na', 'N', 250, 'door');
-  b.opening('na', 'N', -3650, 'window');
+  b.opening('na', 'N', corrected ? -50 : 250, 'door');
+  // past the longer run of the kitchen, where nothing stands before it
+  b.opening('na', 'N', corrected ? 7380 - OUT : -3650, 'window');
   b.opening('nb', 'S', 300, 'slidingDoor');
-  b.kitchen('na', 10, 'N', ['fridge', 'counter', 'stove', 'counterMedium', 'sink', 'dishwasher']);
-  n.put('island', 'up', 1700, 2350);
-  for (const k of [0, 1, 2]) n.put('barStool', 'up', 1800 + 550 * k, 3290);
-  b.dining('nb', 5900, 540);
+  b.kitchen('na', 10, 'N', corrected ? ['fridge', 'counterSmall', 'sink', 'dishwasher', 'counterMedium', 'stove', 'counterMedium'] : ['fridge', 'counter', 'stove', 'counterMedium', 'sink', 'dishwasher']);
+  const island = corrected ? 2080 : 2350;
+  n.put('island', 'up', 1700, island);
+  for (const k of [0, 1, 2]) n.put('barStool', 'up', 1800 + 550 * k, island + 940);
+  b.dining('nb', 5900, corrected ? -120 : 540);
   // at its end, by the front door: a toilet for guests, and a pantry
   n.wall(PANTRY, 0, PANTRY, ROW);
-  n.wall(GUEST, 0, GUEST, ROW);
-  const shut = n.wall(GUEST, ROW, LONG, ROW);
-  n.door(shut, 700, 711, 'door');
-  n.door(shut, PANTRY - GUEST + 750, 711, 'door');
-  n.put('toilet', 'down', GUEST + IN + 130, SIDE);
-  n.put('vanitySmall', 'out', PANTRY - IN - 460, SIDE + 900);
+  n.wall(guest, 0, guest, ROW);
+  const shut = n.wall(guest, ROW, LONG, ROW);
+  if (corrected) n.door(shut, 1180, 711, 'pocketDoor');
+  else n.door(shut, 700, 711, 'door');
+  n.door(shut, PANTRY - guest + 750, 711, 'door');
+  if (corrected) {
+    n.put('toilet', 'in', guest + IN, 1400);
+    n.put('vanitySmall', 'in', guest + IN, 400);
+  } else {
+    n.put('toilet', 'down', guest + IN + 130, SIDE);
+    n.put('vanitySmall', 'out', PANTRY - IN - 460, SIDE + 900);
+  }
   n.put('storageShelves', 'out', LONG - END - 460, SIDE);
 
   // east: the living room, and past it the main suite
@@ -145,13 +159,13 @@ function ground(b: SampleBuilder, stairs = false) {
   // a leaf, not a pocket: the pipes of the basins are in that wall
   mainSuite(new Wing(b, 1, true, 'door'), SUITE);
 
-  west(b, 0);
+  west(b, 0, false, corrected);
 
   // south: a study with a view of the courtyard on the way to the theater, which has no window
   const s = new Wing(b, 2);
   s.door(s.wall(THEATER, 0, THEATER, FAR), FAR - 620);
   s.put('theaterScreen', 'in', END, 480);
-  for (const u of [2700, 4300]) {
+  for (const u of corrected ? [2560, 4310] : [2700, 4300]) {
     s.put('theaterSeats', 'out', u, SIDE);
     s.put('armchair', 'out', u, SIDE + 2448);
   }
@@ -164,10 +178,17 @@ function ground(b: SampleBuilder, stairs = false) {
     s.open('up', 11300, 'window');
     s.open('down', 9500, 'slidingDoor');
   } else {
-    for (const u of [6300, 8300]) {
-      s.put('desk', 'down', u, SIDE);
-      s.put('officeChair', 'up', u + 350, SIDE + 850);
-    }
+    if (corrected)
+      // the window at the side of whoever sits there, not behind
+      for (const v of [150, 1700]) {
+        s.put('desk', 'in', THEATER + IN, v);
+        s.put('officeChair', 'out', THEATER + IN + 850, v + 457);
+      }
+    else
+      for (const u of [6300, 8300]) {
+        s.put('desk', 'down', u, SIDE);
+        s.put('officeChair', 'up', u + 350, SIDE + 850);
+      }
     s.put('bookshelf', 'down', 10200, SIDE);
     s.put('loveseat', 'out', LONG - END - 914, 900);
     s.open('up', 7100, 'largeWindow');
@@ -292,6 +313,6 @@ function pinwheelSixteen(): Design {
 }
 
 export const PINWHEEL: SampleDesign = { id: 'pinwheel-eight', name: 'Pinwheel courtyard home (8 containers)', description:
-    'Eight 40′ high cubes (about 2,600 sf) as a pinwheel square round a 24 × 24 ft courtyard: a kitchen with an island and dining, a living room with the main suite past it, two bedrooms and a bathroom along one hall, a study, a home theater, a pantry and a toilet for guests.', build: pinwheelEight };
+    'Eight 40′ high cubes (about 2,600 sf) as a pinwheel square round a 24 × 24 ft courtyard: a kitchen with an island and dining, a living room with the main suite past it, two bedrooms and a bathroom along one hall, a study, a home theater, a pantry and a toilet for guests.', build: () => pinwheelEight() };
 export const PINWHEEL_SIXTEEN: SampleDesign = { id: 'pinwheel-sixteen', name: 'Two-storey pinwheel courtyard home (16 containers)', description:
     'The pinwheel home on two storeys: sixteen 40′ high cubes, about 5,100 sf, seven bedrooms, three of them suites with their own bathroom, five baths and a toilet for guests, a theater, a study, an office, a family room and a room for exercise, with two interior stairs. Large spans and stacked joins need an engineer.', build: pinwheelSixteen };

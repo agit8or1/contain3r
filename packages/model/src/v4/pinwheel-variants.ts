@@ -4,7 +4,7 @@
  */
 import type { FurnitureType, OpeningType } from './catalog.js';
 import { presetDesign } from './insulation.js';
-import { BED_TO, END, FAR, IN, LONG, ROW, SIDE, SUITE, Wing, boxes, west } from './pinwheel.js';
+import { BED_TO, END, FAR, IN, LONG, ROW, SIDE, SUITE, Wing, boxes, pinwheelEight, west } from './pinwheel.js';
 import { starterFoundation } from './foundation.js';
 import { starterRoofing } from './roofing.js';
 import { mainSuite } from './row-homes.js';
@@ -154,6 +154,7 @@ function through(b: SampleBuilder, w: Wing, k: string, u: number, width: number)
 
 const SAME = 'The eight containers, courtyard and rooms of the pinwheel home, drawn again: over 3 ft between the rows of the theater, room behind every dining chair, a short way from refrigerator to sink to stove, coats by the front door, a guest toilet out of sight, desks with the window at their side and a larger window in the main bedroom.';
 export const PINWHEEL_VARIANTS: readonly SampleDesign[] = [
+  { id: 'pinwheel-eight-corrected', name: 'Pinwheel courtyard home, corrected', description: 'The first drawing of the pinwheel home with only what its review found put right: the same eight containers, courtyard, rooms and cuts between them. The rows of the theater, the dining table, the order of the kitchen, the desks, the guest toilet and one door stand better.', build: () => pinwheelEight(true) },
   { id: 'pinwheel-eight-a', name: NAMES.usable, description: SAME, build: () => pinwheelAgain('usable') },
   { id: 'pinwheel-eight-b', name: NAMES.steel, description: `${SAME} The containers keep their walls round the guest toilet, pantry and laundry and at both ends of the hall, and a strip of steel over every wide opening.`, build: () => pinwheelAgain('steel') },
   { id: 'pinwheel-eight-c', name: NAMES.energy, description: `${SAME} With less glass in the outside walls, a sloped metal roof that reaches past the walls, and siding that needs no paint for rust.`, build: () => pinwheelAgain('energy') },

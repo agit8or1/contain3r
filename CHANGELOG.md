@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- A new sample, “Pinwheel courtyard home, corrected”: the first drawing with only what its review found put right. The comparison of plans ends with their order by measured goals (steel, cost, services, living in it), and says where the estimates are too wide to tell. The versions of the R3 home are in docs/PINWHEEL-R3-VARIANTS.md.
 - The electrical sheets have a table of the machines that are serviced and replaced: free floor in front of each, supply, water and air, the bedrooms it stands against and what is left to settle.
 - Compare roofs: seven kinds side by side for your home, from keeping the original steel roofs to a separate roof over it, with the added cost, what has no price, height, upkeep, moisture, solar panels and warmth. Nothing changes until you choose one.
 - The roof sheets have a schedule of the joints between the container roofs: how the containers meet, length, step, whether rain runs to the joint and what was entered to close it. Points where three or more containers meet are named.

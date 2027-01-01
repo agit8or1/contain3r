@@ -109,7 +109,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [96](#section-96) | Automated regression testing | Implemented but incomplete |  |
 | [97](#section-97) | Automated visual pdf testing | Implemented but incomplete |  |
 | [98](#section-98) | Required roof regression tests | Implemented but incomplete | yes |
-| [99](#section-99) | Required pinwheel reference variants | Implemented but incomplete |  |
+| [99](#section-99) | Required pinwheel reference variants | Implemented but incomplete | yes |
 | [100](#section-100) | Final acceptance and delivery | Implemented but incomplete |  |
 
 ## Section 1
@@ -1293,11 +1293,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Required pinwheel reference variants** (requirement: line 3910 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)
-- Missing, and remaining limits: offset, clustered, pavilion and hybrid layouts; difference by utilities or construction approach; stored optimization history; Pareto-style tradeoff view
-- Changes: none yet
-- Files changed: none
-- Depends on: none
-- Tests added: none
+- Missing, and remaining limits: version D (hybrid): a room is always made of containers here, so a framed part has no walls, roof, insulation or price (section 26)
+- Changes: Version A drawn as a sample of its own (the first drawing with only its found faults put right); A, B, C and E with one scope and factory roofs in docs/PINWHEEL-R3-VARIANTS.md; the comparison report of any plans now ends with a ranking by measured goals, with what each is ahead and behind in
+- Files changed: `packages/model/src/v4/pinwheel.ts`, `packages/model/src/v4/pinwheel-variants.ts`, `packages/reports/src/comparison.ts`, `docs/PINWHEEL-R3-VARIANTS.md`
+- Depends on: section 26
+- Tests added: `packages/reports/test/pinwheel-r3-variants.test.ts`, `packages/reports/test/comparison.test.ts`
 - Tests there before: goals.test.ts, optimize.test.ts
 
 ## Section 100

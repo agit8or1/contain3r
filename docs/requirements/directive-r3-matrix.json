@@ -1399,11 +1399,19 @@
    "line": 3910,
    "status": "Implemented but incomplete",
    "existing": "see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)",
-   "missing": "offset, clustered, pavilion and hybrid layouts; difference by utilities or construction approach; stored optimization history; Pareto-style tradeoff view",
-   "changes": "",
-   "files": [],
-   "dependencies": "none",
-   "testsAdded": [],
+   "missing": "version D (hybrid): a room is always made of containers here, so a framed part has no walls, roof, insulation or price (section 26)",
+   "changes": "Version A drawn as a sample of its own (the first drawing with only its found faults put right); A, B, C and E with one scope and factory roofs in docs/PINWHEEL-R3-VARIANTS.md; the comparison report of any plans now ends with a ranking by measured goals, with what each is ahead and behind in",
+   "files": [
+    "packages/model/src/v4/pinwheel.ts",
+    "packages/model/src/v4/pinwheel-variants.ts",
+    "packages/reports/src/comparison.ts",
+    "docs/PINWHEEL-R3-VARIANTS.md"
+   ],
+   "dependencies": "section 26",
+   "testsAdded": [
+    "packages/reports/test/pinwheel-r3-variants.test.ts",
+    "packages/reports/test/comparison.test.ts"
+   ],
    "testsExisting": "goals.test.ts, optimize.test.ts"
   },
   {

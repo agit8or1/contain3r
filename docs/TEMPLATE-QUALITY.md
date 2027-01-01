@@ -3,7 +3,7 @@
 Written by `npm run gate:templates`; do not edit. Every sample, and every layout and kind of building of the design wizard, is
 made, finished and put through fifteen steps: rooms, geometry, furniture, ways through, utilities, Auto-Correct, Auto-Correct once more, saving and reading, the 2D plans, the 3D parts, a whole PDF of the build plans, materials, costs and the whole check.
 
-**84 templates, none with a failed step.**
+**85 templates, none with a failed step.**
 
 A pass is about the drawing. No template is an engineered design: *for a professional* and *not entered* count what stays open in each
 one, and *may stay* names problems that wait for an answer of the owner, with the reasons in `packages/reports/test/may-stay.ts`.
@@ -45,6 +45,7 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Pinwheel courtyard home A: easier to live in (`sample:pinwheel-eight-a`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Pinwheel courtyard home B: less steel cut (`sample:pinwheel-eight-b`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
 | Pinwheel courtyard home C: laid out for less energy and upkeep (`sample:pinwheel-eight-c`) | Passed | 4 | 1 | 0 | 35 | 6 | `electrical.no-circuit` | 13 |
+| Pinwheel courtyard home, corrected (`sample:pinwheel-eight-corrected`) | Passed | 4 | 1 | 0 | 25 | 9 | `electrical.no-circuit` | 13 |
 | Two-storey pinwheel courtyard home (16 containers) (`sample:pinwheel-sixteen`) | Passed | 4 | 0 | 0 | 49 | 9 | `electrical.no-circuit` | 17 |
 | Two-storey home with roof terrace (`sample:roof-terrace`) | Passed | 6 | 1 | 0 | 14 | 8 | `electrical.no-circuit` | 16 |
 | Two-bedroom home of 20′ containers (`sample:short-container-home`) | Passed | 6 | 2 | 0 | 21 | 8 | `electrical.no-circuit` | 12 |
@@ -64,33 +65,33 @@ one, and *may stay* names problems that wait for an answer of the owner, with th
 | Two-bedroom home planned for a wheelchair (`sample:wheelchair-home`) | Passed | 5 | 2 | 0 | 17 | 9 | `accessible.entry`, `electrical.no-circuit` | 12 |
 | Workshop and cabin (`sample:workshop-cabin`) | Passed | 5 | 0 | 0 | 10 | 8 | `electrical.no-circuit` | 11 |
 | Z-shaped garden home (`sample:z-shaped-garden-home`) | Passed | 5 | 3 | 0 | 23 | 8 | `electrical.no-circuit` | 13 |
-| Wizard, e, one floor (`wizard:e-1`) | Passed | 4 | 1 | 0 | 26 | 6 | `electrical.no-circuit` | 13 |
-| Wizard, e, two floors (`wizard:e-2`) | Passed | 4 | 2 | 0 | 32 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, h, one floor (`wizard:h-1`) | Passed | 4 | 2 | 0 | 21 | 6 | `electrical.no-circuit` | 13 |
-| Wizard, h, two floors (`wizard:h-2`) | Passed | 4 | 3 | 0 | 27 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, l, one floor (`wizard:l-1`) | Passed | 4 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, l, two floors (`wizard:l-2`) | Passed | 4 | 2 | 0 | 24 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, line, one floor (`wizard:line-1`) | Passed | 4 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, line, two floors (`wizard:line-2`) | Passed | 4 | 2 | 0 | 23 | 6 | `electrical.no-circuit` | 16 |
-| Wizard, pinwheel, one floor (`wizard:pinwheel-1`) | Passed | 4 | 3 | 0 | 26 | 6 | `electrical.no-circuit` | 13 |
-| Wizard, pinwheel, two floors (`wizard:pinwheel-2`) | Passed | 4 | 3 | 0 | 32 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 1 | 0 | 15 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, side, two floors (`wizard:side-2`) | Passed | 6 | 1 | 0 | 21 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, square, one floor (`wizard:square-1`) | Passed | 4 | 3 | 0 | 27 | 6 | `electrical.no-circuit` | 13 |
-| Wizard, square, two floors (`wizard:square-2`) | Passed | 4 | 3 | 0 | 33 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, square, two floors, narrowest courtyard (`wizard:square-court-16`) | Passed | 4 | 3 | 0 | 32 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, square, two floors, widest courtyard (`wizard:square-court-32`) | Passed | 4 | 3 | 0 | 33 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, t, one floor (`wizard:t-1`) | Passed | 4 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, t, two floors (`wizard:t-2`) | Passed | 4 | 2 | 0 | 23 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 2 | 0 | 24 | 7 | `electrical.no-circuit` | 13 |
-| Wizard, Home and guest house (`wizard:type-guest`) | Passed | 4 | 1 | 0 | 18 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, Family home (`wizard:type-home`) | Passed | 4 | 1 | 0 | 15 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, Home and separate office (`wizard:type-office`) | Passed | 4 | 1 | 0 | 18 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, Tiny home or studio (`wizard:type-tiny`) | Passed | 5 | 0 | 0 | 7 | 6 | `electrical.no-circuit` | 11 |
-| Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 1 | 0 | 17 | 6 | `electrical.no-circuit` | 12 |
-| Wizard, u, one floor (`wizard:u-1`) | Passed | 4 | 1 | 0 | 23 | 6 | `electrical.no-circuit` | 13 |
-| Wizard, u, two floors (`wizard:u-2`) | Passed | 4 | 2 | 0 | 29 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, u, two floors, narrowest courtyard (`wizard:u-court-16`) | Passed | 4 | 2 | 0 | 28 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, u, two floors, widest courtyard (`wizard:u-court-32`) | Passed | 4 | 2 | 0 | 29 | 6 | `electrical.no-circuit` | 17 |
-| Wizard, z, one floor (`wizard:z-1`) | Passed | 4 | 2 | 0 | 21 | 6 | `electrical.no-circuit` | 13 |
-| Wizard, z, two floors (`wizard:z-2`) | Passed | 4 | 3 | 0 | 28 | 6 | `electrical.no-circuit` | 17 |
+| Wizard, e, one floor (`wizard:e-1`) | Passed | 4 | 1 | 0 | 25 | 8 | `electrical.no-circuit` | 13 |
+| Wizard, e, two floors (`wizard:e-2`) | Passed | 4 | 2 | 0 | 31 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, h, one floor (`wizard:h-1`) | Passed | 4 | 2 | 0 | 20 | 8 | `electrical.no-circuit` | 13 |
+| Wizard, h, two floors (`wizard:h-2`) | Passed | 4 | 3 | 0 | 26 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, l, one floor (`wizard:l-1`) | Passed | 4 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, l, two floors (`wizard:l-2`) | Passed | 4 | 2 | 0 | 23 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, line, one floor (`wizard:line-1`) | Passed | 4 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, line, two floors (`wizard:line-2`) | Passed | 4 | 2 | 0 | 22 | 8 | `electrical.no-circuit` | 16 |
+| Wizard, pinwheel, one floor (`wizard:pinwheel-1`) | Passed | 4 | 3 | 0 | 25 | 8 | `electrical.no-circuit` | 13 |
+| Wizard, pinwheel, two floors (`wizard:pinwheel-2`) | Passed | 4 | 3 | 0 | 31 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, side, one floor (`wizard:side-1`) | Passed | 4 | 1 | 0 | 14 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, side, two floors (`wizard:side-2`) | Passed | 6 | 1 | 0 | 20 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, square, one floor (`wizard:square-1`) | Passed | 4 | 3 | 0 | 26 | 8 | `electrical.no-circuit` | 13 |
+| Wizard, square, two floors (`wizard:square-2`) | Passed | 4 | 3 | 0 | 32 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, square, two floors, narrowest courtyard (`wizard:square-court-16`) | Passed | 4 | 3 | 0 | 31 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, square, two floors, widest courtyard (`wizard:square-court-32`) | Passed | 4 | 3 | 0 | 32 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, t, one floor (`wizard:t-1`) | Passed | 4 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, t, two floors (`wizard:t-2`) | Passed | 4 | 2 | 0 | 22 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, Two homes (`wizard:type-duplex`) | Passed | 4 | 2 | 0 | 23 | 9 | `electrical.no-circuit` | 13 |
+| Wizard, Home and guest house (`wizard:type-guest`) | Passed | 4 | 1 | 0 | 17 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, Family home (`wizard:type-home`) | Passed | 4 | 1 | 0 | 14 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, Home and separate office (`wizard:type-office`) | Passed | 4 | 1 | 0 | 17 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, Tiny home or studio (`wizard:type-tiny`) | Passed | 5 | 0 | 0 | 6 | 8 | `electrical.no-circuit` | 11 |
+| Wizard, Home and workshop (`wizard:type-workshop`) | Passed | 4 | 1 | 0 | 16 | 8 | `electrical.no-circuit` | 12 |
+| Wizard, u, one floor (`wizard:u-1`) | Passed | 4 | 1 | 0 | 22 | 8 | `electrical.no-circuit` | 13 |
+| Wizard, u, two floors (`wizard:u-2`) | Passed | 4 | 2 | 0 | 28 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, u, two floors, narrowest courtyard (`wizard:u-court-16`) | Passed | 4 | 2 | 0 | 27 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, u, two floors, widest courtyard (`wizard:u-court-32`) | Passed | 4 | 2 | 0 | 28 | 8 | `electrical.no-circuit` | 17 |
+| Wizard, z, one floor (`wizard:z-1`) | Passed | 4 | 2 | 0 | 20 | 8 | `electrical.no-circuit` | 13 |
+| Wizard, z, two floors (`wizard:z-2`) | Passed | 4 | 3 | 0 | 27 | 8 | `electrical.no-circuit` | 17 |

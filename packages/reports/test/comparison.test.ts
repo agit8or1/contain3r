@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { designSnapshot, servedFloor, withElectrical, withHvac } from '@contain3r/engine';
 import { emptyDesign, sampleDesign, type Design } from '@contain3r/model/v4';
-import { comparisonFigures, comparisonReport, comparisonSections } from '../src/comparison.js';
+import { comparisonFigures, comparisonReport, comparisonSections, rankPlans } from '../src/comparison.js';
 import { planCost } from '../src/costs.js';
 import { steelImpact } from '../src/checks/steel.js';
 
@@ -42,9 +42,23 @@ describe('the comparison report', () => {
   });
   it('is one document with every plan named', () => {
     const doc = comparisonReport({ project: { name: 'Home', revision: 3, appVersion: '1.0.0' }, at: new Date('2027-01-01T00:00:00Z'), plans: [{ name: 'A', design: a }, { name: 'B', design: b }] });
-    expect(doc.sections.length).toBe(6);
-    for (const s of doc.sections) expect(s.table!.columns.map((c) => c.label)).toEqual(['What', 'A', 'B']);
+    expect(doc.sections.length).toBe(7);
+    for (const s of doc.sections.slice(0, 6)) expect(s.table!.columns.map((c) => c.label)).toEqual(['What', 'A', 'B']);
     expect(doc.footer).toMatch(/no quotes/);
     expect(comparisonSections([])).toEqual([]);
+  });
+  it('ranks by measured figures only, and plans that are the same share a place', () => {
+    const same = rankPlans([{ name: 'A', design: a }, { name: 'Again', design: a }]);
+    expect(same.map((r) => r.place)).toEqual([1, 1]);
+    expect(same.flatMap((r) => [...r.ahead, ...r.behind])).toEqual([]);
+    const two = rankPlans([{ name: 'A', design: a }, { name: 'B', design: b }]);
+    const B = two.find((r) => r.name === 'B')!;
+    expect(B.goals.find((g) => g.goal === 'Steel')!.mean).toBe(1);
+    expect(B.ahead.some((x) => x.startsWith('container walls cut away'))).toBe(true);
+    // a third of a percent in the estimate is no difference
+    expect([...B.ahead, ...B.behind].some((x) => x.startsWith('all that has a price'))).toBe(false);
+    // a figure nobody knows ranks nobody
+    const none = rankPlans([{ name: 'A', design: a }, { name: 'Empty', design: emptyDesign() }]);
+    for (const r of none) expect(Number.isFinite(r.mean)).toBe(true);
   });
 });

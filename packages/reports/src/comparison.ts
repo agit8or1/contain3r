@@ -6,6 +6,7 @@
 import { atSteel, backingPlaces, circuits, crossingHoles, designSnapshot, energyOf, foundationSurvey, hvacPlan, passageRegister, plumbingPlan, roofingSurvey, servedFloor, shellSurvey } from '@contain3r/engine';
 import { FOUNDATION_LABELS, ROOF_SYSTEM_LABELS, formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { designFacts } from './checks/facts.js';
+import { livabilityRemarks } from './checks/livability.js';
 import { findings, type Finding } from './checks/findings.js';
 import { homeCounts } from './checks/counts.js';
 import { steelMeasure } from './checks/steel.js';
@@ -133,6 +134,7 @@ export function comparisonFigures(p: PlanToCompare): ComparisonFigure[] {
   plain('critical', 'Will not work as drawn', of('critical'));
   plain('warnings', 'Worth a look', of('warning'));
   plain('professional', 'For a professional', of('professional'));
+  plain('advice', 'Advice about living in it', livabilityRemarks(d, f).length);
   number('score', 'Use of the floor, out of 100', spaceReport(d, { facts: f, findings: list }).score.value, (v) => v.toFixed(0));
   words('compromises', 'What was given up', p.compromises?.length ? p.compromises.join('; ') : p.compromises ? 'nothing that was asked for' : 'not recorded for this plan');
   return out;
@@ -163,12 +165,80 @@ export function comparisonSections(plans: readonly PlanToCompare[]): Section[] {
   }));
 }
 
+/**
+ * What the ranking looks at: a goal is the mean of its measures, and every goal counts the same, so that five figures about
+ * steel do not outweigh one about money. `least`: a smaller difference than this share of the figure is none.
+ */
+const GOALS: readonly { goal: string; of: readonly { id: string; more?: true; least?: number }[] }[] = [
+  { goal: 'Steel', of: [{ id: 'removed' }, { id: 'longest' }, { id: 'reinforcement' }] },
+  { goal: 'Cost', of: [{ id: 'total' }] },
+  { goal: 'Services', of: [{ id: 'conflicts', least: 0 }, { id: 'pipe' }, { id: 'cable' }] },
+  { goal: 'Living in it', of: [{ id: 'habitable', more: true }, { id: 'circulation' }, { id: 'advice', least: 0 }, { id: 'critical', least: 0 }] },
+];
+const LEAST = 0.02;
+export interface RankedPlan {
+  name: string;
+  /** 1 is first; plans as good as each other share a place */
+  place: number;
+  /** mean place over the goals */
+  mean: number;
+  goals: { goal: string; mean: number }[];
+  /** measures in which it is ahead of every other plan, or behind every other, by more than the least difference */
+  ahead: string[];
+  behind: string[];
+}
+/** Plans in the order of their measured figures. A measure that is not known for every plan is left out for all. */
+export function rankPlans(plans: readonly PlanToCompare[], figures = plans.map(comparisonFigures)): RankedPlan[] {
+  const by = figures.map((l) => new Map(l.map((x) => [x.id, x])));
+  const rows = plans.map((p): RankedPlan => ({ name: p.name, place: 0, mean: 0, goals: [], ahead: [], behind: [] }));
+  for (const g of GOALS) {
+    const places = plans.map((): number[] => []);
+    for (const m of g.of) {
+      const xs = by.map((l) => l.get(m.id)!);
+      if (xs.some((x) => x.value === null)) continue;
+      const v = xs.map((x) => (m.more ? -x.value! : x.value!));
+      const gap = Math.max(...v.map(Math.abs)) * (m.least ?? LEAST);
+      v.forEach((q, i) => {
+        const others = v.filter((_, k) => k !== i);
+        places[i]!.push(1 + others.filter((o) => o < q - gap).length);
+        const said = `${xs[i]!.label.toLowerCase()}: ${xs[i]!.text}`;
+        if (others.length && others.every((o) => o > q + gap)) rows[i]!.ahead.push(said);
+        if (others.length && others.every((o) => o < q - gap)) rows[i]!.behind.push(said);
+      });
+    }
+    places.forEach((l, i) => { if (l.length) rows[i]!.goals.push({ goal: g.goal, mean: sum(l) / l.length }); });
+  }
+  for (const r of rows) r.mean = r.goals.length ? sum(r.goals.map((g) => g.mean)) / r.goals.length : 0;
+  for (const r of rows) r.place = 1 + rows.filter((o) => o.mean < r.mean - 1e-9).length;
+  return rows.sort((a, b) => a.place - b.place);
+}
+export function rankingSection(plans: readonly PlanToCompare[]): Section | null {
+  if (plans.length < 2) return null;
+  const list = rankPlans(plans);
+  const goals = list[0]!.goals.map((g) => g.goal);
+  const bounds = plans.map((p) => planCost(p.design));
+  const overlap = Math.max(...bounds.map((c) => c.lowCents)) < Math.min(...bounds.map((c) => c.highCents));
+  return {
+    heading: 'In order, by the figures',
+    paragraphs: [
+      `The place of each plan among the others in every goal, and the mean of those, each goal counted the same. Measured are: ${GOALS.filter((g) => goals.includes(g.goal)).map((g) => `${g.goal.toLowerCase()} (${g.of.map((m) => comparisonLabel(m.id)).join(', ')})`).join('; ')}. A difference under ${LEAST * 100} % counts as none. What matters more to you may turn the order round: look at the goals, not only at the place.`,
+      ...(overlap ? ['The ranges of the estimates overlap: which of these plans costs least is not certain.'] : []),
+    ],
+    table: {
+      columns: [col('n', 'Place', 8), col('p', 'Plan', 28), ...goals.map((g, i) => col(`g${i}`, g, 11)), col('a', 'Ahead of all others in', 36), col('b', 'Behind all others in', 36)],
+      rows: list.map((r) => [String(r.place), r.name, ...goals.map((_, i) => r.goals[i]!.mean.toFixed(1)), r.ahead.join('; ') || 'nothing', r.behind.join('; ') || 'nothing']),
+    },
+  };
+}
+const LABELS: Readonly<Record<string, string>> = { removed: 'walls cut away', longest: 'longest opening', reinforcement: 'allowance for beams', total: 'all that has a price', conflicts: 'conflicts between trades', pipe: 'pipe', cable: 'cable', habitable: 'rooms to live in', circulation: 'halls', advice: 'advice about living in it', critical: 'what will not work' };
+const comparisonLabel = (id: string) => LABELS[id] ?? id;
+
 export function comparisonReport(i: { project: { name: string; revision: number; appVersion: string; build?: string }; at: Date; plans: readonly PlanToCompare[] }): ReportDoc {
   return {
     title: 'Design comparison',
     subtitle: i.project.name,
     meta: [['Project', i.project.name], ['Revision', String(i.project.revision)], ['Date', i.at.toISOString().slice(0, 10)], ['Plans', i.plans.map((p) => p.name).join('; ')], ['Program', `CONTAIN3R ${i.project.appVersion}${i.project.build ? `, build ${i.project.build}` : ''}`]],
-    sections: comparisonSections(i.plans),
+    sections: [...comparisonSections(i.plans), ...[rankingSection(i.plans)].filter((x) => x !== null)],
     footer: COMPARISON_NOTICE,
   };
 }

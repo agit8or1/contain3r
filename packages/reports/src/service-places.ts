@@ -53,6 +53,7 @@ export function servicePlaces(d: Design, f: Facts = designFacts(d)): ServicePlac
       ],
       settle: [
         ...(wet ? [`${z.levelId === first ? 'a pan or a floor drain' : 'a pan with a drain: there are rooms below'}, if the building department or the maker asks for it`, 'a shut-off for its water within reach'] : []),
+        ...(type === 'tanklessHeater' ? ['a shut-off for its water within reach'] : []),
         ...(type === 'dryer' ? ['length and bends of the vent, against its manual; a way to clean it'] : []),
         ...(type === 'washer' || type === 'dryer' || type === 'hvac' ? ['feet or mats against shaking the steel floor'] : []),
       ],
