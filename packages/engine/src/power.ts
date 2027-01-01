@@ -30,7 +30,9 @@ const overlap = (a: { minX: number; maxX: number; minY: number; maxY: number }, 
 export function powerSurvey(d: Design): PowerSurvey | null {
   const p = d.power;
   const devices = Object.values(d.entities).filter((e): e is DeviceEntity => e.kind === 'device' && isPowerDevice(e.type));
-  if (!p && !devices.length) return null;
+  // ratings and the service belong to the load calculation
+  const own = Object.keys(p ?? {}).some((k) => k !== 'ratings' && k !== 'serviceAmps');
+  if (!own && !devices.length) return null;
   const has = (t: DeviceType) => devices.some((e) => e.type === t);
   const order = new Map(d.levels.map((l, i) => [l.id, i]));
   const boxes = Object.values(d.entities).flatMap((e) => (e.kind === 'container' ? [{ r: containerRect(e), n: order.get(e.levelId) ?? 0 }] : []));

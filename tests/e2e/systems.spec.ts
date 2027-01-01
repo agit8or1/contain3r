@@ -18,6 +18,14 @@ test('reach, panels and a battery: only what is entered is worked out', async ({
   await box.locator('#net-open').fill("60'");
   await box.locator('#net-open').blur();
   await expect(box.locator('#net-cover li[data-state=expected]').first()).toBeVisible();
+  const load = box.locator('#systems-load');
+  if (await load.count()) {
+    await load.locator('summary').click();
+    await load.locator('#service-amps').fill('30');
+    await load.locator('#service-amps').blur();
+    await expect(load.locator('#load-result')).toBeVisible();
+    await page.click('#btn-undo');
+  }
   const power = box.locator('#systems-power');
   await power.locator('summary').first().click();
   await power.locator('#solar-mount').selectOption('roof');

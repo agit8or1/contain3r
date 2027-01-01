@@ -66,6 +66,8 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   SERVICE_POINT_LABELS,
   servicePoints,
   hotWaits,
+  loadEstimate,
+  LOAD_METHOD,
   ventGroups,
   FLOW_GPM,
   WAIT_GAL,
@@ -1544,12 +1546,37 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Load inventory',
       level: 2,
-      paragraphs: [`What the electrician’s load calculation has to take in, for ${Math.round(designSnapshot(d).rooms.reduce((s, r) => s + r.usableMm2, 0) / 92903.04).toLocaleString('en-US')} sq ft of finished floor. This is not a load calculation: no ratings are entered, so none are given and the service is not sized.`],
+      paragraphs: [`What the electrician’s load calculation has to take in, for ${Math.round(designSnapshot(d).rooms.reduce((s, r) => s + r.usableMm2, 0) / 92903.04).toLocaleString('en-US')} sq ft of finished floor. The load calculation follows below, as far as ratings are entered.`],
       table: {
         columns: [col('c', 'Circuit', 30), col('w', 'What it feeds', 44), col('q', 'Count', 8, 'number'), col('v', 'Voltage', 10), col('r', 'Rating', 30)],
         rows: loadInventory(d, cs).map((x) => [x.circuit, x.what, x.count, `${x.volts} V`, x.plate ? 'Not entered: from the data plate' : 'By the method of the code']),
       },
     });
+    const load = loadEstimate(d);
+    if (load) {
+      const va = (n: number) => `${Math.round(n).toLocaleString('en-US')} VA`;
+      const least = load.missing.length ? 'at least ' : 'about ';
+      sections.push({
+        heading: 'Preliminary load calculation',
+        level: 2,
+        paragraphs: [
+          `By ${LOAD_METHOD}. Later editions count differently, and the one adopted at the place decides. It comes to ${least}${va(load.totalVa)}, ${least}${Math.ceil(load.amps)} A at 240 V. ${load.missing.length ? `That is no answer yet: no rating is entered for ${[...new Set(load.missing)].join(', ')}.` : 'Every rating is as entered from the data plates.'}`,
+          load.serviceAmps === null ? 'No service size is entered, and none is assumed to be enough.' : load.enough === false ? `The service entered, ${load.serviceAmps} A, is too small for it.` : load.enough ? `The service entered, ${load.serviceAmps} A, is not exceeded, with ${Math.floor(load.serviceAmps - load.amps)} A left. The electrician confirms it.` : `Whether the service entered, ${load.serviceAmps} A, is enough is not known until the ratings are complete.`,
+          'Fans, the range hood, the refrigerator and the washer are taken to be on the general circuits. Pool equipment and workshop machines are not drawn, so they are not in it.',
+        ],
+        table: {
+          columns: [col('w', 'What', 46), col('r', 'How it counts', 54), col('v', 'Load', 20)],
+          rows: [
+            ['Lights and outlets', `${Math.round(load.floorSf).toLocaleString('en-US')} sq ft over the outside of the containers, 3 VA each`, va(load.lightingVa)],
+            ['Kitchen and laundry circuits', `${load.circuits} at 1,500 VA`, va(load.circuitVa)],
+            ...load.items.filter((q) => q.kind === 'fixed').map((q) => [`${q.label}${q.place ? `, ${q.place}` : ''}`, q.why ?? 'its data plate', q.watts === null ? 'Not entered' : va(q.watts)]),
+            ['All of these', 'the first 10,000 VA in full, 40% of the rest', va(load.generalVa)],
+            ...load.items.filter((q) => q.kind !== 'fixed').map((q) => [`${q.label}${q.place ? `, ${q.place}` : ''}`, q.kind === 'car' ? 'in full, to be careful' : (q.why ?? 'heating and cooling in full'), q.watts === null ? 'Not entered' : va(q.watts)]),
+            ['Together', '', `${load.missing.length ? 'at least ' : ''}${va(load.totalVa)}`],
+          ],
+        },
+      });
+    }
     const gear = equipment(d);
     if (gear.length)
       sections.push({

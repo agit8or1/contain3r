@@ -1,7 +1,7 @@
 /** Network and security, and solar, battery and backup: what a person knows about them, and what the plan says. */
 import { useMemo, useState } from 'react';
 import { READING_RANGE, SOLAR_MOUNTS, SYSTEM_RANGES, formatLength, parseLength, readingOk, systemFigureOk, wattsOk, type Design, type SolarMount, type SystemFigure } from '@contain3r/model/v4';
-import { circuits, networkSurvey, powerSurvey } from '@contain3r/engine';
+import { circuits, loadEstimate, networkSurvey, powerSurvey } from '@contain3r/engine';
 import { setNetwork, setPower } from '@contain3r/editor-core';
 import { useEditor, useStore } from './hooks';
 
@@ -46,6 +46,7 @@ export function SystemsSection() {
   const run = (m: ReturnType<typeof setNetwork>) => { const r = ed.run(m); setErr(r.ok ? null : `Not changed: ${r.error}`); };
   const net = useMemo(() => networkSurvey(doc), [doc]);
   const power = useMemo(() => powerSurvey(doc), [doc]);
+  const load = useMemo(() => loadEstimate(doc), [doc]);
   const names = useMemo(() => circuits(doc).map((c) => c.name), [doc]);
   const n = doc.network ?? {};
   const p = doc.power ?? {};
@@ -91,6 +92,33 @@ export function SystemsSection() {
           </>
         )}
       </details>
+      {load && (
+        <details id="systems-load">
+          <summary>Electrical load: {load.missing.length ? 'at least ' : 'about '}{Math.ceil(load.amps)} A</summary>
+          <p className="fine">Put in what each takes by its data plate. Without all of them this is a least value. The electrician calculates the service by the code at your place.</p>
+          <Figure id="service-amps" label="Service named by the utility or electrician" unit="A" k="serviceAmps" value={p.serviceAmps} doc={doc} onSave={(v) => run(setPower({ serviceAmps: v }))} />
+          {load.items.map((i) => (
+            <div className="site-row" key={i.id}>
+              <label>
+                <span>{i.label}{i.place && `, ${i.place}`}{i.why && ` (${i.why})`}</span>
+                <input aria-label={`${i.label}${i.place && `, ${i.place}`}, W by the data plate`} placeholder="W" key={String(p.ratings?.[i.id])} defaultValue={p.ratings?.[i.id] ?? ''} onBlur={(e) => {
+                  const t = e.target.value.trim();
+                  if (t === String(p.ratings?.[i.id] ?? '')) return;
+                  const v = Number(t);
+                  if (t && !wattsOk(v)) return setErr('Not changed: enter watts from 0 to 50,000, or leave it empty');
+                  const next = { ...p.ratings };
+                  if (t) next[i.id] = v;
+                  else delete next[i.id];
+                  run(setPower({ ratings: Object.keys(next).length ? next : undefined }));
+                }} />
+              </label>
+            </div>
+          ))}
+          <p id="load-result" className={load.enough === false ? 'note bad' : 'fine'}>
+            {load.enough === false ? `More than the ${load.serviceAmps} A entered.` : load.enough ? `Within the ${load.serviceAmps} A entered.` : load.missing.length ? `Not entered: ${[...new Set(load.missing)].join(', ')}.` : 'No service is entered: none is assumed to be enough.'}
+          </p>
+        </details>
+      )}
       <details id="systems-power" open={!!power}>
         <summary>Solar, battery and backup</summary>
         <p className="fine">Optional. Figures from data sheets; the program makes up none. Place inverter, battery, generator and switch from the library under Electrical.</p>

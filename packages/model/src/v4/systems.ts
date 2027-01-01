@@ -30,6 +30,10 @@ export interface PowerPlan {
   source?: string;
   /** circuits to keep on when the grid is down, by name: what runs on each on average, watts; null: not known */
   critical?: Record<string, number | null>;
+  /** what equipment takes by its data plate, W, by the id of what is drawn */
+  ratings?: Record<string, number>;
+  /** the service the utility or the electrician named, A */
+  serviceAmps?: number;
 }
 /** ranges that keep slips of the pen out; they say nothing about a product */
 export const SYSTEM_RANGES = {
@@ -41,6 +45,7 @@ export const SYSTEM_RANGES = {
   panelLengthMm: [200, 4000],
   batteryWh: [100, 1_000_000],
   generatorWatts: [500, 500_000],
+  serviceAmps: [30, 1200],
 } as const;
 export type SystemFigure = keyof typeof SYSTEM_RANGES;
 export const READING_RANGE = [-120, 0] as const;
@@ -54,7 +59,7 @@ const KEY = 200;
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : undefined);
 
 const NETWORK_FIGURES = ['openMm', 'behindSteelMm'] as const;
-const POWER_FIGURES = ['panels', 'panelWatts', 'panelWidthMm', 'panelLengthMm', 'batteryWh', 'generatorWatts'] as const;
+const POWER_FIGURES = ['panels', 'panelWatts', 'panelWidthMm', 'panelLengthMm', 'batteryWh', 'generatorWatts', 'serviceAmps'] as const;
 /** What can be used of a stored plan; `bad` names what was left out. */
 export function parseNetwork(v: unknown): { network?: NetworkPlan; bad: string[] } {
   if (!isObject(v)) return { bad: ['network'] };
@@ -84,5 +89,10 @@ export function parsePower(v: unknown): { power?: PowerPlan; bad: string[] } {
     if (list.length !== Object.keys(v.critical).length) bad.push('power.critical');
     if (list.length) out.critical = Object.fromEntries(list);
   } else if (v.critical !== undefined) bad.push('power.critical');
+  if (isObject(v.ratings)) {
+    const list = Object.entries(v.ratings).filter((e): e is [string, number] => e[0].length <= KEY && e[1] !== null && wattsOk(e[1]));
+    if (list.length !== Object.keys(v.ratings).length) bad.push('power.ratings');
+    if (list.length) out.ratings = Object.fromEntries(list);
+  } else if (v.ratings !== undefined) bad.push('power.ratings');
   return { ...(Object.keys(out).length ? { power: out } : {}), bad };
 }

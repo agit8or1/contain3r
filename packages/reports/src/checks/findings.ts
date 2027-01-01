@@ -7,7 +7,7 @@
 import { intentGaps } from './intent.js';
 import { inText, CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
-import { WAIT_GAL, hotWaits, propertyCheck, steelLimitBreaks, designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
+import { loadEstimate, WAIT_GAL, hotWaits, propertyCheck, steelLimitBreaks, designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts, type RunPath } from './conflicts.js';
 import { rootCauses } from './rule-facts.js';
@@ -212,6 +212,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'electrical.undecided': { category: 'electrical', correction: 'note', action: ENERGY, why: 'The plans draw the 240 V outlet an electric one needs. A gas one needs a gas pipe instead.' },
   'plumbing.outdoors': { category: 'plumbing', correction: 'engineer', why: 'A pipe in the open freezes or is damaged, and one in the ground cannot be seen or reached.' },
   'plumbing.fall': { category: 'plumbing', correction: 'note', why: 'A drain works by its fall. The longer it is, the deeper it leaves the home.' },
+  'electrical.service': { category: 'electrical', correction: 'engineer', why: 'A service that is too small trips or overheats when much runs at once.' },
   'plumbing.hot-wait': { category: 'plumbing', correction: 'note', why: 'Water that runs off while one waits is paid for twice, as water and as heat.' },
   'plumbing.room': { category: 'plumbing', correction: 'redesign', why: 'A drain that hangs lower than the space under the home lies in the ground, where it is dug in, protected and hard to reach. A home set higher, or bathrooms and a kitchen closer to where the drain leaves, need less room.' },
   'plumbing.sewer-fall': { category: 'plumbing', correction: 'engineer', why: 'Waste runs by its fall alone. Without enough of it the home has to stand higher, the way has to be shorter, or a pump lifts the waste; larger pipe may lie flatter where the code allows.' },
@@ -468,6 +469,8 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   const water = plumbingPlan(d);
   const drain = water.drain;
   if (drain) add({ rule: 'plumbing.fall', severity: 'info', area: 'Water and drains', text: `The longest drain is about ${formatLength(drain.longestMm, d.units)}: at the usual 1/4 in per foot it falls ${formatLength(drain.fallMm, d.units)} before it leaves the home. ${drainSpace(d, water)?.text ?? 'The room under the floor and the depth of the sewer have to allow for that.'}` });
+  const load = loadEstimate(d);
+  if (load?.enough === false) add({ rule: 'electrical.service', severity: 'warning', area: 'Electrical', text: `By the ratings entered the home takes ${load.missing.length ? 'at least ' : 'about '}${Math.ceil(load.amps)} A, more than the service of ${load.serviceAmps} A.` });
   const slow = hotWaits(water)[0];
   if (slow && slow.gallons > WAIT_GAL) add({ rule: 'plumbing.hot-wait', severity: 'info', area: 'Water and drains', text: `Hot water for ${inText(slow.fixture.label)} ${slow.fixture.mark} comes through ${formatLength(slow.lengthMm, d.units)} of pipe: ${slow.gallons.toFixed(1)} gallons run off cold first, at least ${Math.round(slow.seconds)} seconds. A heater nearer to it, a second small one or a pump on request shortens that.`, ids: [slow.fixture.id] });
   const under = drainSpace(d, water);

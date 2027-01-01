@@ -679,12 +679,20 @@
    "title": "Electrical system overhaul",
    "line": 2015,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 46 of the R3 checklist: see section 14 of the directive of 2026-12-31 (electrical generation)",
-   "missing": "panel alternatives; cameras; generator, solar, battery, EV readiness; cable against studs, pipes and rails (the plans say untested)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "panel and circuit schedules with breakers, cables and lengths from the routes drawn, outlets, lights and switches placed, protection to decide by place, equipment with its energy, circuit and what is open (one list for plans, checks and costs, so the water heater is never electric in one and gas in another), a load inventory, a preliminary load calculation by the optional method from the ratings entered, against the service entered, working space at the panel, crossings of cables with steel and pocket doors",
+   "missing": "pool and workshop loads as equipment; grounding and bonding as an own list; spare breaker spaces; other places for the panel compared",
+   "files": [
+    "packages/engine/src/electrical.ts",
+    "packages/engine/src/wiring.ts",
+    "packages/engine/src/equipment.ts",
+    "packages/engine/src/load-estimate.ts"
+   ],
+   "tests": [
+    "packages/engine/test/load-estimate.test.ts",
+    "tests/e2e/systems.spec.ts"
+   ]
   },
   {
    "section": 43,

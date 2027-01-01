@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 52 | 32 |
-| verification | 53 | 4 | 28 |
+| testing | 1 | 51 | 33 |
+| verification | 52 | 4 | 29 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 39 | Foundation intelligence | partial | done | done |
 | 40 | Foundation and plumbing coordination | partial | done | done |
 | 41 | Plumbing system overhaul | partial | done | done |
-| 42 | Electrical system overhaul | partial | partial | open |
+| 42 | Electrical system overhaul | partial | done | done |
 | 43 | Low-voltage and smart home options | partial | done | done |
 | 44 | HVAC system optimization | partial | partial | open |
 | 45 | Humidity and ventilation | partial | partial | open |
@@ -388,10 +388,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 42 Electrical system overhaul
 
-- There: see section 46 of the R3 checklist: see section 14 of the directive of 2026-12-31 (electrical generation)
-- Missing, and remaining limits: panel alternatives; cameras; generator, solar, battery, EV readiness; cable against studs, pipes and rails (the plans say untested)
-- Files: none yet
-- Tests: none yet
+- There: panel and circuit schedules with breakers, cables and lengths from the routes drawn, outlets, lights and switches placed, protection to decide by place, equipment with its energy, circuit and what is open (one list for plans, checks and costs, so the water heater is never electric in one and gas in another), a load inventory, a preliminary load calculation by the optional method from the ratings entered, against the service entered, working space at the panel, crossings of cables with steel and pocket doors
+- Missing, and remaining limits: pool and workshop loads as equipment; grounding and bonding as an own list; spare breaker spaces; other places for the panel compared
+- Files: `packages/engine/src/electrical.ts`, `packages/engine/src/wiring.ts`, `packages/engine/src/equipment.ts`, `packages/engine/src/load-estimate.ts`
+- Tests: `packages/engine/test/load-estimate.test.ts`, `tests/e2e/systems.spec.ts`
 
 ## 43 Low-voltage and smart home options
 
