@@ -272,7 +272,7 @@ export const YARD_SURFACE_LABELS: Readonly<Record<YardSurface, string>> = { conc
 export const YARD_OVERFLOWS = ['none', 'second-drain', 'under-container', 'opening'] as const;
 export type YardOverflow = (typeof YARD_OVERFLOWS)[number];
 export const YARD_OVERFLOW_LABELS: Readonly<Record<YardOverflow, string>> = { none: 'None', 'second-drain': 'A second drain with its own pipe', 'under-container': 'Under a container, over the ground', opening: 'Through an opening between containers' };
-/** How a closed courtyard is drained, as a person entered it. One entry for all courtyards of the home. */
+/** How a closed courtyard is drained, as a person entered it. */
 export interface YardDrainage {
   surface?: YardSurface;
   /** surface at the doors, below their sills */
@@ -285,12 +285,30 @@ export interface YardDrainage {
   designedBy?: string;
 }
 
+/** The drainage of one courtyard. It is known by the containers round it: a place on the plan would be lost when they move. */
+export interface YardRecord {
+  around: string[];
+  plan: YardDrainage;
+}
+/** What was entered for the courtyard between these containers: its own entry, or the one for all of them. */
+export function yardPlanOf(wp: WeatherproofingDesign | undefined, around: readonly string[]): YardDrainage {
+  return yardRecordOf(wp, around)?.plan ?? wp?.drainage?.yard ?? {};
+}
+/** the entry that shares most containers with it, and more than half of all that either has */
+export function yardRecordOf(wp: WeatherproofingDesign | undefined, around: readonly string[]): YardRecord | undefined {
+  const share = (r: YardRecord) => {
+    const both = r.around.filter((c) => around.includes(c)).length;
+    return both / (r.around.length + around.length - both || 1);
+  };
+  return (wp?.drainage?.yards ?? []).map((r) => ({ r, s: share(r) })).filter((x) => x.s > 0.5).sort((a, b) => b.s - a.s)[0]?.r;
+}
+
 export interface WeatherproofingDesign {
   joints: Partial<Record<JointKind, JointSeal>>;
   sealants?: Partial<Record<Sealant, SealantProduct>>;
   penetrations: Record<string, Penetration>;
   /** drainage provisions designed (roof slope and drains; courtyard drainage) */
-  drainage?: { roof?: boolean; courtyards?: boolean; yard?: YardDrainage };
+  drainage?: { roof?: boolean; courtyards?: boolean; /** for all courtyards without an entry of their own */ yard?: YardDrainage; yards?: YardRecord[] };
   /** keep weep and drainage paths open: window sills and the base of drained cavities stay unsealed (default true) */
   preserveWeeps?: boolean;
   exposure?: Exposure;
@@ -465,7 +483,7 @@ export const weatherproofingDesignSchema = z.object({
   joints: z.partialRecord(z.enum(JOINT_KINDS), jointSealSchema),
   sealants: z.optional(z.partialRecord(z.enum(SEALANTS), sealantProductSchema)),
   penetrations: z.record(id, penetrationSchema),
-  drainage: z.optional(z.object({ roof: z.optional(z.boolean()), courtyards: z.optional(z.boolean()), yard: z.optional(yardSchema) })),
+  drainage: z.optional(z.object({ roof: z.optional(z.boolean()), courtyards: z.optional(z.boolean()), yard: z.optional(yardSchema), yards: z.optional(z.array(z.object({ around: z.array(id).check(z.minLength(1), z.maxLength(200)), plan: yardSchema })).check(z.maxLength(50))) })),
   preserveWeeps: z.optional(z.boolean()),
   exposure: z.optional(z.enum(EXPOSURES)),
   protection: z.partialRecord(z.enum(PROTECTED_SURFACES), protectionSystemSchema),

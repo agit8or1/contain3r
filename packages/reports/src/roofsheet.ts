@@ -3,7 +3,7 @@
  * them. Without a roofing design it shows the containers' own roofs and says that nothing about
  * their drainage is designed: no slope is assumed.
  */
-import { courtyardWater, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
+import { courtyardWater, stormRows, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
 import { FACTORY_CONDITION_LABELS, FACTORY_WATER_LABELS, ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 import { atOne, dimensionString, type Part, type Prim } from '@contain3r/render2d';
@@ -77,8 +77,8 @@ export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: r
     put(text(m.x, m.y - 1, y.mark, 2.6, 'middle', true), text(m.x, m.y + 1.8, covered ? 'covered by a roof' : 'open to the sky', 1.7));
     const water = covered ? null : (waters[parseInt(y.mark.slice(2), 10) - 1] ?? null);
     if (covered) continue;
-    const yard = d.weatherproofing?.drainage?.yard;
-    if (!yard?.drains) {
+    const yard = water?.plan ?? d.weatherproofing?.drainage?.yard ?? {};
+    if (!yard.drains) {
       put(text(m.x, m.y + 4.2, 'needs a drain', 1.7, 'middle', false, OPEN));
       continue;
     }
@@ -89,8 +89,8 @@ export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: r
       const c = P(w >= h ? r.minX + w * t : (r.minX + r.maxX) / 2, w >= h ? r.minY + h * 0.72 : r.minY + h * (0.6 + 0.35 * t));
       put({ t: 'poly', pts: Array.from({ length: 16 }, (_, i) => ({ x: c.x + Math.cos((i / 8) * Math.PI) * 1.3, y: c.y + Math.sin((i / 8) * Math.PI) * 1.3 })), closed: true, w: 0.35, stroke: WATER, fill: '#ffffff' }, line(c.x - 0.9, c.y, c.x + 0.9, c.y, 0.25, WATER), line(c.x, c.y - 0.9, c.x, c.y + 0.9, 0.25, WATER));
     }
-    yardPlanText(d).forEach((t, n) => put(text(m.x, m.y + 4.2 + n * 2.4, t, 1.6)));
-    if (water?.faults.length || water?.missing.length) put(text(m.x, m.y + 4.2 + yardPlanText(d).length * 2.4, 'not fully designed', 1.6, 'middle', false, OPEN));
+    yardPlanText(yard).forEach((t, n) => put(text(m.x, m.y + 4.2 + n * 2.4, t, 1.6)));
+    if (water?.faults.length || water?.missing.length) put(text(m.x, m.y + 4.2 + yardPlanText(yard).length * 2.4, 'not fully designed', 1.6, 'middle', false, OPEN));
   }
   const spouts = downspoutPlaces(d);
   for (const q of spouts) {
@@ -110,6 +110,29 @@ export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: r
   if (!survey) put(text(area.minX, y + 0.8, 'No roofing design is entered: the drainage of these roofs is not known.', 2.2, 'start', true, OPEN));
   return s.prims;
   }) };
+}
+
+/** Rain in the closed courtyards: what comes, and how deep it stands with no way out. */
+export function courtyardSection(d: Design, len: (mm: number) => string): Section | null {
+  const list = courtyardWater(d);
+  if (!list.length) return null;
+  const gal = (n: number) => `${Math.round(n).toLocaleString('en-US')} gal`;
+  const unknown = list.some((y) => y.roofSf === null);
+  return {
+    heading: list.length === 1 ? 'Rain in the courtyard' : 'Rain in the courtyards',
+    level: 2,
+    paragraphs: [
+      'Inches of rain that fall in all, not in an hour. The depth is with every drain and overflow blocked and nothing soaking into the ground. It is arithmetic on the drawing, not a flood study: how fast water has to leave depends on the rainfall of the place and the height of the outlet, which a civil engineer works out.',
+      ...(unknown ? ['Which way some roofs beside it drain is not known: their water comes on top, and the depths are the least there would be.'] : []),
+    ],
+    table: {
+      columns: [col('y', 'Courtyard', 12), col('r', 'Rain in all', 12), col('s', 'From the sky', 16), col('f', 'From roofs', 16), col('d', 'Depth with no way out', 22), col('k', 'Door sills', 32)],
+      rows: list.flatMap((y, n) => stormRows(y).map((r) => [
+        `CY${n + 1}`, `${r.rainIn} in`, gal(r.skyGal), r.roofGal === null ? 'Not known' : r.roofGal ? gal(r.roofGal) : 'None as drawn', `${r.roofGal === null ? 'at least ' : ''}${len(r.depthIn * 25.4)}`,
+        !y.doors.length ? 'No door opens onto it' : r.overSills === null ? 'Height of the sills not entered' : r.overSills ? 'Above the sills' : r.roofGal === null ? 'Below the sills without roof water' : 'Below the sills',
+      ])),
+    },
+  };
 }
 
 /** The roof schedule beside the plan, and what about the roof is open. */

@@ -32,7 +32,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [19](#section-19) | Roof drainage and water flow | Implemented but incomplete | yes |
 | [20](#section-20) | Inter-container roof connections | Implemented but incomplete |  |
 | [21](#section-21) | Roof loads and modifications | Implemented but incomplete |  |
-| [22](#section-22) | Courtyard and enclosed exterior drainage | Implemented but incomplete |  |
+| [22](#section-22) | Courtyard and enclosed exterior drainage | Implemented but incomplete | yes |
 | [23](#section-23) | Three-dimensional water management | Implemented but incomplete |  |
 | [24](#section-24) | Structural efficiency and steel retention | Implemented but incomplete |  |
 | [25](#section-25) | Large opening optimization | Implemented but incomplete |  |
@@ -369,11 +369,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Courtyard and enclosed exterior drainage** (requirement: line 1049 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 9 of the directive of 2026-12-31 (courtyard and site drainage)
-- Missing, and remaining limits: per-courtyard entries (one record for all), spot elevations, low points, wall runoff, rainfall scenarios, blocked-drain simulation, grading, discharge route, courtyard section
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: paving, deck and planting as separate areas of one courtyard; heights of walking surface, ground and outlet; permeable ground; pumps; a deck on the courtyard counted once beside it; one dedicated wizard
+- Changes: Each courtyard has its own drainage entry, known by the containers round it, and its own share of roof water. Water of roofs nobody has looked at is said as not known. A table gives 1, 3, 6 and 10 in of rain: gallons, the depth with every way out blocked, and whether that is over the door sills (one inch on the R3 courtyard: 359 gal)
+- Files changed: `packages/engine/src/courtyard-water.ts`, `packages/model/src/v4/weatherproofing.ts`, `packages/reports/src/roofsheet.ts`, `apps/web/src/ui/Weatherproofing.tsx`, `packages/editor-core/src/commands.ts`
 - Depends on: local rainfall intensity, outlet elevation, approved discharge
-- Tests added: none
+- Tests added: `packages/reports/test/courtyard-water.test.ts`, `tests/e2e/courtyards.spec.ts`
 - Tests there before: reports/test/courtyard-water.test.ts, engine/test/weatherproofing.test.ts, downspouts.test.ts
 
 ## Section 23

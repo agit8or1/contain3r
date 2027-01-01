@@ -64,6 +64,8 @@ import {
   type SealantProduct,
   type WeatherproofingDesign,
   type YardDrainage,
+  yardPlanOf,
+  yardRecordOf,
   type RoofingDesign,
   type RoofOverride,
   type RoofLowSide,
@@ -2393,6 +2395,8 @@ export function setWeatherproofingOptions(o: {
   courtyardDrainage?: boolean;
   /** fields of the courtyard's drainage; undefined removes one */
   yard?: Partial<YardDrainage>;
+  /** the courtyard between these containers only; without it, every courtyard that has no entry of its own */
+  around?: readonly string[];
   wallProfile?: CorrugationProfile | null;
   roofProfile?: CorrugationProfile | null;
 }): Mutation {
@@ -2407,9 +2411,13 @@ export function setWeatherproofingOptions(o: {
       if (o.roofDrainage !== undefined) dr.roof = o.roofDrainage;
       if (o.courtyardDrainage !== undefined) dr.courtyards = o.courtyardDrainage;
       if (o.yard) {
-        const yard = { ...(dr.yard ?? {}), ...o.yard };
+        const yard = { ...(o.around ? yardPlanOf(wp, o.around) : (dr.yard ?? {})), ...o.yard };
         for (const k of Object.keys(yard) as (keyof YardDrainage)[]) if (yard[k] === undefined) delete yard[k];
-        dr.yard = yard;
+        if (!o.around) dr.yard = yard;
+        else {
+          const old = yardRecordOf(wp, o.around);
+          dr.yards = [...(dr.yards ?? []).filter((r) => r !== old), { around: [...o.around], plan: yard }];
+        }
       }
       wp.drainage = dr;
     }

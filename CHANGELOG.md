@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Courtyards: each closed courtyard has its own drainage fields. The Weatherproofing panel and the roof sheets say how much water 1, 3, 6 and 10 in of rain bring, how deep it stands with every drain blocked, and whether that is over the door sills. Roof water that is not known is said so.
 - Roofing: the original factory steel roofs can be kept as the chosen roof. No new roof, gutter or wind fastening is asked for or charged. For each roof you can enter how rain leaves it, its fall, low spots and condition, with who looked; the rest is said as not known. New homes whose roof is left to the containers start this way instead of with a coating.
 - Structure → Where the steel must stay whole: enter the limits of your engineer or the maker of the containers, with their source: steel beside the corner posts, under the top rail, the widest opening, the longest whole stretch, and containers not to cut at all. The checks name every place that goes beyond them. The program has no limits of its own.
 - Use of the floor → Rooms beside each other: say which rooms you want near each other, joined by a door or not wall to wall, each as a preference or a requirement. The checks measure it on the plan, and Optimize Design keeps to what you require and have already. A bathroom of its own beside a bedroom is never a fault.

@@ -315,11 +315,20 @@
    "line": 1049,
    "status": "Implemented but incomplete",
    "existing": "see section 9 of the directive of 2026-12-31 (courtyard and site drainage)",
-   "missing": "per-courtyard entries (one record for all), spot elevations, low points, wall runoff, rainfall scenarios, blocked-drain simulation, grading, discharge route, courtyard section",
-   "changes": "",
-   "files": [],
+   "missing": "paving, deck and planting as separate areas of one courtyard; heights of walking surface, ground and outlet; permeable ground; pumps; a deck on the courtyard counted once beside it; one dedicated wizard",
+   "changes": "Each courtyard has its own drainage entry, known by the containers round it, and its own share of roof water. Water of roofs nobody has looked at is said as not known. A table gives 1, 3, 6 and 10 in of rain: gallons, the depth with every way out blocked, and whether that is over the door sills (one inch on the R3 courtyard: 359 gal)",
+   "files": [
+    "packages/engine/src/courtyard-water.ts",
+    "packages/model/src/v4/weatherproofing.ts",
+    "packages/reports/src/roofsheet.ts",
+    "apps/web/src/ui/Weatherproofing.tsx",
+    "packages/editor-core/src/commands.ts"
+   ],
    "dependencies": "local rainfall intensity, outlet elevation, approved discharge",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/courtyard-water.test.ts",
+    "tests/e2e/courtyards.spec.ts"
+   ],
    "testsExisting": "reports/test/courtyard-water.test.ts, engine/test/weatherproofing.test.ts, downspouts.test.ts"
   },
   {
