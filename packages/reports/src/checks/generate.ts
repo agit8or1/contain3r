@@ -5,7 +5,7 @@
  * drew are never put through this: theirs are corrected only when they ask (correct-all.ts).
  */
 import { offTheWalls } from './off-walls.js';
-import { type Climate, type EnergyChoices, presetDesign, starterFoundation, starterRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
+import { type Climate, type EnergyChoices, presetDesign, starterFoundation, starterRoofing, factoryRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
@@ -50,7 +50,7 @@ export interface HomeSystems {
 export function withConstruction(d: Design, s: HomeSystems): Design {
   // by the roof that stands there, not the one asked for: a pitched one is not built over every layout
   const has = (type: string) => Object.values(d.entities).some((e) => e.kind === 'outdoor' && e.type === type);
-  const roofing = (): RoofingDesign => ({ ...starterRoofing(), ...(has('roofPitched') ? { system: 'over-roof', config: 'gable', overRoofCovering: 'standing-seam' } : { system: has('roofFlat') ? 'tpo' : 'container-upgrade' }) });
+  const roofing = (): RoofingDesign => (!has('roofPitched') && !has('roofFlat') ? factoryRoofing() : { ...starterRoofing(), ...(has('roofPitched') ? { system: 'over-roof', config: 'gable', overRoofCovering: 'standing-seam' } : { system: 'tpo' }) });
   return {
     ...d,
     ...(s.insulation ? { insulation: { ...presetDesign(s.insulation), ...(s.climate ? { climate: s.climate } : {}) } } : {}),

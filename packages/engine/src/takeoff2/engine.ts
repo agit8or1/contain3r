@@ -603,7 +603,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             coatRoof: fv(
               wp?.protection.roof || rf ? 0 : 1,
               'yes = 1',
-              wp?.protection.roof ? 'protected by the weatherproofing design' : rf ? 'covered or coated by the roofing design' : 'no protection system in a weatherproofing design',
+              wp?.protection.roof ? 'protected by the weatherproofing design' : rf?.system === 'factory' ? 'the original roof is kept as it is (roofing design)' : rf ? 'covered or coated by the roofing design' : 'no protection system in a weatherproofing design',
             ),
             roofDesign: fv(rf ? 1 : 0, 'yes = 1', rf ? 'the roofing design takes off the roof, its slope and drainage' : 'no roofing design'),
             foundationDesign: fv(fd ? 1 : 0, 'yes = 1', fd ? 'the foundation design takes off supports and anchorage' : 'no foundation design'),

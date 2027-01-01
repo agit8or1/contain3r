@@ -37,6 +37,9 @@ import {
   WEATHERPROOFING_LIMITS,
   starterWeatherproofing,
   starterRoofing,
+  factoryRoofing,
+  type RoofSystem,
+  type FactoryRoofSurvey,
   roofingDesignSchema,
   roofingProblem,
   ROOFING_LIMITS,
@@ -2440,12 +2443,12 @@ function roofingEdit(label: string, fn: (rf: RoofingDesign, d: D) => void): Muta
   };
 }
 /** Start the roofing design from the starting choices. */
-export function startRoofing(): Mutation {
+export function startRoofing(system?: RoofSystem): Mutation {
   return {
     label: 'Roofing: start',
     recipe: (d) => {
       if (d.roofing) throw new CommandError('there is a roofing design already');
-      d.roofing = checkedRoofing(starterRoofing()) as D['roofing'];
+      d.roofing = checkedRoofing(system === 'factory' ? factoryRoofing() : { ...starterRoofing(), ...(system ? { system } : {}) }) as D['roofing'];
     },
   };
 }
@@ -2469,6 +2472,17 @@ export function setRoofing(patch: { [K in keyof RoofingDesign]?: RoofingDesign[K
       else r[k] = JSON.parse(JSON.stringify(v));
     }
     if (patch.uplift) rf.uplift = recorded(d.roofing!.uplift, patch.uplift, () => upliftBasis({ ...(d as Design), roofing: rf }));
+  });
+}
+/** What was seen and measured on one original roof; null takes the entry away. */
+export function setRoofSurvey(containerId: string, v: FactoryRoofSurvey | null): Mutation {
+  return roofingEdit('Roofing: original roof', (rf, d) => {
+    if (d.entities[containerId]?.kind !== 'container') throw new CommandError('no such container');
+    const all = { ...rf.surveys };
+    if (v) all[containerId] = JSON.parse(JSON.stringify(v)) as FactoryRoofSurvey;
+    else delete all[containerId];
+    if (Object.keys(all).length) rf.surveys = all;
+    else delete rf.surveys;
   });
 }
 /** One container's roof changes (configuration, low side, pitch, custom area); null clears them. */

@@ -1,7 +1,7 @@
 /**
  * Roofing and drainage (construction estimating directive 2026-12-18 §10, milestone 8).
  *
- * One roof SYSTEM for the project (an upgraded existing container roof, a TPO, EPDM or PVC
+ * One roof SYSTEM for the project (the original factory roofs kept, or kept and coated, a TPO, EPDM or PVC
  * membrane, a standing-seam metal roof, or a separate engineered over-roof), a CONFIGURATION
  * (flat, shed, gable or custom) for every exposed container roof with per-roof changes (the low
  * side the roof drains to, pitch, ridge), the layers' product data, gutters and downspouts, roof
@@ -20,10 +20,11 @@
 import * as z from 'zod/mini';
 import type { EngineeredRecord } from './approvals.js';
 
-export const ROOF_SYSTEMS = ['container-upgrade', 'tpo', 'epdm', 'pvc', 'standing-seam', 'over-roof'] as const;
+export const ROOF_SYSTEMS = ['factory', 'container-upgrade', 'tpo', 'epdm', 'pvc', 'standing-seam', 'over-roof'] as const;
 export type RoofSystem = (typeof ROOF_SYSTEMS)[number];
 export const ROOF_SYSTEM_LABELS: Readonly<Record<RoofSystem, string>> = {
-  'container-upgrade': 'Existing container roof with upgrades (coating)',
+  factory: 'Original factory steel roofs, kept',
+  'container-upgrade': 'Original factory steel roofs with a protective coating',
   tpo: 'TPO membrane roof',
   epdm: 'EPDM membrane roof',
   pvc: 'PVC membrane roof',
@@ -45,6 +46,34 @@ export const ROOF_CONFIG_LABELS: Readonly<Record<RoofConfig, string>> = {
 export const ROOF_LOW_SIDES = ['minX', 'maxX', 'minY', 'maxY'] as const;
 export type RoofLowSide = (typeof ROOF_LOW_SIDES)[number];
 export const ROOF_SIDE_LABELS: Readonly<Record<RoofLowSide, string>> = { minX: 'west', maxX: 'east', minY: 'north', maxY: 'south' };
+
+/** How rain was seen to leave an original roof, or where it was measured to fall to: off one side, off both long sides, or not. */
+export const FACTORY_WATERS = ['minX', 'maxX', 'minY', 'maxY', 'sides', 'stands', 'blocked'] as const;
+export type FactoryWater = (typeof FACTORY_WATERS)[number];
+export const FACTORY_WATER_LABELS: Readonly<Record<FactoryWater, string>> = {
+  minX: 'runs off to the west',
+  maxX: 'runs off to the east',
+  minY: 'runs off to the north',
+  maxY: 'runs off to the south',
+  sides: 'runs off both long sides',
+  stands: 'stands in places',
+  blocked: 'its way off is blocked',
+};
+export const FACTORY_CONDITIONS = ['sound', 'repair', 'replace'] as const;
+export type FactoryCondition = (typeof FACTORY_CONDITIONS)[number];
+export const FACTORY_CONDITION_LABELS: Readonly<Record<FactoryCondition, string>> = { sound: 'no damage found', repair: 'needs repair', replace: 'past repair' };
+/** What was seen and measured on one original roof. A field left out is not known; nothing is assumed for it. */
+export interface FactoryRoofSurvey {
+  water?: FactoryWater;
+  /** measured fall, inches in 12 */
+  slopeIn12?: number;
+  /** deepest dent or low spot, in */
+  lowSpotIn?: number;
+  condition?: FactoryCondition;
+  /** who looked or measured, and when */
+  source: string;
+  note?: string;
+}
 
 export const MEMBRANE_ATTACHMENTS = ['mechanical', 'adhered', 'ballasted'] as const;
 export type MembraneAttachment = (typeof MEMBRANE_ATTACHMENTS)[number];
@@ -88,6 +117,8 @@ export interface RoofingDesign {
   /** overhang past open edges (outdoors and courtyards), in */
   overhangIn?: number;
   roofs: Record<string, RoofOverride>;
+  /** original roofs kept: what was seen and measured on each, by container id */
+  surveys?: Record<string, FactoryRoofSurvey>;
   /** rigid insulation above the deck (tapered or flat) */
   insulation?: { enabled: boolean; thicknessIn?: number; boardWidthIn?: number; boardLengthIn?: number; layers?: number; tapered?: boolean; fastenersPerBoard?: number; rValue?: number; source?: string };
   coverBoard?: { enabled: boolean; sheetWidthIn?: number; sheetLengthIn?: number; fastenersPerBoard?: number };
@@ -128,6 +159,11 @@ export function starterRoofing(): RoofingDesign {
   };
 }
 
+/** The original roofs kept as they are: a choice made, with no new covering, edge metal or gutters. What a survey finds is entered roof by roof. */
+export function factoryRoofing(): RoofingDesign {
+  return { system: 'factory', config: 'flat', roofs: {}, openings: {}, courtyards: { covered: false } };
+}
+
 /** slope factor: true area ÷ plan area for a pitch in inches per foot */
 export const slopeFactor = (pitchIn12: number) => Math.sqrt(1 + (pitchIn12 / 12) ** 2);
 
@@ -150,6 +186,14 @@ const overrideSchema = z.object({
   customEaveFt: z.optional(nonneg(1e5)),
   customRakeFt: z.optional(nonneg(1e5)),
 });
+const surveySchema = z.object({
+  water: z.optional(z.enum(FACTORY_WATERS)),
+  slopeIn12: z.optional(nonneg(3)),
+  lowSpotIn: z.optional(nonneg(12)),
+  condition: z.optional(z.enum(FACTORY_CONDITIONS)),
+  source: txt(300),
+  note: z.optional(txt(300)),
+});
 const openingSchema = z.object({ id, containerId: id, kind: z.enum(ROOF_OPENING_KINDS), count: int(1, 500), widthIn: pos(600), lengthIn: pos(600), label: z.optional(txt(120)) });
 export const roofingDesignSchema = z.object({
   system: z.enum(ROOF_SYSTEMS),
@@ -158,6 +202,7 @@ export const roofingDesignSchema = z.object({
   pitchIn12: z.optional(nonneg(24)),
   overhangIn: z.optional(nonneg(120)),
   roofs: z.record(id, overrideSchema),
+  surveys: z.optional(z.record(id, surveySchema)),
   insulation: z.optional(
     z.object({
       enabled: z.boolean(),
@@ -203,6 +248,7 @@ export const roofingDesignSchema = z.object({
 export function roofingProblem(d: RoofingDesign): string | null {
   if (Object.keys(d.openings).length > ROOFING_LIMITS.openings) return `at most ${ROOFING_LIMITS.openings} roof openings`;
   if (Object.keys(d.roofs).length > ROOFING_LIMITS.roofs) return `at most ${ROOFING_LIMITS.roofs} roof changes`;
+  if (Object.keys(d.surveys ?? {}).length > ROOFING_LIMITS.roofs) return `at most ${ROOFING_LIMITS.roofs} roof surveys`;
   for (const [k, v] of Object.entries(d.openings)) if (v.id !== k) return `${k}: id does not match its key`;
   const m = d.membrane;
   if (m?.rollWidthFt !== undefined && m.sideLapIn !== undefined && m.sideLapIn / 12 >= m.rollWidthFt) return 'membrane: the side lap is as wide as the roll';

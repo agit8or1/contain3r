@@ -5,7 +5,7 @@
  */
 import { useRef, useState } from 'react';
 import { CLIMATES, CLIMATE_LABELS, ENERGIES, FIRST_CONDITIONS, FOUNDATION_LABELS, FOUNDATION_SYSTEMS, PRESET_LABELS, ROOF_SYSTEMS, ROOF_SYSTEM_LABELS, conditionFiles, type Condition, type ConditionId, type Energy } from '@contain3r/model/v4';
-import { chooseFoundation, setCondition, setEnergy, setInsulationOptions, setRoofing, setWeatherproofingOptions, startInsulation, startRoofing, startWeatherproofing, type Mutation } from '@contain3r/editor-core';
+import { chooseFoundation, setCondition, setEnergy, setInsulationOptions, setWeatherproofingOptions, startInsulation, startRoofing, startWeatherproofing, type Mutation } from '@contain3r/editor-core';
 import type { AnswerEffect, Finding } from '@contain3r/reports';
 import { SECTIONS } from './DesignCheckContent';
 import { goToSection } from './goto';
@@ -30,7 +30,7 @@ function ways(x: Finding, started: boolean): { ask: string; options: Option[] } 
     case 'envelope.climate':
       return { ask: 'Climate', options: CLIMATES.map((id) => ({ id, label: CLIMATE_LABELS[id], m: setInsulationOptions({ climate: id }) })) };
     case 'roof.none':
-      return { ask: 'Roof', options: ROOF_SYSTEMS.map((id) => ({ id, label: ROOF_SYSTEM_LABELS[id], m: both('Roofing: choose the roof', startRoofing(), setRoofing({ system: id })) })) };
+      return { ask: 'Roof', options: ROOF_SYSTEMS.map((id) => ({ id, label: ROOF_SYSTEM_LABELS[id], m: startRoofing(id) })) };
     case 'structure.foundation.none':
       return { ask: 'Foundation', options: FOUNDATION_SYSTEMS.map((id) => ({ id, label: FOUNDATION_LABELS[id], m: chooseFoundation(id) })) };
     case 'weather.none':

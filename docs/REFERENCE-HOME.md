@@ -68,7 +68,7 @@ After, as well: [electrical](screenshots/reference-home/electrical-after.png), [
 
 - The tankless water heater (wall-hung) has no circuit: whether it is electric or gas is not chosen. The supply it needs depends on that and on the product; an electric one can need a larger panel and service.
 - No insulation is designed. Finished sizes, ceilings and room for furniture are worked out with assumed linings, and they change when a build-up is chosen. Bare steel sweats.
-- No roof covering is chosen for 6 containers. A container roof is thin, nearly flat steel, dished between the rails: it is not a finished roof of a home. Slope, covering, edges, drains and where the water goes are open.
+- No roof is chosen for 6 containers. The original steel roofs can stay, with or without a coating, or a new roof can go over them: each is a choice. What has to be known for any of them is where the water goes.
 - No waterproofing is designed: 19 openings and removed walls with bare cut steel and 226'-0 1/8" of seams between containers need flashing, sealing and corrosion protection.
 - 1 courtyard enclosed by containers: rain that falls there has no way out in this design. Plan drains, an overflow and a floor lower than the doors.
 - No foundation is chosen. It depends on the soil and the loads: choose a type under Construction, then have it designed.

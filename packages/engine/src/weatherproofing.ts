@@ -416,7 +416,7 @@ export function weatherproofingWarnings(doc: Design): WeatherproofingWarning[] {
     if (k === 'door' && !j.sillPan) w('missing-flashing', 'warning', 'Missing flashing: exterior doors have no sill pan.', k);
   }
   if (s.roofMm2 > 0 && !wp.drainage?.roof && !doc.roofing)
-    w('roof-drainage', 'warning', `Potential water accumulation: ${(s.roofMm2 / SF).toFixed(0)} sf of container roof is nearly flat and no roof drainage is recorded (slope, drains or a roof over it; milestone 8).`);
+    w('roof-drainage', 'warning', `Potential water accumulation: ${(s.roofMm2 / SF).toFixed(0)} sf of container roof is nearly flat and no roof drainage is recorded (choose the roof under Roofing: the original steel can stay).`);
   if (s.courtyards > 0 && !wp.drainage?.courtyards) w('courtyard-drainage', 'warning', `Missing courtyard drainage: ${s.courtyards} courtyard(s) enclosed by containers need a drainage provision.`);
   // the mark alone is no design: what is not entered stays open, and what cannot work is said
   if (wp.drainage?.courtyards)

@@ -61,8 +61,8 @@ export function envelopeRemarks(d: Design): Remark[] {
   if (breaks.length) say('envelope.layer-break', 'info', 'Insulation', `The walls are insulated outside the steel, but not here: ${breaks.join(', ').toLowerCase()}. At the rails between them warmth goes past the insulation, and damp can settle on the steel. A detail for the rails has to be drawn by the designer of the envelope.`);
 
   /* roof */
-  if (!d.roofing) say('roof.none', 'missing', 'Roof', `No roof covering is chosen for ${count(boxes.length, 'container')}. A container roof is thin, nearly flat steel, dished between the rails: it is not a finished roof of a home. Slope, covering, edges, drains and where the water goes are open.`);
-  else for (const w of roofingWarnings(d)) say(`roof.${w.code}`, w.code === 'uplift' ? 'professional' : w.severity === 'warning' ? 'warning' : 'info', 'Roof', w.message, { ...(w.containerId ? { ids: [w.containerId] } : {}), key: `${w.code}|${w.message}` });
+  if (!d.roofing) say('roof.none', 'missing', 'Roof', `No roof is chosen for ${count(boxes.length, 'container')}. The original steel roofs can stay, with or without a coating, or a new roof can go over them: each is a choice. What has to be known for any of them is where the water goes.`);
+  else for (const w of roofingWarnings(d)) say(`roof.${w.code}`, w.code === 'uplift' ? 'professional' : w.code === 'factory-unknown' ? 'missing' : w.severity === 'warning' ? 'warning' : 'info', 'Roof', w.message, { ...(w.containerId ? { ids: [w.containerId] } : {}), key: `${w.code}|${w.message}` });
 
   /* water at the walls, the seams and the courtyards */
   const yards = d.levels.length ? envelope(d, d.levels[0]!.id).courtyards : [];

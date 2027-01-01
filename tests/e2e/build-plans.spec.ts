@@ -86,7 +86,7 @@ test('design wizard: six containers with a large kitchen and theater, sized bath
   await page.click('#btn-wizard-create');
   await expect(page.locator('#wizard-modal')).toHaveCount(0);
   const made = await doc(page);
-  expect([made.foundation?.system, made.insulation?.surfaces['exterior-wall'], made.roofing?.system, made.weatherproofing]).toEqual(['slab', 'main', 'container-upgrade', undefined]);
+  expect([made.foundation?.system, made.insulation?.surfaces['exterior-wall'], made.roofing?.system, made.weatherproofing]).toEqual(['slab', 'main', 'factory', undefined]);
   const es = Object.values(made.entities) as any[];
   expect(es.filter((e) => e.kind === 'container')).toHaveLength(6);
   expect(es.some((e) => e.type === 'island') && es.some((e) => e.type === 'theaterScreen') && es.some((e) => e.type === 'showerLarge')).toBe(true);

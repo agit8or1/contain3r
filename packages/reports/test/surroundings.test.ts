@@ -40,7 +40,7 @@ describe('insulation, roof and weather', () => {
     delete d.insulation; delete d.roofing; delete d.weatherproofing;
     const x = envelopeRemarks(d);
     expect(x.map((q) => [q.rule, q.severity])).toEqual([['envelope.insulation-none', 'missing'], ['roof.none', 'missing'], ['weather.none', 'missing'], ['weather.courtyard-drainage', 'missing'], ['weather.deck-at-wall', 'info']]);
-    expect(x[1]!.text).toMatch(/not a finished roof of a home/);
+    expect(x[1]!.text).toMatch(/original steel roofs can stay/);
     expect(rules(d)).toEqual(expect.arrayContaining(x.map((q) => q.rule)));
   });
   it('once designed, what the design still leaves open is said instead', () => {

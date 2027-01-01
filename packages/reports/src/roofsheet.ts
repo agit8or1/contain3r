@@ -4,7 +4,7 @@
  * their drainage is designed: no slope is assumed.
  */
 import { courtyardWater, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
-import { ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
+import { FACTORY_CONDITION_LABELS, FACTORY_WATER_LABELS, ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 import { atOne, dimensionString, type Part, type Prim } from '@contain3r/render2d';
 import type { Column, Section } from './doc.js';
@@ -47,12 +47,14 @@ export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: r
     put(area4(p.bounds, p.levelIndex ? '#f3f4f6' : STEEL, p.rectangular ? undefined : [2, 1]));
     const m = P((p.bounds.minX + p.bounds.maxX) / 2, (p.bounds.minY + p.bounds.maxY) / 2);
     const pl = planOf.get(p.containerId);
-    const small = pl ? (pl.pitchIn12 === undefined ? 'slope missing' : pl.pitchIn12 ? `${pl.pitchIn12} in 12` : 'flat') : 'factory roof';
+    const factory = d.roofing?.system === 'factory';
+    const small = factory ? (pl && !pl.auto ? 'original roof' : 'original roof, drainage not surveyed') : pl ? (pl.pitchIn12 === undefined ? 'slope missing' : pl.pitchIn12 ? `${pl.pitchIn12} in 12` : 'flat') : 'factory roof';
     const alongX = p.bounds.maxX - p.bounds.minX >= p.bounds.maxY - p.bounds.minY;
     const at = alongX ? { x: m.x - w * 0.08, y: m.y } : { x: m.x, y: m.y - h * 0.08 };
     put(text(at.x, at.y - 0.3, marks.get(p.containerId) ?? '', 2.6, 'middle', true), text(at.x, at.y + 2.5, small, 1.6));
     if (survey && pl)
       for (const e of p.edges) {
+        if (factory && pl.auto) break;
         if (!pl.eaveSides.includes(e.side) || (e.against !== 'outside' && e.against !== 'courtyard')) continue;
         const flat = e.side === 'minY' || e.side === 'maxY';
         const [a, b] = flat ? [P(e.from, e.at), P(e.to, e.at)] : [P(e.at, e.from), P(e.at, e.to)];
@@ -127,7 +129,7 @@ export function roofSection(d: Design, marks: ReadonlyMap<string, string>, len: 
     pageBreak: true,
     paragraphs: [
       ROOF_NOTICE,
-      rf ? `System: ${ROOF_SYSTEM_LABELS[rf.system]}.` : 'No roofing design is entered. The drawing shows the containers’ own steel roofs. They are nearly flat, and water that stands on them or in the seams between them rusts them: choose a roof, its slope and where it drains (Quantities → Roofing).',
+      rf?.system === 'factory' ? 'The original factory steel roofs stay and no new roof is planned. Two roofs that touch are not one tight roof: the seams between them are measured and need a detail of their own. What is not surveyed on a roof is said as not known.' : rf ? `System: ${ROOF_SYSTEM_LABELS[rf.system]}.` : 'No roofing design is entered. The drawing shows the containers’ own steel roofs. They are nearly flat, and water that stands on them or in the seams between them rusts them: choose a roof, its slope and where it drains (Quantities → Roofing).',
       `Roof area seen from above: ${formatArea(planMm2, d.units)}.${open.length ? ` ${open.length === 1 ? 'The courtyard is' : `${open.length} courtyards are`} ${rf?.courtyards?.covered ? 'covered by a roof and counted apart' : 'open to the sky and not in it'}.` : ''}`,
       ...(open.length && !rf?.courtyards?.covered ? [`Open: how rain leaves ${open.length === 1 ? 'the courtyard' : 'each courtyard'}. It is enclosed on all sides, so it needs a drain and an overflow with a way out under or between the containers. ${courtyardWater(d).map((y, n) => `CY${n + 1}: every inch of rain on it${y.roofSf ? ` and on about ${Math.round(y.roofSf)} sq ft of roof that drains into it` : ''} is about ${Math.round(y.galPerInch)} gallons${y.roofSf === 0 ? ' (no roof drains into it as drawn)' : ''}; ${y.doors.length ? `${y.doors.length} door${y.doors.length === 1 ? ' opens' : 's open'}` : 'no door opens'} onto it. ${[...y.faults, ...(y.missing.length ? [`Not entered: ${y.missing.join('; ')}.`] : [])].join(' ')}`).join(' ')}${rf?.drainage?.drains ? ` ${rf.drainage.drains} drain${rf.drainage.drains === 1 ? ' is' : 's are'} entered by number; where they stand is not known.` : ''}`] : []),
       ...(spouts.length ? [`${spouts.length} downspout${spouts.length === 1 ? '' : 's'}, by the longest gutter run entered for one; marked at places clear of doors and windows. The roofer sets them, and where the water goes on the ground is part of the site drainage.${longest > limit + 1 ? ` Moved aside, one of them serves ${len(longest)}, more than the ${len(limit)} entered: add one there.` : ''}${over ? ` ${over} of them ${over === 1 ? 'has' : 'have'} no place clear of a door or window.` : ''}`] : rf?.gutters?.enabled && !rf.gutters.maxRunPerDownspoutFt ? ['Downspouts are not placed: the longest gutter run one of them serves is not entered (Quantities → Roofing).'] : []),
@@ -137,6 +139,10 @@ export function roofSection(d: Design, marks: ReadonlyMap<string, string>, len: 
       columns: [col('c', 'Container', 10), col('a', 'Area from above', 16), col('h', 'Top of steel above the lowest floor', 24), col('t', 'Shape', 24), col('p', 'Slope', 14), col('w', 'Drains to', 20)],
       rows: parts.map((p) => {
         const pl = planOf.get(p.containerId);
+        if (rf?.system === 'factory') {
+          const v = rf.surveys?.[p.containerId];
+          return [marks.get(p.containerId) ?? '', formatArea(p.planMm2, d.units), len(p.topMm), `Original steel${v?.condition ? `, ${FACTORY_CONDITION_LABELS[v.condition]}` : ''}`, v?.slopeIn12 === undefined ? 'Not measured' : `${v.slopeIn12} in 12`, v?.water ? `Water ${FACTORY_WATER_LABELS[v.water]}` : 'Not surveyed'];
+        }
         return [marks.get(p.containerId) ?? '', formatArea(p.planMm2, d.units), len(p.topMm), pl ? ROOF_CONFIG_LABELS[pl.config] : 'Factory roof', pl ? (pl.pitchIn12 === undefined ? 'Missing' : `${pl.pitchIn12} in 12`) : 'Not known', pl ? pl.eaveSides.map((x) => COMPASS[x]).join(' and ') || 'As designed' : 'Not designed'];
       }),
     },

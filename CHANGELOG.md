@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Roofing: the original factory steel roofs can be kept as the chosen roof. No new roof, gutter or wind fastening is asked for or charged. For each roof you can enter how rain leaves it, its fall, low spots and condition, with who looked; the rest is said as not known. New homes whose roof is left to the containers start this way instead of with a coating.
 - Structure → Where the steel must stay whole: enter the limits of your engineer or the maker of the containers, with their source: steel beside the corner posts, under the top rail, the widest opening, the longest whole stretch, and containers not to cut at all. The checks name every place that goes beyond them. The program has no limits of its own.
 - Use of the floor → Rooms beside each other: say which rooms you want near each other, joined by a door or not wall to wall, each as a preference or a requirement. The checks measure it on the plan, and Optimize Design keeps to what you require and have already. A bathroom of its own beside a bedroom is never a fault.
 - Quantities → Kinds of container: enter what new, one-trip, used, refurbished and specialty containers were offered for, with transport and nine kinds of work to make them ready. Kinds with every figure are compared, what is missing is named, and the kind you choose goes into the estimate and the build plans. The program fills in no price of its own.

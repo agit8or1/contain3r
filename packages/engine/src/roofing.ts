@@ -28,7 +28,8 @@ import {
   type RoofConfig,
   type RoofLowSide,
   type RoofingDesign,
-  type RoofSystem, RECORD_NOTES, upliftRecord
+  type RoofSystem,
+  type FactoryRoofSurvey, RECORD_NOTES, upliftRecord
 } from '@contain3r/model/v4';
 import { OPPOSITE, containerRect, longAxis, openingHost, openingPlacement, roofSurvey, type RoofCourtyard, type RoofEdge, type RoofPart, type RoofSide } from '@contain3r/geometry';
 import { MISSING_SOURCE, assemblyBuilders } from './takeoff2/assemblies.js';
@@ -75,6 +76,16 @@ export function autoLowSide(part: RoofPart, doc: Design): RoofSide {
 
 export function roofPlan(part: RoofPart, rf: RoofingDesign, doc: Design): RoofPlan {
   const o = rf.roofs[part.containerId] ?? {};
+  const across0: [RoofSide, RoofSide] = axisOf(part, doc) === 'x' ? ['minY', 'maxY'] : ['minX', 'maxX'];
+  if (rf.system === 'factory') {
+    // an original roof falls the way a survey found it to; not surveyed, no way is assumed
+    const s = rf.surveys?.[part.containerId];
+    const w = s?.water;
+    const known: RoofSide[] = w === 'sides' ? [...across0] : w && w !== 'stands' && w !== 'blocked' ? [w] : [];
+    // gutters asked for are measured along the edge they would likely hang on, so that they are not counted as none
+    const eaves = known.length ? known : rf.gutters?.enabled ? [autoLowSide(part, doc)] : [];
+    return { part, config: 'flat', ...(known.length === 1 ? { low: known[0]! } : {}), auto: !known.length, pitchIn12: s?.slopeIn12, eaveSides: eaves, highSides: [], rakeSides: (['minX', 'maxX', 'minY', 'maxY'] as RoofSide[]).filter((x) => !eaves.includes(x)) };
+  }
   const config = o.config ?? rf.config;
   const pitchIn12 = o.pitchIn12 ?? rf.pitchIn12;
   const ax = axisOf(part, doc);
@@ -243,8 +254,28 @@ function coveringLines(system: RoofSystem, rf: RoofingDesign, doc: Design, param
   return lines;
 }
 
+/** An original steel roof that stays: measured, looked over, and nothing put on it. */
+function compileFactory(rf: RoofingDesign): Assembly {
+  return {
+    id: 'roofing.factory',
+    version: 1,
+    slot: 'roof.surface',
+    subject: 'roof',
+    label: `Roof: ${ROOF_SYSTEM_LABELS.factory.toLowerCase()}`,
+    params: { waste_roof: rf.waste !== undefined ? { value: rf.waste, unit: 'fraction', label: 'Waste allowance, roofing', source: SOURCE } : waste(0.1, 'roofing') },
+    lines: [
+      L('roof.area-factory', 'Original steel roof kept (area from above)', 'sf', 'plan', 'roofing', '07 50 00', { rounding: 'none', confidence: 'derived', assumptions: ['Plan area open to the sky. No new covering is counted: none is chosen.'] }),
+      L('roof.wall-flashing', 'Wall flashing and counterflashing where the roof meets a wall', 'lf', 'wallEdge', 'roofing', '07 62 00', { waste: 'waste_roof', when: 'wallEdge' }),
+      L('roof.opening', 'Roof openings (skylights, hatches, curbs: units chosen with their products)', 'ea', 'opens', 'roofing', '07 72 00', { rounding: 'none', when: 'opens' }),
+      L('roof.opening-flashing', 'Curb flashing at roof openings', 'lf', 'openPerim', 'roofing', '07 72 00', { waste: 'waste_roof', when: 'opens' }),
+    ],
+    custom: { createdAt: CREATED, basedOn: ROOFING_BASIS },
+  };
+}
+
 /** The assembly a roof compiles to (one per configuration and pitch: the geometry is in the facts). */
 export function compileRoof(rf: RoofingDesign, doc: Design, config: RoofConfig, pitch: number | undefined, courtyard = false): Assembly {
+  if (rf.system === 'factory' && !courtyard) return compileFactory(rf);
   const params = commonParams(rf, pitch, config);
   const system = rf.system;
   const lines: AssemblyLine[] = [
@@ -556,6 +587,8 @@ export function drainageArrows(doc: Design): DrainageArrow[] {
   const out: DrainageArrow[] = [];
   for (const pl of s.plans) {
     const b = pl.part.bounds;
+    // an original roof nobody has surveyed gets no arrow: which way it drains is not known
+    if (doc.roofing?.system === 'factory' && pl.auto) continue;
     for (const side of pl.eaveSides) {
       const es = pl.part.edges.filter((e) => e.side === side);
       const bad = es.some((e) => e.against === 'wall' || (e.against === 'courtyard' && !covered)) || (es.length > 0 && es.every((e) => e.against === 'roof') && valleyAt(pl, side, s));
@@ -577,7 +610,7 @@ function valleyAt(pl: RoofPlan, side: RoofSide, s: RoofingSurvey): boolean {
 
 /* ------------------------------------------------------------------ warnings */
 
-export type RoofingWarningCode = 'ponding' | 'courtyard-drainage' | 'valley' | 'wall-drainage' | 'overflow' | 'uplift' | 'min-slope' | 'gable-shape' | 'courtyard-roof' | 'no-gutters' | 'double-insulation' | 'double-coating' | 'custom';
+export type RoofingWarningCode = 'ponding' | 'courtyard-drainage' | 'valley' | 'wall-drainage' | 'overflow' | 'uplift' | 'min-slope' | 'gable-shape' | 'courtyard-roof' | 'no-gutters' | 'double-insulation' | 'double-coating' | 'custom' | 'factory-unknown' | 'factory-water' | 'factory-condition';
 
 export interface RoofingWarning {
   code: RoofingWarningCode;
@@ -601,6 +634,25 @@ export function roofingWarnings(doc: Design): RoofingWarning[] {
   const covered = !!rf.courtyards?.covered;
   const yardDrained = !!doc.weatherproofing?.drainage?.courtyards;
   const seenValley = new Set<string>();
+  const factory = rf.system === 'factory';
+  if (factory) {
+    const of = (test: (v: FactoryRoofSurvey | undefined) => boolean) => s.plans.filter((pl) => test(rf.surveys?.[pl.part.containerId])).map((pl) => labelOf(doc, pl.part.containerId));
+    const names = (l: readonly string[]) => (l.length === s.plans.length && l.length > 1 ? `all ${l.length} roofs` : l.join(', '));
+    const dry = of((v) => !v?.water);
+    if (dry.length) w('factory-unknown', 'info', `The original steel roofs stay. How rain leaves them is not known yet for ${names(dry)}: look at each after rain or measure its fall, and enter what was found. Running off freely over an open edge is a way to drain; a gutter or a second roof is not required for it.`);
+    const look = of((v) => !v?.condition);
+    if (look.length) w('factory-unknown', 'info', `The condition of the original steel is not entered for ${names(look)}: dents, rust, patches and seams decide whether it can stay without repair.`);
+    for (const pl of s.plans) {
+      const id = pl.part.containerId;
+      const v = rf.surveys?.[id];
+      if (!v) continue;
+      const low = v.lowSpotIn ? `, ${v.lowSpotIn} in deep at the lowest spot` : '';
+      if (v.water === 'stands') w('factory-water', 'warning', `Water stands on the original roof of ${labelOf(doc, id)}${low} (${v.source}). Straighten the dent, fill it with a system made for it, or lead the water off.`, id);
+      else if (v.water === 'blocked') w('factory-water', 'warning', `Water cannot leave the original roof of ${labelOf(doc, id)} (${v.source}). Clear or open its way off.`, id);
+      else if (v.lowSpotIn) w('factory-water', 'warning', `The original roof of ${labelOf(doc, id)} has a low spot ${v.lowSpotIn} in deep (${v.source}): see after rain whether water stays in it.`, id);
+      if (v.condition && v.condition !== 'sound') w('factory-condition', 'warning', v.condition === 'repair' ? `The original roof of ${labelOf(doc, id)} needs repair before it can stay (${v.source}).` : `The original roof of ${labelOf(doc, id)} is past repair (${v.source}): it needs new steel or another roof over it.`, id);
+    }
+  }
   const membrane = MEMBRANE_SYSTEMS.has(rf.system) || (rf.system === 'over-roof' && rf.overRoofCovering === 'membrane');
   const metal = rf.system === 'standing-seam' || (rf.system === 'over-roof' && rf.overRoofCovering !== 'membrane');
   for (const pl of s.plans) {
@@ -611,7 +663,10 @@ export function roofingWarnings(doc: Design): RoofingWarning[] {
       continue;
     }
     const pitch = pl.pitchIn12;
-    if (pl.config === 'flat' && (pitch === undefined || pitch === 0))
+    if (factory) {
+      // said above from its survey; a direction nobody found is no direction
+      if (pl.auto) continue;
+    } else if (pl.config === 'flat' && (pitch === undefined || pitch === 0))
       w('ponding', 'warning', `Potential ponding: ${name} is flat with no slope entered${rf.system === 'container-upgrade' ? ' (a container roof is nearly flat and dished between the rails)' : ''}. Give it a slope (tapered insulation, framing) or drains.`, id);
     else if (pitch !== undefined && pitch < 0.25 && (membrane || metal || rf.system === 'container-upgrade'))
       w('min-slope', 'warning', `${name}: ${pitch} in 12 is below ¼ in per foot, the least slope most membrane and standing-seam coverings allow (IBC 2021 §1507; check the covering’s approval).`, id);
@@ -639,13 +694,14 @@ export function roofingWarnings(doc: Design): RoofingWarning[] {
     }
     if (pl.config === 'gable' && !pl.part.rectangular) w('gable-shape', 'warning', `${name}: the exposed roof is not a rectangle (a container above covers part of it); a gable there has hips or valleys: take their lengths from the drawings.`, id);
   }
-  if (!rf.gutters?.enabled && s.plans.some((pl) => pl.eaveSides.some((sd) => pl.part.edges.some((e) => e.side === sd && e.against === 'outside'))))
+  if (!rf.gutters?.enabled && s.plans.some((pl) => !(factory && pl.auto) && pl.eaveSides.some((sd) => pl.part.edges.some((e) => e.side === sd && e.against === 'outside'))))
     w('no-gutters', 'info', 'No gutters: roof water sheds off the eaves onto the ground beside the walls and foundation. Grade away from the building or add gutters.');
   const drains = rf.drainage?.drains ?? 0;
   if (drains > 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', `Missing overflow route: ${drains} roof drain(s) with no scuppers or secondary drains. A blocked drain must not pond the roof (IBC 2021 §1502.2, IPC §1108).`);
   if (out.some((x) => x.code === 'wall-drainage' || x.code === 'valley') && drains === 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', 'Missing overflow route: water collects against a wall or in a valley and the design has no drains, scuppers or overflow.');
   const noted = RECORD_NOTES[upliftRecord(doc)];
-  if (upliftRecord(doc) !== 'current') w('uplift', 'warning', 'Missing wind-uplift engineering details: fastening patterns, perimeter and corner zones and edge securement are not documented. The fastener counts here use the field rate only.' + (noted && ` ${noted}`));
+  // an original roof is welded to its rails: there is no covering to fasten
+  if (!factory && upliftRecord(doc) !== 'current') w('uplift', 'warning', 'Missing wind-uplift engineering details: fastening patterns, perimeter and corner zones and edge securement are not documented. The fastener counts here use the field rate only.' + (noted && ` ${noted}`));
   if (covered && s.coveredYardSf > 0) {
     w('courtyard-roof', 'info', `Covered courtyard: ${s.coveredYardSf.toFixed(0)} sf of roof over the courtyard, with framing to engineer${rf.courtyards?.conditioned ? ', counted as conditioned floor' : ''}.`);
     if (drains === 0) w('courtyard-roof', 'warning', 'Covered courtyard with no roof drains: a roof enclosed by the containers has nowhere to shed water. Add drains and an overflow.');

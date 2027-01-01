@@ -58,13 +58,15 @@ function sideOf(d: Design, b: BuildUp): Side {
   return out ? (within ? 'both' : 'outside') : within ? 'inside' : 'none';
 }
 
+/** an original roof that stays keeps rain out only as well as its steel and its seams do */
+const roofWater = (d: Design) => (d.roofing!.system === 'factory' ? cell('open', 'the original steel roof, kept: its condition and the seams between roofs decide') : cell('entered', ROOF_SYSTEM_LABELS[d.roofing!.system]));
 function buildUpRow(d: Design, b: BuildUp): ControlRow {
   const { outside, inside } = applicableLayers(b.s, b.surface);
   const roof = b.surface === 'roof' && !!d.roofing;
   const awb = outside.filter((l) => l.kind === 'air-water-barrier');
   const clad = outside.some((l) => l.kind === 'siding' || l.kind === 'ventilated-cavity');
   const water = roof
-    ? cell('entered', ROOF_SYSTEM_LABELS[d.roofing!.system])
+    ? roofWater(d)
     : awb.length
       ? cell('entered', `${named(awb)}${outside.some((l) => l.kind === 'ventilated-cavity') ? ', drained in front' : ''}`)
       : clad
@@ -114,7 +116,7 @@ function look(d: Design): ControlLayers | null {
   const bare = present.filter((x: SurfaceClass) => EXPOSED_SURFACES.has(x) && !builds.some((b) => b.surface === x));
   for (const x of bare) {
     const covered = x === 'roof' && d.roofing;
-    rows.push({ place: SURFACE_LABELS[x], water: covered ? cell('entered', ROOF_SYSTEM_LABELS[d.roofing!.system]) : cell('open', 'only the container steel'), air: cell('open', 'only the container steel'), vapor: x === 'floor' ? cell('open', 'the floor boards lie on steel members as cold or warm as the air below them') : cell('gap', 'room air reaches bare steel and can condense there'), warmth: d.roofing?.insulation?.enabled && x === 'roof' ? cell('entered', 'insulation above the roof steel') : cell('gap', 'nothing that insulates') });
+    rows.push({ place: SURFACE_LABELS[x], water: covered ? roofWater(d) : cell('open', 'only the container steel'), air: cell('open', 'only the container steel'), vapor: x === 'floor' ? cell('open', 'the floor boards lie on steel members as cold or warm as the air below them') : cell('gap', 'room air reaches bare steel and can condense there'), warmth: d.roofing?.insulation?.enabled && x === 'roof' ? cell('entered', 'insulation above the roof steel') : cell('gap', 'nothing that insulates') });
   }
 
   const wp = d.weatherproofing;

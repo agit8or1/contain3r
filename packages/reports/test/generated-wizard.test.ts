@@ -38,7 +38,7 @@ describe('wizard homes are finished homes', () => {
   }, 240_000);
   it('the roof covering goes with the roof that was built', () => {
     const system = (o: Partial<WizardOptions>) => withConstruction(make(o), USUAL).roofing?.system;
-    expect([system({ roof: 'container' }), system({ roof: 'flat' }), system({ roof: 'pitched' })]).toEqual(['container-upgrade', 'tpo', 'over-roof']);
+    expect([system({ roof: 'container' }), system({ roof: 'flat' }), system({ roof: 'pitched' })]).toEqual(['factory', 'tpo', 'over-roof']);
   });
   it('a foundation is never chosen for the owner; one the owner chose is used', () => {
     const d = make({ bedrooms: 2 });

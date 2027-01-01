@@ -102,7 +102,7 @@ export function regionOf(d: Design): { pct: number; from: string } | null {
   return typeof c?.value === 'number' && c.value !== 100 ? { pct: c.value, from: c.reference ?? CONDITION_SOURCE_LABELS[c.source] } : null;
 }
 
-const ROOF_RATES: Readonly<Record<RoofSystem, PlanRateKey>> = { tpo: 'plan.roofMembrane', epdm: 'plan.roofMembrane', pvc: 'plan.roofPvc', 'standing-seam': 'plan.roofMetal', 'container-upgrade': 'plan.roofCoating', 'over-roof': 'plan.roofMetal' };
+const ROOF_RATES: Readonly<Record<Exclude<RoofSystem, 'factory'>, PlanRateKey>> = { tpo: 'plan.roofMembrane', epdm: 'plan.roofMembrane', pvc: 'plan.roofPvc', 'standing-seam': 'plan.roofMetal', 'container-upgrade': 'plan.roofCoating', 'over-roof': 'plan.roofMetal' };
 /** the share of an exposed container roof that no roof drawn on the plan covers: a drawn one has its own line */
 function bareShare(d: Design, containerId: string, levelId: string, openMm2: number): number {
   const c = d.entities[containerId];
@@ -126,7 +126,8 @@ export function roofQuantities(d: Design): { sf: number; gutterFt: number } {
   const rs = roofingSurvey(d);
   if (!rs || !d.roofing) return { sf: 0, gutterFt: 0 };
   const oh = (d.roofing.overhangIn ?? 0) / 12;
-  const sf = sum(rs.plans.map((p) => {
+  // the original steel is there already: only a roof over a courtyard would be new
+  const sf = d.roofing.system === 'factory' ? 0 : sum(rs.plans.map((p) => {
     const f = rs.facts.get(p.part.containerId)!;
     return (f.plan + f.openEdge * oh) * slopeFactor(p.pitchIn12 ?? 0) * bareShare(d, p.part.containerId, p.part.levelId, p.part.planMm2);
   }));
@@ -303,11 +304,12 @@ export function planCost(d: Design): PlanCost {
   const roofed = !!d.roofing && !d.allowances['plan.sumOutside'];
   if (roofed && d.roofing) {
     const { system, overRoofCovering } = d.roofing;
-    const key = system === 'over-roof' && overRoofCovering === 'membrane' ? 'plan.roofMembrane' : ROOF_RATES[system];
+    const key = system === 'over-roof' && overRoofCovering === 'membrane' ? 'plan.roofMembrane' : system === 'factory' ? null : ROOF_RATES[system];
     const { sf, gutterFt } = roofQuantities(d);
     // a pitched roof on the plan is priced as the middle of shingles and metal until metal is chosen for it
     const drawn = key === 'plan.roofMetal' ? raw.findIndex((r) => r.key === 'outdoor.roofPitched' && !r.own) : -1;
-    put(key, sf + (drawn < 0 ? 0 : raw.splice(drawn, 1)[0]!.quantity));
+    if (key) put(key, sf + (drawn < 0 ? 0 : raw.splice(drawn, 1)[0]!.quantity));
+    else no('Original steel roofs, kept', `no new roof is charged for ${roofingSurvey(d)?.plans.length ?? 0} roofs: none is chosen. Looking them over, repair, and covering the seams between them have no rate on record`);
     put('plan.gutter', gutterFt);
     if (system === 'over-roof') no('Frame of the separate roof', 'posts, purlins and their connections come from the engineer; no rate is on record');
   }
@@ -365,7 +367,7 @@ export function planCost(d: Design): PlanCost {
     const { group, label, what } = OWN_SUMS[k];
     const own = d.allowances[k];
     const cents = Math.round(own?.rateCents ?? 0);
-    const chosen = k !== 'plan.sumOutside' ? what : roofed ? 'paint and cladding have no rate on record. The roof covering and gutters are counted above; a sum entered here takes their place' : d.weatherproofing ? `chosen in this design, and ${what}` : what;
+    const chosen = k !== 'plan.sumOutside' ? what : roofed && d.roofing?.system === 'factory' ? 'paint and cladding have no rate on record; the original steel roofs stay' : roofed ? 'paint and cladding have no rate on record. The roof covering and gutters are counted above; a sum entered here takes their place' : d.weatherproofing ? `chosen in this design, and ${what}` : what;
     if (!own) no(label, chosen);
     else if (!cents) no(label, 'entered by you as nothing to pay; nobody has confirmed that');
     else raw.push({ key: k, group: PLAN_GROUPS[group], label, quantity: 1, unit: 'sum', rateCents: cents, cents, lowCents: cents, highCents: cents, own: true, provisional: 'your own allowance', source: 'your own sum' });

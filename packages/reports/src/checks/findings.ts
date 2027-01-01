@@ -317,6 +317,8 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'services.box-open': { category: 'electrical', correction: 'information', action: INSULATION, why: 'Boxes differ in depth, and the cable needs room behind and beside them. Enter the depth in the insulation panel.' },
   envelope: { category: 'envelope', correction: 'information', action: INSULATION, why: 'Heat, damp and rust find the weak place of a build-up. The designer of the envelope decides it for the climate.' },
   'roof.uplift': { category: 'envelope', correction: 'engineer', action: ROOFING, why: 'Wind lifts roofs at their edges and corners first.' },
+  'roof.factory-unknown': { category: 'envelope', correction: 'information', action: { label: 'Review the original roofs', open: 'roofing' }, why: 'Keeping the original steel is a choice made. Whether it keeps the rain out depends on its shape and its condition, and those are seen on the containers, not in a drawing.' },
+  'roof.factory-condition': { category: 'envelope', correction: 'information', action: { label: 'Review the original roofs', open: 'roofing' }, why: 'Rust and dents go on under a ceiling where nobody sees them.' },
   roof: { category: 'envelope', correction: 'information', action: ROOFING, why: 'Water that stands on a roof finds a way in, and its weight is not planned for.' },
   'weather.outfall': { category: 'envelope', correction: 'information', action: SITE, why: 'A drain needs a place to lead to.' },
   'weather.courtyard-details': { category: 'envelope', correction: 'information', action: WEATHER, why: 'Containers close the courtyard on every side: when its drain is too small or blocked, the water rises to the doors.' },

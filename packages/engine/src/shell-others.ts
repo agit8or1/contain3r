@@ -65,7 +65,7 @@ function roof(d: Design): ShellOther[] {
     if (part.fastenersPerBoard) fastened(id, what);
     else put(id, what, 'unverified', part.fastenersPerBoard === 0 ? 'No fasteners are counted, so it is glued or weighted. That it holds is not documented.' : 'How it is held is not entered.');
   }
-  if (r.edge) put('edge', 'Metal at the roof edges', 'unverified', 'It is fastened, and into what is not said. The rail of the container behind it is steel.');
+  if (r.edge && r.system !== 'factory') put('edge', 'Metal at the roof edges', 'unverified', 'It is fastened, and into what is not said. The rail of the container behind it is steel.');
   if (r.gutters?.enabled) put('gutters', 'Gutters', 'unverified', 'What their hangers are fixed to is not said. The rail of the container behind them is steel.');
   return out;
 }
