@@ -99,7 +99,7 @@ export function comparisonFigures(p: PlanToCompare): ComparisonFigure[] {
   plain('cut', 'Containers with a cut', steel.affected);
   number('reinforcement', 'Allowance for walls removed with their beams', part(cost, /^plan\.wallRemoved$/), money);
   words('foundation', 'Foundation', d.foundation && base ? `${FOUNDATION_LABELS[d.foundation.system]}, ${count(base.supports, 'support point')}` : `not chosen; ${count(cost.rows.find((r) => r.key === 'plan.pier')?.quantity ?? 0, 'pier')} assumed`);
-  words('roof', 'Roof', d.roofing && roof ? `${ROOF_SYSTEM_LABELS[d.roofing.system]}, ${count(roof.plans.length, 'part')}` : 'not chosen');
+  words('roof', 'Roof', d.roofing && roof ? `${ROOF_SYSTEM_LABELS[d.roofing.system]}, ${count(roof.plans.length, 'part')}${d.roofing.system !== 'factory' && roof.plans.some((p) => p.factory) ? `, ${roof.plans.filter((p) => p.factory).length} of them the original steel` : ''}` : 'not chosen');
 
   group = 'services';
   const holes = crossingHoles(crossings);

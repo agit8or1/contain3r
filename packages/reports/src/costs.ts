@@ -127,7 +127,7 @@ export function roofQuantities(d: Design): { sf: number; gutterFt: number } {
   if (!rs || !d.roofing) return { sf: 0, gutterFt: 0 };
   const oh = (d.roofing.overhangIn ?? 0) / 12;
   // the original steel is there already: only a roof over a courtyard would be new
-  const sf = d.roofing.system === 'factory' ? 0 : sum(rs.plans.map((p) => {
+  const sf = sum(rs.plans.filter((p) => !p.factory).map((p) => {
     const f = rs.facts.get(p.part.containerId)!;
     return (f.plan + f.openEdge * oh) * slopeFactor(p.pitchIn12 ?? 0) * bareShare(d, p.part.containerId, p.part.levelId, p.part.planMm2);
   }));

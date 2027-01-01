@@ -40,7 +40,7 @@ export function courtyardWater(d: Design): CourtyardWater[] {
   return yards.map((yard): CourtyardWater => {
     const plan = yardPlanOf(d.weatherproofing, yard.containerIds);
     const here = (e: { against: string; courtyardId?: string }) => e.against === 'courtyard' && (e.courtyardId === yard.id || yards.length === 1);
-    const unseenRoofs = d.roofing?.system === 'factory' ? (roofs?.plans ?? []).filter((p) => p.auto && p.part.edges.some(here)).map((p) => p.part.containerId) : [];
+    const unseenRoofs = (roofs?.plans ?? []).filter((p) => p.factory && p.auto && p.part.edges.some(here)).map((p) => p.part.containerId);
     const inside = (x: number, y: number) => yard.rects.some((r) => containsPt(r, { x, y }));
     const onto = doors.filter((o) => {
       const host = openingHost(d, o);

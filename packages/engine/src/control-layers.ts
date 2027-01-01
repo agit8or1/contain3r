@@ -59,7 +59,7 @@ function sideOf(d: Design, b: BuildUp): Side {
 }
 
 /** an original roof that stays keeps rain out only as well as its steel and its seams do */
-const roofWater = (d: Design) => (d.roofing!.system === 'factory' ? cell('open', 'the original steel roof, kept: its condition and the seams between roofs decide') : cell('entered', ROOF_SYSTEM_LABELS[d.roofing!.system]));
+const roofWater = (d: Design) => (d.roofing!.system === 'factory' || Object.values(d.roofing!.roofs).some((r) => r.keep) ? cell('open', 'the original steel roof, kept: its condition and the seams between roofs decide') : cell('entered', ROOF_SYSTEM_LABELS[d.roofing!.system]));
 function buildUpRow(d: Design, b: BuildUp): ControlRow {
   const { outside, inside } = applicableLayers(b.s, b.surface);
   const roof = b.surface === 'roof' && !!d.roofing;

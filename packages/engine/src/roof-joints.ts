@@ -3,7 +3,7 @@
  * 2027-01-01, section 20). Two roofs that touch are two roofs: nothing here says that one is tight. Measured on the
  * drawing; what closes a joint is only said when it was entered under Weatherproofing, or when a new roof covers it.
  */
-import { ROOF_SYSTEM_LABELS, containerDims, sealMaterials, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import { keepsRoof, ROOF_SYSTEM_LABELS, containerDims, sealMaterials, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { containerRect, roofSurvey, type Pt, type RoofEdge } from '@contain3r/geometry';
 import { roofingSurvey } from './roofing.js';
 
@@ -53,10 +53,10 @@ export function roofJoints(d: Design): RoofJoints {
   const plans = new Map(roofingSurvey(d)?.plans.map((p) => [p.part.containerId, p]) ?? []);
   const rf = d.roofing;
   const over = rf && rf.system !== 'factory' && rf.system !== 'container-upgrade' ? `under the new roof: ${ROOF_SYSTEM_LABELS[rf.system].toLowerCase()}` : null;
-  const closing = (wall: boolean) => {
+  const closing = (wall: boolean, kept: boolean) => {
     const seal = d.weatherproofing?.joints[wall ? 'roof-intersection' : 'container-roof-seam'];
     const with_ = seal ? sealMaterials(seal) : [];
-    return with_.length ? with_.join(', ').toLowerCase() : wall ? null : over;
+    return with_.length ? with_.join(', ').toLowerCase() : wall || kept ? null : over;
   };
   const ends = (e: RoofEdge): Pt[] => [e.from, e.to].map((s) => (e.side === 'minX' || e.side === 'maxX' ? { x: e.at, y: s } : { x: s, y: e.at }));
   const found = new Map<string, RoofJoint>();
@@ -74,7 +74,7 @@ export function roofJoints(d: Design): RoofJoints {
       const [ra, rb] = [containerRect(a), containerRect(b)];
       const span = (r: typeof ra): [number, number] => (upright ? [r.minY, r.maxY] : [r.minX, r.maxX]);
       const way = plans.get(a.id);
-      const takes = !way || (rf?.system === 'factory' && way.auto) ? null : way.low === e.side;
+      const takes = !way || (way.factory && way.auto) ? null : way.low === e.side;
       const id = `roofjoint:${wall ? `${a.id}>${b.id}` : [a.id, b.id].sort().join('+')}:${upright ? 'x' : 'y'}`;
       const had = found.get(id);
       if (had) {
@@ -90,7 +90,7 @@ export function roofJoints(d: Design): RoofJoints {
         offset: kind !== 'tee' && !wall && span(ra).some((v, i) => Math.abs(v - span(rb)[i]!) > NEAR),
         atCourtyard: ends(e).some((q) => yards.some((y) => y.levelId === p.levelId && Math.hypot(y.q.x - q.x, y.q.y - q.y) < NEAR)),
         takesWater: takes,
-        closed: closing(wall),
+        closed: closing(wall, [a.id, b.id].some((c) => !!rf && keepsRoof(rf, c))),
       });
     }
   }

@@ -17,7 +17,7 @@
  * Interior container sizes are typical published figures (unverified), as in the space panel.
  */
 import { openingUnitKey, openingUnitLabel } from '@contain3r/catalog';
-import {
+import { keepsRoof,
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS, OUTDOOR_DEFS,
@@ -603,7 +603,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             coatRoof: fv(
               wp?.protection.roof || rf ? 0 : 1,
               'yes = 1',
-              wp?.protection.roof ? 'protected by the weatherproofing design' : rf?.system === 'factory' ? 'the original roof is kept as it is (roofing design)' : rf ? 'covered or coated by the roofing design' : 'no protection system in a weatherproofing design',
+              wp?.protection.roof ? 'protected by the weatherproofing design' : rf && keepsRoof(rf, c.id) ? 'the original roof is kept as it is (roofing design)' : rf ? 'covered or coated by the roofing design' : 'no protection system in a weatherproofing design',
             ),
             roofDesign: fv(rf ? 1 : 0, 'yes = 1', rf ? 'the roofing design takes off the roof, its slope and drainage' : 'no roofing design'),
             foundationDesign: fv(fd ? 1 : 0, 'yes = 1', fd ? 'the foundation design takes off supports and anchorage' : 'no foundation design'),
@@ -1030,7 +1030,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       const c = doc.entities[cid];
       const values: Record<string, FactValue> = {};
       for (const [k, [unit, note]] of Object.entries(ROOF_FACT_NOTES)) values[k] = fv(r9(f[k as keyof RoofFacts]), unit, `${note}${k === 'eave' && pl.low ? `: drains ${pl.auto ? 'by default ' : ''}to the ${pl.low} side` : ''}`);
-      roofSubject(`roof:${cid}`, cid, `roof of ${c?.kind === 'container' ? name(c) : cid}`, pl.part.levelId, 'roof.surface', roofAssembly(rf, doc, pl.config, pl.pitchIn12), values, [{ entityId: cid, facet: 'roof' }], [pl.config, pl.pitchIn12, pl.low, ...Object.values(f)]);
+      roofSubject(`roof:${cid}`, cid, `roof of ${c?.kind === 'container' ? name(c) : cid}`, pl.part.levelId, 'roof.surface', roofAssembly(rf, doc, pl.config, pl.pitchIn12, false, pl.factory), values, [{ entityId: cid, facet: 'roof' }], [pl.config, pl.pitchIn12, pl.low, ...Object.values(f)]);
     }
     if (rf.courtyards?.covered)
       for (const y of sv.courtyards) {

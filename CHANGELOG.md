@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Mixed roofs: under a new roof, each container can keep its original steel roof. Quantities, price, drainage, drawings and the list of joints follow, and the edge where the two meet is named.
 - Network and security: a cabinet, access points, cameras, doorbell, door reader, alarm panel and speakers in the library, a list of cables with lengths, and how each room lies to the nearest access point through the steel. A signal is only expected where you enter the reach of your access point, and what you measure counts first.
 - Solar, battery and backup power: panels, battery, generator and the circuits that stay on, entered from data sheets, with what follows from them, what is still open and who has to review it. Panels on the steel roofs are always named for the structural engineer.
 - A new sample, “Pinwheel courtyard home, corrected”: the first drawing with only what its review found put right. The comparison of plans ends with their order by measured goals (steel, cost, services, living in it), and says where the estimates are too wide to tell. The versions of the R3 home are in docs/PINWHEEL-R3-VARIANTS.md.
@@ -370,6 +371,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- A roof over the courtyard is no longer counted as original steel when the containers keep their roofs, and insulation boards on top of original roofs are said to need a covering and not left out in silence.
 - A range, dryer or water heater gets its 240 V outlet also when an ordinary outlet you placed stands close to where it goes; it was left out before, and nothing was offered for it.
 - No outlet or other wall device is laid out on a corner post of a container any more (7 in the 54 samples were). One that is drawn there can be moved off it from the finding.
 - The count of work without a price is the same everywhere: land and furniture, left out on purpose, are no longer counted in one place and not in the other.

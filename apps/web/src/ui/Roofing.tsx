@@ -159,6 +159,18 @@ export function RoofingSection() {
           const id = pl.part.containerId;
           const o = rf.roofs[id] ?? {};
           const saveO = (more: Partial<typeof o>) => run(setRoofOverride(id, patch(o, more)));
+          const keep = (
+            <label>
+              <input type="checkbox" data-keep={id} checked={!!o.keep} onChange={(e) => saveO({ keep: e.target.checked ? true : undefined })} /> Keep the original steel roof here
+            </label>
+          );
+          if (o.keep)
+            return (
+              <div key={id} data-kept={id}>
+                <FactoryRow name={name(id)} area={formatArea(pl.part.planMm2, u)} id={id} value={rf.surveys?.[id]} onSave={(v) => run(setRoofSurvey(id, v))} />
+                {keep}
+              </div>
+            );
           return (
             <div key={id} className="row" data-container={id}>
               <span>
@@ -168,7 +180,7 @@ export function RoofingSection() {
               {(pl.config === 'flat' || pl.config === 'shed') && (
                 <Sel label="Drains to" value={o.low} options={ROOF_LOW_SIDES} labels={ROOF_SIDE_LABELS} blank={`auto: ${pl.low ? ROOF_SIDE_LABELS[pl.low] : '?'}`} onSave={(v) => saveO({ low: v })} />
               )}{' '}
-              <Num label="Pitch" unit="in / 12" value={o.pitchIn12} max={24} width={44} onSave={(v) => saveO({ pitchIn12: v })} />
+              <Num label="Pitch" unit="in / 12" value={o.pitchIn12} max={24} width={44} onSave={(v) => saveO({ pitchIn12: v })} /> {keep}
               {pl.config === 'custom' && (
                 <>
                   {' '}

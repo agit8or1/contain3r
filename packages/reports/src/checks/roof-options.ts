@@ -40,8 +40,8 @@ export const ROOF_NOT_HERE = 'Hip roofs, planted roofs, roof decks, canopies ove
 export function withRoofKind(d: Design, id: RoofKindId): RoofingDesign {
   const k: Kind = ROOF_KINDS[id];
   const base = d.roofing ?? (k.system === 'factory' ? factoryRoofing() : starterRoofing());
-  // one container's own shape was for the roof it had
-  const roofs = Object.fromEntries(Object.entries(base.roofs).map(([c, { config: _c, ...o }]) => { void _c; return [c, o] as const; }).filter(([, o]) => Object.keys(o).length));
+  // one container's own shape was for the roof it had, and a kind chosen here is for all of them
+  const roofs = Object.fromEntries(Object.entries(base.roofs).map(([c, { config: _c, keep: _k, ...o }]) => { void _c; void _k; return [c, o] as const; }).filter(([, o]) => Object.keys(o).length));
   const gutters = base.gutters ?? (k.system === 'factory' || k.system === 'container-upgrade' ? undefined : { enabled: true });
   return { ...base, system: k.system, config: k.config, roofs, ...(gutters ? { gutters } : {}) };
 }
@@ -90,7 +90,7 @@ export function roofOptions(d: Design): RoofOptions | null {
       const more = { cents: c.totalCents - base.totalCents, lowCents: c.lowCents - base.lowCents, highCents: c.highCents - base.highCents };
       return {
         id,
-        chosen: !!d.roofing && d.roofing.system === kind.system && (kind.config === 'flat' || d.roofing.config === kind.config),
+        chosen: !!d.roofing && d.roofing.system === kind.system && (kind.config === 'flat' || d.roofing.config === kind.config) && (kind.system === 'factory' || !Object.values(d.roofing.roofs).some((r) => r.keep)),
         more: id === 'factory' || more.cents ? more : null,
         // what the averages on record leave out by their own words; paint and cladding have their own line in the estimate
         open: [...c.excluded.filter((x) => x.label === FRAME).map((x) => x.label), ...(kind.system === 'factory' || kind.system === 'container-upgrade' ? ['repair of the original roofs'] : []), ...(joints && (kind.system === 'factory' || kind.system === 'container-upgrade') ? ['covers over the joints between them'] : []), ...(id === 'membrane' ? ['the insulation boards'] : kind.system === 'standing-seam' ? ['the frame or deck under the panels'] : [])],

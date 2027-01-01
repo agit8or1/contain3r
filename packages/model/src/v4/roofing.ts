@@ -87,6 +87,8 @@ export type Overflow = (typeof OVERFLOWS)[number];
 
 /** Changes for one container's roof (keyed by container id). */
 export interface RoofOverride {
+  /** this container keeps its original steel roof although the home gets another: nothing new is counted on it */
+  keep?: true;
   config?: RoofConfig;
   /** flat or shed: the side it drains to (default: chosen from the edges, see roofing.ts in the engine) */
   low?: RoofLowSide;
@@ -96,6 +98,9 @@ export interface RoofOverride {
   customEaveFt?: number;
   customRakeFt?: number;
 }
+
+/** Whether a container keeps its original steel roof: the whole home does, or this one is left out of the new roof. */
+export const keepsRoof = (rf: Pick<RoofingDesign, 'system' | 'roofs'>, containerId: string): boolean => rf.system === 'factory' || rf.roofs[containerId]?.keep === true;
 
 export interface RoofOpening {
   id: string;
@@ -179,6 +184,7 @@ const int = (min: number, max: number) => z.number().check(z.int(), z.gte(min), 
 export const ROOFING_LIMITS = { openings: 200, roofs: 2000 } as const;
 
 const overrideSchema = z.object({
+  keep: z.optional(z.literal(true)),
   config: z.optional(z.enum(ROOF_CONFIGS)),
   low: z.optional(z.enum(ROOF_LOW_SIDES)),
   pitchIn12: z.optional(nonneg(24)),

@@ -5,7 +5,8 @@ The text of the directive is in `docs/requirements/MASTER-DIRECTIVE-R3-2027-01-0
 
 Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its state comes from the reading of the code for that directive and has not been checked again against the R3 drawings. A section is "Complete and tested" only when every point of it works and is tested.
 
-- Implemented but incomplete: 100
+- Implemented but incomplete: 99
+- Implemented and verified: 1
 
 | Section | Title | Status | Changed under this directive |
 |---|---|---|---|
@@ -106,7 +107,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [95](#section-95) | Performance and reliability | Implemented but incomplete |  |
 | [96](#section-96) | Automated regression testing | Implemented but incomplete |  |
 | [97](#section-97) | Automated visual pdf testing | Implemented but incomplete |  |
-| [98](#section-98) | Required roof regression tests | Implemented but incomplete | yes |
+| [98](#section-98) | Required roof regression tests | Implemented and verified | yes |
 | [99](#section-99) | Required pinwheel reference variants | Implemented but incomplete | yes |
 | [100](#section-100) | Final acceptance and delivery | Implemented but incomplete |  |
 
@@ -1276,14 +1277,14 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 ## Section 98
 
-**Required roof regression tests** (requirement: line 3873 of the directive). Status: **Implemented but incomplete**.
+**Required roof regression tests** (requirement: line 3873 of the directive). Status: **Implemented and verified**.
 
-- Existing: see section 11 of the directive of 2026-12-31 (roof design)
-- Missing, and remaining limits: 4, 5, 10 to 17: coating, seams, insulation outside, shed, gable, canopy, covered courtyard, roof deck, solar, mixed roofs
-- Changes: Configurations 1, 2, 3, 6, 7, 8, 9 and 18 are tested
-- Files changed: none
+- Existing: roof systems, surveys, courtyards covered or open, decks, canopies
+- Missing, and remaining limits: 
+- Changes: All eighteen configurations in one table, each held to the same rules: a choice is recognized, nothing new is priced on a roof that stays, one roof area in survey and quantities, unknown drainage not drawn, free edges recognized, seams counted, engineering named. Found and fixed by it: a roof over the courtyard was counted as original steel; insulation boards on original roofs were silently left out
+- Files changed: `packages/engine/src/roofing.ts`, `packages/model/src/v4/roofing.ts`
 - Depends on: wind uplift design, manufacturer details
-- Tests added: `packages/reports/test/factory-roof.test.ts`, `tests/e2e/factory-roof.spec.ts`
+- Tests added: `packages/reports/test/roof-configurations.test.ts`, `packages/reports/test/factory-roof.test.ts`, `tests/e2e/factory-roof.spec.ts`
 - Tests there before: engine/test/roofing.test.ts, reports/test/roof-costs.test.ts, editor-core/test/roofing.test.ts
 
 ## Section 99

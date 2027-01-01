@@ -1397,13 +1397,17 @@
    "section": 98,
    "title": "Required roof regression tests",
    "line": 3873,
-   "status": "Implemented but incomplete",
-   "existing": "see section 11 of the directive of 2026-12-31 (roof design)",
-   "missing": "4, 5, 10 to 17: coating, seams, insulation outside, shed, gable, canopy, covered courtyard, roof deck, solar, mixed roofs",
-   "changes": "Configurations 1, 2, 3, 6, 7, 8, 9 and 18 are tested",
-   "files": [],
+   "status": "Implemented and verified",
+   "existing": "roof systems, surveys, courtyards covered or open, decks, canopies",
+   "missing": "",
+   "changes": "All eighteen configurations in one table, each held to the same rules: a choice is recognized, nothing new is priced on a roof that stays, one roof area in survey and quantities, unknown drainage not drawn, free edges recognized, seams counted, engineering named. Found and fixed by it: a roof over the courtyard was counted as original steel; insulation boards on original roofs were silently left out",
+   "files": [
+    "packages/engine/src/roofing.ts",
+    "packages/model/src/v4/roofing.ts"
+   ],
    "dependencies": "wind uplift design, manufacturer details",
    "testsAdded": [
+    "packages/reports/test/roof-configurations.test.ts",
     "packages/reports/test/factory-roof.test.ts",
     "tests/e2e/factory-roof.spec.ts"
    ],
