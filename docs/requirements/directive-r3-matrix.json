@@ -20,8 +20,8 @@
    "line": 141,
    "status": "Implemented but incomplete",
    "existing": "see section 36 of the directive of 2026-12-31 (regression fixtures)",
-   "missing": "of the R3 list still to go through: the penetration groups, General Outlets 5, circuits over container lines, cost counts 19 and 17; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture",
-   "changes": "The R3 plans were made again from the same home and compared. Mended: floor totals, roof areas, bathroom count, doubled sentence about the desks, drain schedule, drains that got narrower, dishwasher drain, correction for the door D14",
+   "missing": "of the R3 list still to go through: water-heater fuel, HVAC coverage, kitchen triangle and theater rows; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture",
+   "changes": "The R3 plans were made again from the same home and compared. Mended: floor totals, roof areas, bathroom count, doubled sentence about the desks, drain schedule, drains that got narrower, dishwasher drain, correction for the door D14. Also: outlets keep off corner posts (General Outlets 5), circuits between containers by place, one count of the work without a price",
    "files": [],
    "dependencies": "none",
    "testsAdded": [
@@ -659,11 +659,17 @@
    "line": 1949,
    "status": "Implemented but incomplete",
    "existing": "see section 14 of the directive of 2026-12-31 (electrical generation); see section 15 of the directive of 2026-12-31 (unified penetration register)",
-   "missing": "panel alternatives; cameras; generator, solar, battery, EV readiness; cable against studs, pipes and rails (the plans say untested); one register with an ID per hole, surface, position, elevation, sleeve, fire, inspection; consolidation; synchronization with drawings and `planCost`; passages are counts, not places",
-   "changes": "",
-   "files": [],
+   "missing": "the router does not lead circuits together on its own; studs, pipes and rails along the way are not checked; panel alternatives",
+   "changes": "A register of every crossing by trade stands in the plans since build 105 (packages/engine/src/passage-register.ts). New: the places where cables and ducts go from one container into the next, each with its mark, containers, place along the joint, width, what steel stands there, the runs in it and a corner post nearby; circuits that go over open ground between two buildings are named apart",
+   "files": [
+    "packages/engine/src/joint-crossings.ts",
+    "packages/engine/src/passage-register.ts",
+    "packages/reports/src/construction.ts"
+   ],
    "dependencies": "equipment ratings, adopted local code, utility data; engineer/trade approval, firestop listings",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/passage-register.test.ts"
+   ],
    "testsExisting": "engine/test/electrical.test.ts, wiring.test.ts, reports/test/electrical-corrections.test.ts; reports/test/passages.test.ts, engine/test/shell-others.test.ts"
   },
   {
@@ -902,11 +908,17 @@
    "line": 2576,
    "status": "Implemented but incomplete",
    "existing": "see section 15 of the directive of 2026-12-31 (unified penetration register)",
-   "missing": "one register with an ID per hole, surface, position, elevation, sleeve, fire, inspection; consolidation; synchronization with drawings and `planCost`; passages are counts, not places",
-   "changes": "",
-   "files": [],
+   "missing": "per crossing: sleeve, fire stopping, installation and inspection state as entries; pipes and ducts between floors; crossings drawn on a plan from the register",
+   "changes": "A register of every crossing by trade stands in the plans since build 105 (packages/engine/src/passage-register.ts). New: the places where cables and ducts go from one container into the next, each with its mark, containers, place along the joint, width, what steel stands there, the runs in it and a corner post nearby; circuits that go over open ground between two buildings are named apart",
+   "files": [
+    "packages/engine/src/joint-crossings.ts",
+    "packages/engine/src/passage-register.ts",
+    "packages/reports/src/construction.ts"
+   ],
    "dependencies": "engineer/trade approval, firestop listings",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/passage-register.test.ts"
+   ],
    "testsExisting": "reports/test/passages.test.ts, engine/test/shell-others.test.ts"
   },
   {

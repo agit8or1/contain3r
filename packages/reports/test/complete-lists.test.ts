@@ -94,7 +94,9 @@ describe('water and drains', () => {
     expect(p.noHeater).toBe(false);
     // one that stands right over the stack drains straight into it, without a pipe along the floor
     const overStack = (at: { x: number; y: number }) => Math.hypot(at.x - p.stack!.x, at.y - p.stack!.y) < 1;
-    for (const f of p.fixtures) if (f.drainIn) expect(overStack(f.at) || p.runs.some((r) => r.system === 'drain' && r.fixture === f.mark), `${f.mark} ${f.label}`).toBe(true);
+    // a dishwasher empties into the kitchen sink on its floor
+    const intoSink = (f: (typeof p.fixtures)[number]) => f.type === 'dishwasher' && p.fixtures.some((x) => x.levelId === f.levelId && /^sink(?!Laundry|Utility)/.test(x.type));
+    for (const f of p.fixtures) if (f.drainIn) expect(intoSink(f) || overStack(f.at) || p.runs.some((r) => r.system === 'drain' && r.fixture === f.mark), `${f.mark} ${f.label}`).toBe(true);
     for (const s of ['cold', 'hot', 'drain'] as const) expect(p.pipe.filter((x) => x.system === s).reduce((n, x) => n + x.lengthMm, 0), s).toBeGreaterThan(0);
     const kinds = new Set(p.fittings.map((x) => x.kind));
     for (const k of ['stop', 'trap', 'mainValve', 'closetFlange'] as const) expect(kinds.has(k), k).toBe(true);

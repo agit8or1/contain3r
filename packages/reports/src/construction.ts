@@ -18,6 +18,8 @@ import {
   crossingPlace,
   passageList,
   passageRegister,
+  jointCrossings,
+  overOpenGround,
   CHECKLIST_PHASES,
   TASK_STATUS_LABELS,
   computeTakeoffV2,
@@ -51,11 +53,13 @@ import {
   formatLength,
   type AlternativeDesign,
   type CostCategory,
+  type ContainerEntity,
   type Design,
   type StructureDesign,
   ATTACHMENT_POLICIES,
   ATTACHMENT_RULES,
 } from '@contain3r/model/v4';
+import { containerRect } from '@contain3r/geometry';
 import type { Cell, Column, ReportDoc, Section, Table } from './doc.js';
 
 const SUPPORT_WORDS = { verified: 'documented', failed: 'FAILED', unverified: 'not verified', 'not-applicable': '' } as const;
@@ -297,6 +301,30 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       table: {
         columns: [col('m', 'Mark', 9), col('s', 'Service', 23), col('o', 'For', 23), col('c', 'Container', 9), col('t', 'Through', 10), col('p', 'Place', 29), col('h', 'Height', 8), col('d', 'Pipe', 7), col('n', 'Near, or may share with', 28)],
         rows: crossings.map((x): Cell[] => [x.mark, CROSSING_SERVICES[x.service], x.of, (x.containerId && marks.get(x.containerId)) ?? '—', x.side ? CROSSING_SIDES[x.side] : x.through, place(x), x.through === 'floor' ? '—' : x.heightMm === null ? 'open' : len(x.heightMm), x.pipeIn === null ? 'open' : `${x.pipeIn} in`, [...x.near, ...(x.shares.length ? [`shares with ${x.shares.join(', ')}`] : [])].join('; ')]),
+      },
+    });
+  }
+  const joints = holes ? jointCrossings(doc) : [];
+  const apart = holes ? overOpenGround(doc) : [];
+  if (joints.length) {
+    const len = (mm: number) => crossingPlace(mm, doc);
+    const marks = designSnapshot(doc).marks.containers;
+    const circuitsIn = new Set(joints.flatMap((x) => x.circuits)).size;
+    sub('Cables and ducts from one container into the next, by place', {
+      paragraphs: [
+        `${joints.length === 1 ? '1 place' : `${joints.length} places`}, for ${circuitsIn === 1 ? '1 circuit' : `${circuitsIn} circuits`}${joints.some((x) => x.air.length) ? ' and the ducts or lines of the units named' : ''}. What comes through within ${len(CROSSING_NEAR.shareMm)} is one place. The routes are a sketch from the panel to the nearest device and on: an electrician who leads the cables together needs fewer places.`,
+        'No hole is in the design by this list. The structural engineer agrees to each place before steel is drilled; every sleeve has smooth edges, and is sealed against water, air and rust. Fire protection where a rule asks for it is for the building department.',
+        ...(apart.length ? [`Not at a joint: ${apart.join(', ')}. ${apart.length === 1 ? 'It goes' : 'They go'} from one building to another over open ground, where the sketch is no route: the electrician plans a cable in the ground or another protected way, or a panel in the other building.`] : []),
+      ],
+      table: {
+        columns: [col('m', 'Mark', 7), col('c', 'Between', 11), col('p', 'Along the joint', 24), col('w', 'Wide', 8), col('s', 'What stands there', 26), col('n', 'Runs', 46), col('x', 'Near', 20)],
+        rows: joints.map((x): Cell[] => {
+          const c = doc.entities[x.between[0]] as ContainerEntity;
+          const r = containerRect(c);
+          const names = x.between.map((id) => marks.get(id) ?? '?');
+          const north = Math.abs(x.at.x - r.minX) < 100 || Math.abs(x.at.x - r.maxX) < 100;
+          return [x.mark, names.join(' and '), `${len(north ? x.at.y - r.minY : x.at.x - r.minX)} from ${north ? 'north' : 'west'} of ${names[0]}`, x.widthMm < 25 ? 'one run' : len(x.widthMm), { sides: 'both steel sides', beam: 'side taken out: past the beam over it', 'over-opening': 'an opening: the steel over it' }[x.steel], [...x.circuits, ...x.air].join(', '), x.postMm < CROSSING_NEAR.cornerMm ? 'a corner post: keep off it' : ''];
+        }),
       },
     });
   }

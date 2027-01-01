@@ -17,6 +17,7 @@ export * from './shell-others.js';
 export * from './control-layers.js';
 export * from './passages.js';
 export * from './passage-register.js';
+export * from './joint-crossings.js';
 export * from './acoustics.js';
 export * from './backing.js';
 export * from './closing.js';

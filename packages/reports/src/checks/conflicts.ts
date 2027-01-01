@@ -4,7 +4,7 @@
  * pipes and ducts are schematic, so what is found on them is a warning to settle, not a clash of
  * built parts. An empty list means none of these tests found anything, not that there is none.
  */
-import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, wireCrossings, wiringRuns, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
+import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, supportPlan, wireCrossings, jointCrossings, wiringRuns, type PipeRun, type PlumbingPlan } from '@contain3r/engine';
 import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, formatLength, resolveDoor, splitAtSteel, systemFor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
@@ -325,7 +325,8 @@ export function conflicts(d: Design): Conflict[] {
   for (const l of d.levels) {
     const w = wireCrossings(d, l.id, wires);
     const of = (names: readonly string[]) => high(wires.filter((r) => r.levelId === l.id && names.includes(r.circuit)));
-    if (w.between.length) say({ paths: of(w.between), on: 'ES', severity: 'note', kind: 'Wiring and steel walls', ids: w.containers, levelId: l.id, at: wires.find((r) => r.circuit === w.between[0] && r.levelId === l.id)!.pts[0]!, text: `As sketched, ${w.between.length === 1 ? '1 circuit runs' : `${w.between.length} circuits run`} from one container into another, through their steel side walls or past the beam where a wall was removed.`, need: 'Where the cables go through, and that no hole is made in a beam, rail or post the engineer has not agreed to', fix: 'Take them through together at few places the engineer agrees to, in sleeves or bushings without sharp edges, sealed against water and draughts.' });
+    const places = w.between.length ? jointCrossings(d, wires).filter((x) => x.levelId === l.id && x.circuits.length).length : 0;
+    if (w.between.length) say({ paths: of(w.between), on: 'ES', severity: 'note', kind: 'Wiring and steel walls', ids: w.containers, levelId: l.id, at: wires.find((r) => r.circuit === w.between[0] && r.levelId === l.id)!.pts[0]!, text: `As sketched, ${w.between.length === 1 ? '1 circuit runs' : `${w.between.length} circuits run`} from one container into another, through their steel side walls or past the beam where a wall was removed${places ? `: ${places === 1 ? '1 place' : `${places} places`}, listed in the construction plans` : ''}.`, need: 'Where the cables go through, and that no hole is made in a beam, rail or post the engineer has not agreed to', fix: 'Take them through together at few places the engineer agrees to, in sleeves or bushings without sharp edges, sealed against water and draughts.' });
     const names = [...new Set(w.posts.map((x) => x.circuit))];
     if (names.length) say({ paths: of(names), on: 'ES', severity: 'note', kind: 'Wiring and corner post', ids: [...new Set([...w.posts.flatMap((x) => x.devices), ...w.posts.map((x) => x.containerId)])], levelId: l.id, at: w.posts[0]!.at, text: `The sketched cable of ${names.join(', ')} meets a corner post, which carries the container and is not drilled.${w.posts.some((x) => x.devices.length) ? ' A device is drawn on the post itself.' : ''}`, need: 'A way around the post', fix: w.posts.some((x) => x.devices.length) ? 'Move the device along the wall, off the post.' : 'The electrician leads the cable past the post, inside the finished wall or ceiling.' });
   }

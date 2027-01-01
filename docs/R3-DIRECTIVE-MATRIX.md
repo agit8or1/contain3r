@@ -57,7 +57,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [44](#section-44) | Accessibility and aging in place | Implemented but incomplete |  |
 | [45](#section-45) | Furniture library and visual quality | Implemented but incomplete |  |
 | [46](#section-46) | Electrical system coordination | Implemented but incomplete |  |
-| [47](#section-47) | Electrical routing and steel penetrations | Implemented but incomplete |  |
+| [47](#section-47) | Electrical routing and steel penetrations | Implemented but incomplete | yes |
 | [48](#section-48) | Lighting and switch planning | Implemented but incomplete |  |
 | [49](#section-49) | Low-voltage and technology | Not yet read for this directive |  |
 | [50](#section-50) | Plumbing system reconciliation | Implemented but incomplete | yes |
@@ -75,7 +75,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [62](#section-62) | Code screening result states | Implemented but incomplete |  |
 | [63](#section-63) | Region and environmental design data | Implemented but incomplete |  |
 | [64](#section-64) | Cross-trade clash detection | Implemented but incomplete |  |
-| [65](#section-65) | Penetration register | Implemented but incomplete |  |
+| [65](#section-65) | Penetration register | Implemented but incomplete | yes |
 | [66](#section-66) | Professional architectural drawing engine | Implemented but incomplete |  |
 | [67](#section-67) | Separate drawing sheets | Implemented but incomplete |  |
 | [68](#section-68) | Automatic drawing scale and sheet layout | Implemented but incomplete |  |
@@ -129,8 +129,8 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **R3 reference document regression audit** (requirement: line 141 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 36 of the directive of 2026-12-31 (regression fixtures)
-- Missing, and remaining limits: of the R3 list still to go through: the penetration groups, General Outlets 5, circuits over container lines, cost counts 19 and 17; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture
-- Changes: The R3 plans were made again from the same home and compared. Mended: floor totals, roof areas, bathroom count, doubled sentence about the desks, drain schedule, drains that got narrower, dishwasher drain, correction for the door D14
+- Missing, and remaining limits: of the R3 list still to go through: water-heater fuel, HVAC coverage, kitchen triangle and theater rows; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture
+- Changes: The R3 plans were made again from the same home and compared. Mended: floor totals, roof areas, bathroom count, doubled sentence about the desks, drain schedule, drains that got narrower, dishwasher drain, correction for the door D14. Also: outlets keep off corner posts (General Outlets 5), circuits between containers by place, one count of the work without a price
 - Files changed: none
 - Depends on: none
 - Tests added: `packages/reports/test/r3-faults.test.ts`
@@ -669,11 +669,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Electrical routing and steel penetrations** (requirement: line 1949 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 14 of the directive of 2026-12-31 (electrical generation); see section 15 of the directive of 2026-12-31 (unified penetration register)
-- Missing, and remaining limits: panel alternatives; cameras; generator, solar, battery, EV readiness; cable against studs, pipes and rails (the plans say untested); one register with an ID per hole, surface, position, elevation, sleeve, fire, inspection; consolidation; synchronization with drawings and `planCost`; passages are counts, not places
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: the router does not lead circuits together on its own; studs, pipes and rails along the way are not checked; panel alternatives
+- Changes: A register of every crossing by trade stands in the plans since build 105 (packages/engine/src/passage-register.ts). New: the places where cables and ducts go from one container into the next, each with its mark, containers, place along the joint, width, what steel stands there, the runs in it and a corner post nearby; circuits that go over open ground between two buildings are named apart
+- Files changed: `packages/engine/src/joint-crossings.ts`, `packages/engine/src/passage-register.ts`, `packages/reports/src/construction.ts`
 - Depends on: equipment ratings, adopted local code, utility data; engineer/trade approval, firestop listings
-- Tests added: none
+- Tests added: `packages/reports/test/passage-register.test.ts`
 - Tests there before: engine/test/electrical.test.ts, wiring.test.ts, reports/test/electrical-corrections.test.ts; reports/test/passages.test.ts, engine/test/shell-others.test.ts
 
 ## Section 48
@@ -885,11 +885,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Penetration register** (requirement: line 2576 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 15 of the directive of 2026-12-31 (unified penetration register)
-- Missing, and remaining limits: one register with an ID per hole, surface, position, elevation, sleeve, fire, inspection; consolidation; synchronization with drawings and `planCost`; passages are counts, not places
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: per crossing: sleeve, fire stopping, installation and inspection state as entries; pipes and ducts between floors; crossings drawn on a plan from the register
+- Changes: A register of every crossing by trade stands in the plans since build 105 (packages/engine/src/passage-register.ts). New: the places where cables and ducts go from one container into the next, each with its mark, containers, place along the joint, width, what steel stands there, the runs in it and a corner post nearby; circuits that go over open ground between two buildings are named apart
+- Files changed: `packages/engine/src/joint-crossings.ts`, `packages/engine/src/passage-register.ts`, `packages/reports/src/construction.ts`
 - Depends on: engineer/trade approval, firestop listings
-- Tests added: none
+- Tests added: `packages/reports/test/passage-register.test.ts`
 - Tests there before: reports/test/passages.test.ts, engine/test/shell-others.test.ts
 
 ## Section 66
