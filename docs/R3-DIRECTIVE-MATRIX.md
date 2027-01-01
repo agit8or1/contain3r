@@ -30,7 +30,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [17](#section-17) | Roof configuration wizard | Implemented but incomplete |  |
 | [18](#section-18) | Factory roof condition and performance | Implemented but incomplete | yes |
 | [19](#section-19) | Roof drainage and water flow | Implemented but incomplete | yes |
-| [20](#section-20) | Inter-container roof connections | Implemented but incomplete |  |
+| [20](#section-20) | Inter-container roof connections | Implemented but incomplete | yes |
 | [21](#section-21) | Roof loads and modifications | Implemented but incomplete |  |
 | [22](#section-22) | Courtyard and enclosed exterior drainage | Implemented but incomplete | yes |
 | [23](#section-23) | Three-dimensional water management | Implemented but incomplete |  |
@@ -345,11 +345,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Inter-container roof connections** (requirement: line 966 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 45 of the directive of 2026-12-31 (container joints)
-- Missing, and remaining limits: persistent joint objects with ID and status; end-to-end, offset, L, T and connector classes; gap, elevation, connection, insulation, trim, drainage, maintenance and movement data per joint
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: a record per joint (measured gap, chosen detail, approval, inspection access); marks of the joints on the roof plan; transition to conventional framing; a price (no rate is on record: named as not priced)
+- Changes: A schedule of every joint between the container roofs, whatever roof is chosen: side by side, end to end, end against side, roof against the wall of a taller or upper container; length, step, ends not in line, whether rain runs to it, whether it ends at a courtyard, and what was entered to close it. Points where three or more containers meet are named. Ids stay when something else moves
+- Files changed: `packages/engine/src/roof-joints.ts`, `packages/reports/src/roofsheet.ts`
 - Depends on: joint and connection details from the engineer
-- Tests added: none
+- Tests added: `packages/reports/test/roof-joints.test.ts`
 - Tests there before: geometry/test/joints.test.ts, engine/test/weatherproofing.test.ts
 
 ## Section 21

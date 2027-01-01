@@ -83,7 +83,7 @@ import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
-import { ROOF_NOTICE, roofPart, roofSection, courtyardSection } from './roofsheet.js';
+import { ROOF_NOTICE, roofPart, roofSection, roofJointSection, courtyardSection } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
 import { exportState, stateLines, stateSections, stateSummary, type ExportState } from './checks/export-state.js';
@@ -983,6 +983,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   }
   if (parts.has('foundation') && containers.length) foundation();
   if (parts.has('roof') && containers.length) sections.push({ ...roofSection(d, cNo, len, BUILD_PLAN_PARTS.roof), figures: [...figuresOf('roof', compose({ parts: [roofPart(d, cNo, snap.courtyards)], readable: 2 * EASY, notice: ROOF_NOTICE, number: (n) => `A-${151 + n}`, title: () => 'Roof plan', foot: northFoot() }))] });
+  const seams = parts.has('roof') ? roofJointSection(d, cNo, len) : null;
+  if (seams) sections.push(seams);
   const rain = parts.has('roof') ? courtyardSection(d, len) : null;
   if (rain) sections.push(rain);
   if (parts.has('elevations') && containers.length)

@@ -289,11 +289,16 @@
    "line": 966,
    "status": "Implemented but incomplete",
    "existing": "see section 45 of the directive of 2026-12-31 (container joints)",
-   "missing": "persistent joint objects with ID and status; end-to-end, offset, L, T and connector classes; gap, elevation, connection, insulation, trim, drainage, maintenance and movement data per joint",
-   "changes": "",
-   "files": [],
+   "missing": "a record per joint (measured gap, chosen detail, approval, inspection access); marks of the joints on the roof plan; transition to conventional framing; a price (no rate is on record: named as not priced)",
+   "changes": "A schedule of every joint between the container roofs, whatever roof is chosen: side by side, end to end, end against side, roof against the wall of a taller or upper container; length, step, ends not in line, whether rain runs to it, whether it ends at a courtyard, and what was entered to close it. Points where three or more containers meet are named. Ids stay when something else moves",
+   "files": [
+    "packages/engine/src/roof-joints.ts",
+    "packages/reports/src/roofsheet.ts"
+   ],
    "dependencies": "joint and connection details from the engineer",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/roof-joints.test.ts"
+   ],
    "testsExisting": "geometry/test/joints.test.ts, engine/test/weatherproofing.test.ts"
   },
   {

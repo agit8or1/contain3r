@@ -3,7 +3,7 @@
  * them. Without a roofing design it shows the containers' own roofs and says that nothing about
  * their drainage is designed: no slope is assumed.
  */
-import { courtyardWater, stormRows, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
+import { courtyardWater, stormRows, roofJoints, steelMoves, ROOF_JOINT_KINDS, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
 import { FACTORY_CONDITION_LABELS, FACTORY_WATER_LABELS, ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 import { atOne, dimensionString, type Part, type Prim } from '@contain3r/render2d';
@@ -131,6 +131,32 @@ export function courtyardSection(d: Design, len: (mm: number) => string): Sectio
         `CY${n + 1}`, `${r.rainIn} in`, gal(r.skyGal), r.roofGal === null ? 'Not known' : r.roofGal ? gal(r.roofGal) : 'None as drawn', `${r.roofGal === null ? 'at least ' : ''}${len(r.depthIn * 25.4)}`,
         !y.doors.length ? 'No door opens onto it' : r.overSills === null ? 'Height of the sills not entered' : r.overSills ? 'Above the sills' : r.roofGal === null ? 'Below the sills without roof water' : 'Below the sills',
       ])),
+    },
+  };
+}
+
+/** The joints between the steel roofs themselves: they are there whatever lies on top, and most of all when nothing does. */
+export function roofJointSection(d: Design, marks: ReadonlyMap<string, string>, len: (mm: number) => string): Section | null {
+  const { joints, corners } = roofJoints(d);
+  if (!joints.length) return null;
+  const c = (id: string) => marks.get(id) ?? '?';
+  const bare = joints.filter((j) => !j.closed);
+  const total = joints.filter((j) => j.kind !== 'wall').reduce((n, j) => n + j.lengthMm, 0);
+  return {
+    heading: 'Joints between the container roofs',
+    level: 2,
+    paragraphs: [
+      `${joints.length === 1 ? '1 joint' : `${joints.length} joints`}, ${len(total)} between roofs of one height. Two roofs that touch on the drawing are two roofs: nothing makes them one tight roof until a detail does. ${bare.length ? `For ${bare.length === joints.length ? 'none of them' : `${bare.length} of them no material`} ${bare.length === joints.length ? 'is a material' : 'is'} entered under Weatherproofing.` : 'What closes each is as entered; no joint here is an approved detail.'}`,
+      `How wide each joint is, is only known when the containers stand: measure it then. Steel 40 ft long grows or shrinks about ${d.units === 'metric' ? `${Math.round(steelMoves(12192))} mm` : `${(steelMoves(12192) / 25.4).toFixed(1)} in`} when it gets 100 °F warmer or colder, so a joint has to let it move. Joint covers, flashing, membrane strips and drainage channels are kinds to talk over with the roofer; whether they get on with the coating and the steel is for their makers to say.`,
+      ...(corners.length ? [`${corners.length === 1 ? 'At 1 point' : `At ${corners.length} points`} three or more containers meet (${corners.map((q) => q.containers.map(c).join(', ')).join('; ')}): strips cross there, and a leak is most likely.`] : []),
+    ],
+    table: {
+      columns: [col('m', 'Mark', 7), col('b', 'Between', 12), col('k', 'How they meet', 26), col('l', 'Length', 12), col('s', 'Step', 10), col('w', 'Rain', 28), col('c', 'What closes it', 34)],
+      rows: joints.map((j) => [
+        j.mark, `${c(j.between[0])} and ${c(j.between[1])}`, `${ROOF_JOINT_KINDS[j.kind]}${j.offset ? ', ends not in line' : ''}`, len(j.lengthMm), j.stepMm ? `${len(j.stepMm)} up` : 'none',
+        `${j.takesWater === null ? 'Not known which way the roofs drain' : j.takesWater ? 'Runs to this joint' : 'Runs away from it'}${j.atCourtyard ? '; ends at the courtyard' : ''}`,
+        j.closed ? `${j.closed[0]!.toUpperCase()}${j.closed.slice(1)}` : 'Nothing entered',
+      ]),
     },
   };
 }
