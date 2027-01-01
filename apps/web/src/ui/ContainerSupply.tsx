@@ -35,8 +35,8 @@ export function ContainerSupplySection() {
     save(Object.keys(next).length ? { ...o, [group]: next } : without(o, group));
   };
   const field = (label: string, now: number | undefined, set: (cents: number | undefined) => void) => (
-    <label className="line" key={`${kind}|${label}`}>
-      <span>{label}</span> ${' '}
+    <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '4px 0' }} key={`${kind}|${label}`}>
+      <span style={{ flex: 1 }}>{label}</span>$
       <input
         type="number"
         min={0}
