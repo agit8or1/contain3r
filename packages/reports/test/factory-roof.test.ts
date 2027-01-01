@@ -31,7 +31,7 @@ describe('original factory roofs kept (R3 directive, sections 16, 81 and 98)', (
   });
   it('no second roof is priced, and the looking over and the seams are named as not priced', () => {
     const k = kept(row(2));
-    expect(roofQuantities(k)).toEqual({ sf: 0, gutterFt: 0 });
+    expect(roofQuantities(k)).toMatchObject({ sf: 0, gutterFt: 0 });
     const e = planCost(k);
     expect(e.rows.some((r) => /^plan\.(roof|gutter)/.test(r.key))).toBe(false);
     expect(JSON.stringify(e)).toMatch(/no new roof is charged for 2 roofs/);

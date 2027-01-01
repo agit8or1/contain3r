@@ -14,7 +14,7 @@
  * specification"), never zero. A flat roof with no pitch entered is measured flat, and the warnings
  * say it may pond. Labour and equipment are priced from the quantities by the rate library.
  */
-import { counted,
+import { slopeFactor, counted,
   MEMBRANE_SYSTEMS,
   ROOF_CONFIG_LABELS,
   ROOF_OPENING_LABELS,
@@ -169,6 +169,25 @@ export function roofFacts(plan: RoofPlan, rf: RoofingDesign): RoofFacts {
     noWalls: p.edges.some((e) => e.against === 'wall') ? 0 : 1,
   };
 }
+
+/** One roof's area in its parts, sf: the same sum as AREA below, so that the estimate, the takeoff and the explanation are one number. */
+export interface RoofAreaParts {
+  plan: number;
+  openings: number;
+  overhang: number;
+  /** what the slope adds */
+  slope: number;
+  total: number;
+}
+export function roofAreaParts(f: RoofFacts, pitchIn12: number | undefined, overhangIn: number | undefined): RoofAreaParts {
+  const oh = (overhangIn ?? 0) / 12;
+  const overhang = f.openEdge * oh + f.cornerNet * oh * oh;
+  const flat = f.plan + overhang - f.openArea;
+  const total = flat * slopeFactor(pitchIn12 ?? 0);
+  return { plan: f.plan, openings: f.openArea, overhang, slope: total - flat, total };
+}
+/** feet of gutter at the edge of the overhang: what is ordered, and what is priced */
+export const gutterFeet = (g: Pick<GutterLevel, 'gutter' | 'gutterEnds'>, overhangIn: number | undefined) => g.gutter + (g.gutterEnds * (overhangIn ?? 0)) / 12;
 
 /* ------------------------------------------------------------------ assemblies */
 

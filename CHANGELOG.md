@@ -374,6 +374,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- The estimate and the takeoff take the roof covering and the gutters from one calculation, corners and ends of the overhang included. Before, the estimate had a few feet of gutter less than the material list.
 - Where no roof is chosen, the plans say so and that the original steel roofs can stay, in place of “No roofing design is entered”.
 - Schedules and findings count and name things in plain English: “10 outlets”, “3 smoke and CO alarms”, “TV stand”, “240 V”.
 - Small sheets of large homes: container names, circuit numbers and switch letters no longer lie over each other.

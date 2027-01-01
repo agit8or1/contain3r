@@ -27,7 +27,7 @@ describe('the roof covering in the estimate', () => {
     const flat = roofQuantities(two({})).sf;
     expect(roofQuantities(two({ config: 'shed', pitchIn12: 6 })).sf / flat).toBeCloseTo(Math.sqrt(1.25), 3);
     // 112 ft of edge, one foot out
-    expect(roofQuantities(two({ overhangIn: 12 })).sf - flat).toBeCloseTo(112, 0);
+    expect(roofQuantities(two({ overhangIn: 12 })).sf - flat).toBeCloseTo(116, 0) /* 112 ft of edge, and a square foot at each of the four corners */;
   });
   it('without a covering chosen the total is as it was, and the gap is named', () => {
     const c = planCost(two());

@@ -1,0 +1,695 @@
+# Cost directive of 2027-01-01: where each section stands
+
+Made by `node scripts/directive-matrix.mjs` from `docs/requirements/cost-directive-matrix.json`: change that file, not this one.
+The text of the directive is in `docs/requirements/COST-DIRECTIVE-2027-01-01.md`.
+
+Begun on 2027-01-01. Implementation, testing and verification are three separate states: open, partial or done. Verified means looked at in the finished app or plans, not only in a test. Where an entry names the R3 checklist, its text comes from there.
+
+| | Open | Partial | Done |
+|---|---|---|---|
+| implementation | 6 | 78 | 1 |
+| testing | 7 | 77 | 1 |
+| verification | 84 | 0 | 1 |
+
+| Section | Title | Implementation | Testing | Verification |
+|---|---|---|---|---|
+| 1 | Audit the existing implementation | partial | open | open |
+| 2 | Reproduce the current build 107 example | done | done | done |
+| 3 | Rebuild the cost estimation engine | partial | partial | open |
+| 4 | Eliminate double counting | open | open | open |
+| 5 | Interior finishing overhaul | open | open | open |
+| 6 | Structural steel pricing overhaul | open | open | open |
+| 7 | Container purchasing options | partial | partial | open |
+| 8 | Regional and local pricing | partial | partial | open |
+| 9 | Pricing source quality | partial | partial | open |
+| 10 | Labor estimation | open | open | open |
+| 11 | DIY and owner-builder modes | open | open | open |
+| 12 | Materials and purchasing optimization | partial | partial | open |
+| 13 | Complete project cost categories | partial | partial | open |
+| 14 | Estimate presentation and accuracy | partial | partial | open |
+| 15 | Pricing confidence and uncertainty | partial | partial | open |
+| 16 | Cost layers and construction milestones | partial | partial | open |
+| 17 | Automatic value engineering | partial | partial | open |
+| 18 | Project budget wizard | partial | partial | open |
+| 19 | Generate five genuinely different designs | partial | partial | open |
+| 20 | Smart design generation pipeline | partial | partial | open |
+| 21 | Automatic design correction | partial | partial | open |
+| 22 | Structural steel preservation | partial | partial | open |
+| 23 | Alternative structural systems | partial | partial | open |
+| 24 | Architectural layout intelligence | partial | partial | open |
+| 25 | Reference floor plan corrections | open | open | open |
+| 26 | Room size and space efficiency | partial | partial | open |
+| 27 | Furniture and real-world clearances | partial | partial | open |
+| 28 | Kitchen design intelligence | partial | partial | open |
+| 29 | Bathroom design intelligence | partial | partial | open |
+| 30 | Storage and mechanical allocation | partial | partial | open |
+| 31 | Doors and windows | partial | partial | open |
+| 32 | Accessibility and aging in place | partial | partial | open |
+| 33 | Configurable roof systems | partial | partial | open |
+| 34 | Roof geometry and quantity corrections | partial | partial | open |
+| 35 | Roof cost and lifecycle comparison | partial | partial | open |
+| 36 | Courtyard design and drainage | partial | partial | open |
+| 37 | Site and property model | partial | partial | open |
+| 38 | Delivery and crane planning | partial | partial | open |
+| 39 | Foundation intelligence | partial | partial | open |
+| 40 | Foundation and plumbing coordination | partial | partial | open |
+| 41 | Plumbing system overhaul | partial | partial | open |
+| 42 | Electrical system overhaul | partial | partial | open |
+| 43 | Low-voltage and smart home options | partial | partial | open |
+| 44 | HVAC system optimization | partial | partial | open |
+| 45 | Humidity and ventilation | partial | partial | open |
+| 46 | Building envelope and insulation | partial | partial | open |
+| 47 | Fastening and assembly validation | partial | partial | open |
+| 48 | Waterproofing and corrosion | partial | partial | open |
+| 49 | Energy performance engine | partial | partial | open |
+| 50 | Building shape and compactness | partial | partial | open |
+| 51 | Solar orientation and passive design | partial | partial | open |
+| 52 | Solar, battery and backup power | partial | partial | open |
+| 53 | Maintenance and lifecycle costs | partial | partial | open |
+| 54 | Acoustic design | partial | partial | open |
+| 55 | Fire and life safety screening | partial | partial | open |
+| 56 | Building code engine | partial | partial | open |
+| 57 | Florida-specific design profile | partial | partial | open |
+| 58 | Professional engineering workflow | partial | partial | open |
+| 59 | Unified 3D coordination and clash detection | partial | partial | open |
+| 60 | Penetration schedule | partial | partial | open |
+| 61 | Construction sequencing | partial | partial | open |
+| 62 | Project dashboard | partial | partial | open |
+| 63 | Design comparison dashboard | partial | partial | open |
+| 64 | Interactive cost explorer | partial | partial | open |
+| 65 | Bid and quote management | partial | partial | open |
+| 66 | Actual versus estimated costs | partial | partial | open |
+| 67 | Professional 2D drawings | partial | partial | open |
+| 68 | 3D visualization | partial | partial | open |
+| 69 | PDF report redesign | partial | partial | open |
+| 70 | Report consistency and terminology | partial | partial | open |
+| 71 | Design status and readiness | partial | partial | open |
+| 72 | Issue management and auto-fix center | partial | partial | open |
+| 73 | Versioning and alternative designs | partial | partial | open |
+| 74 | Export and interoperability | partial | partial | open |
+| 75 | User experience and guided workflows | partial | partial | open |
+| 76 | Single source of truth | partial | partial | open |
+| 77 | Performance and reliability | partial | partial | open |
+| 78 | Security and data protection | partial | partial | open |
+| 79 | Automated testing | partial | partial | open |
+| 80 | Required cost regression tests | partial | partial | open |
+| 81 | Reference design acceptance test | partial | partial | open |
+| 82 | Additional sample projects | partial | partial | open |
+| 83 | Documentation and GitHub | partial | partial | open |
+| 84 | Implementation order | partial | partial | open |
+| 85 | Final acceptance criteria | partial | partial | open |
+
+## 1 Audit the existing implementation
+
+- There: docs/COST-AUDIT.md: the cost code, every price source and every broad allowance
+- Missing, and remaining limits: the other engines are audited as their phase comes
+- Files: none yet
+- Tests: none yet
+
+## 2 Reproduce the current build 107 example
+
+- There: the estimate of build 107 is kept line by line as a fixture, made by the code of that build
+- Missing, and remaining limits: none known
+- Files: `packages/reports/test/fixtures/pinwheel-c-build107.json`
+- Tests: `packages/reports/test/cost-directive.test.ts`
+
+## 3 Rebuild the cost estimation engine
+
+- There: see section 78 of the R3 checklist: see section 22 of the directive of 2026-12-31 (cost estimation)
+- Missing, and remaining limits: owner-builder/contractor/hybrid scenarios, escalation, optional upgrades and owner-supplied split in the plan estimate; waste and tax only if entered
+- Files: none yet
+- Tests: none yet
+
+## 4 Eliminate double counting
+
+- There: one code for a line priced twice in the project estimate (“double”); none in the estimate of the plans
+- Missing, and remaining limits: scopes of each price, overlaps found and shown, a way to settle each
+- Files: none yet
+- Tests: none yet
+
+## 5 Interior finishing overhaul
+
+- There: the takeoff has board, paint, flooring, base, framing and insulation; the estimate ignores them and takes $40 a sq ft
+- Missing, and remaining limits: all of it
+- Files: none yet
+- Tests: none yet
+
+## 6 Structural steel pricing overhaul
+
+- There: the takeoff has cut length, panels and frame lengths; the estimate takes a price for each opening
+- Missing, and remaining limits: all of it
+- Files: none yet
+- Tests: none yet
+
+## 7 Container purchasing options
+
+- There: see section 15 of the R3 checklist: see section 40 of the directive of 2026-12-31 (used container inspection); see section 41 of the directive of 2026-12-31 (container condition and repair costs)
+- Missing, and remaining limits: per-container inspection workflow, all inspection fields, photos, measurements, reports, status, remediation allowances; one figure for each kind, not for each single container; condition findings (section on inspection) do not lead to costs; no published rates for preparation are on record
+- Files: none yet
+- Tests: none yet
+
+## 8 Regional and local pricing
+
+- There: see section 82 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
+- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
+- Files: none yet
+- Tests: none yet
+
+## 9 Pricing source quality
+
+- There: see section 82 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
+- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
+- Files: none yet
+- Tests: none yet
+
+## 10 Labor estimation
+
+- There: labour rates can be entered by trade
+- Missing, and remaining limits: hours from sourced productivity, crews, minimum charges
+- Files: none yet
+- Tests: none yet
+
+## 11 DIY and owner-builder modes
+
+- There: none
+- Missing, and remaining limits: all of it
+- Files: none yet
+- Tests: none yet
+
+## 12 Materials and purchasing optimization
+
+- There: see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
+- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
+- Files: none yet
+- Tests: none yet
+
+## 13 Complete project cost categories
+
+- There: see section 80 of the R3 checklist: see section 49 of the directive of 2026-12-31 (complete land development cost)
+- Missing, and remaining limits: land amount, closing, environmental, septic, well, architecture, security, temporary services, insurance, fencing, financing as lines; survey, clearing, grading, driveway, landscaping only lumped or unpriced; land/total-project/optional split
+- Files: none yet
+- Tests: none yet
+
+## 14 Estimate presentation and accuracy
+
+- There: see section 79 of the R3 checklist: see section 50 of the directive of 2026-12-31 (estimate confidence)
+- Missing, and remaining limits: optimistic, conservative and custom scenarios; items that rise together are named in words only
+- Files: none yet
+- Tests: none yet
+
+## 15 Pricing confidence and uncertainty
+
+- There: see section 79 of the R3 checklist: see section 50 of the directive of 2026-12-31 (estimate confidence)
+- Missing, and remaining limits: optimistic, conservative and custom scenarios; items that rise together are named in words only
+- Files: none yet
+- Tests: none yet
+
+## 16 Cost layers and construction milestones
+
+- There: see section 87 of the R3 checklist: see section 30 of the directive of 2026-12-31 (construction sequencing)
+- Missing, and remaining limits: durations, dates, Gantt, critical path, parallel-work view, trade assignment; tasks for survey, soil investigation, procurement, commissioning; documents linked per task
+- Files: none yet
+- Tests: none yet
+
+## 17 Automatic value engineering
+
+- There: see section 83 of the R3 checklist: see section 23 of the directive of 2026-12-31 (budget-aware redesign)
+- Missing, and remaining limits: savings for fewer containers, simpler roof or HVAC, finishes, less area, deferred upgrades; a stop on "within budget" while work is unpriced (defects 1, 2)
+- Files: none yet
+- Tests: none yet
+
+## 18 Project budget wizard
+
+- There: see section 83 of the R3 checklist: see section 23 of the directive of 2026-12-31 (budget-aware redesign)
+- Missing, and remaining limits: savings for fewer containers, simpler roof or HVAC, finishes, less area, deferred upgrades; a stop on "within budget" while work is unpriced (defects 1, 2)
+- Files: none yet
+- Tests: none yet
+
+## 19 Generate five genuinely different designs
+
+- There: see section 10 of the R3 checklist: see section 3 of the directive of 2026-12-31 (five meaningful design options); see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)
+- Missing, and remaining limits: profiles for duration, resale, maintenance, storm resilience, expansion and off-grid: named as not measurable, not offered; accessibility and privacy as measured by remarks; energy by outside surface only; offset, clustered, pavilion and hybrid layouts; difference by utilities or construction approach; stored optimization history; Pareto-style tradeoff view
+- Files: none yet
+- Tests: none yet
+
+## 20 Smart design generation pipeline
+
+- There: see section 32 of the R3 checklist: see section 1 of the directive of 2026-12-31 (constraint-aware design generation); see section 82 of the directive of 2026-12-31 (automatic floor plan generation from requirements)
+- Missing, and remaining limits: moisture, transport/assembly and property as ranking measures; energy is only a surface ratio; the nine issue classes are not separated as listed (no optimization-opportunity or product-specific class); conversational input, optional and excluded classes, needs for pantry, suite, area, no-drill; interpreted-requirements review; saved requirement profiles
+- Files: none yet
+- Tests: none yet
+
+## 21 Automatic design correction
+
+- There: see section 8 of the R3 checklist: see section 68 of the directive of 2026-12-31 (automatic correction engine)
+- Missing, and remaining limits: the explicit A to D classes (the code has "asks", "professional" and status values); label fixes, measurement reconciliation and material grouping as corrections
+- Files: none yet
+- Tests: none yet
+
+## 22 Structural steel preservation
+
+- There: see section 24 of the R3 checklist: see section 2 of the directive of 2026-12-31 (real steel-cut optimization); see section 80 of the directive of 2026-12-31 (structural efficiency and container value)
+- Missing, and remaining limits: ranking by reinforcement, welding, finishing or temporary support; alternatives by moved rooms, cargo doors, orientation, connectors, walkways, preserved containers; insulation and lining frame as shares of their own (the published finish price does not part them); reinforcement by member; a drawn hybrid alternative
+- Files: none yet
+- Tests: none yet
+
+## 23 Alternative structural systems
+
+- There: see section 26 of the R3 checklist: see section 63 of the directive of 2026-12-31 (hybrid construction); see section 64 of the directive of 2026-12-31 (conventional construction comparison)
+- Missing, and remaining limits: framed exterior walls and enclosed framed rooms, corridors, breezeways, garages, utility buildings; metal-framed buildings; hybrid versus all-container comparison; steel/fabrication savings against added cost; all-container requirement switch; conventional, hybrid or other system model with equal scope; area, labour, engineering, transport, duration, operating and maintenance comparison
+- Files: none yet
+- Tests: none yet
+
+## 24 Architectural layout intelligence
+
+- There: see section 33 of the R3 checklist: see section 5 of the directive of 2026-12-31 (room adjacency and privacy)
+- Missing, and remaining limits: closet or storage buffers as a deliberate correction; a preference does not change the score; new homes are not yet laid out by these wishes
+- Files: none yet
+- Tests: none yet
+
+## 25 Reference floor plan corrections
+
+- There: five Pinwheel versions
+- Missing, and remaining limits: the listed corrections
+- Files: none yet
+- Tests: none yet
+
+## 26 Room size and space efficiency
+
+- There: see section 34 of the R3 checklist: see section 4 of the directive of 2026-12-31 (room sizing and space efficiency)
+- Missing, and remaining limits: cabinet movement not confirmed; largest usable rectangle and "constrained area" not reported as named; no recorded evaluation of the sample's great room and 279 sq ft study against a program
+- Files: none yet
+- Tests: none yet
+
+## 27 Furniture and real-world clearances
+
+- There: see section 34 of the R3 checklist: see section 4 of the directive of 2026-12-31 (room sizing and space efficiency)
+- Missing, and remaining limits: cabinet movement not confirmed; largest usable rectangle and "constrained area" not reported as named; no recorded evaluation of the sample's great room and 279 sq ft study against a program
+- Files: none yet
+- Tests: none yet
+
+## 28 Kitchen design intelligence
+
+- There: see section 37 of the R3 checklist: see section 54 of the directive of 2026-12-31 (kitchen designer)
+- Missing, and remaining limits: a kitchen designer; peninsula, microwave, separate wall oven or cooktop, wall cabinets; kitchen elevations; cabinet and countertop schedule with cut-outs; hood airflow
+- Files: none yet
+- Tests: none yet
+
+## 29 Bathroom design intelligence
+
+- There: see section 36 of the R3 checklist: see section 55 of the directive of 2026-12-31 (bathroom designer)
+- Missing, and remaining limits: wet-room and curbless concepts; placeable grab bars; drain position and floor slope; bathroom-specific enlarged plans and interior elevations (enlarged sheets are made only where a plan is too dense); waterproofing detail records
+- Files: none yet
+- Tests: none yet
+
+## 30 Storage and mechanical allocation
+
+- There: see section 41 of the R3 checklist: free floor in front of water heaters, air handlers and outdoor units (packages/engine/src/service.ts); whether equipment can be carried in and out again (packages/reports/src/checks/delivery.ts); places to keep reachable on the plumbing sheets; storage checks and the storage room generator (checks/storage.ts, storage-room.ts)
+- Missing, and remaining limits: network cabinets, cleaning and linen storage as planning tools of their own; clearances from an entered data sheet; homeowner manual, intervals, installation dates, warranty and service records
+- Files: none yet
+- Tests: none yet
+
+## 31 Doors and windows
+
+- There: see section 43 of the R3 checklist: see section 18 of the directive of 2026-12-31 (opening coordination); see section 78 of the directive of 2026-12-31 (material performance and product library)
+- Missing, and remaining limits: reinforced and finished openings as own sizes; threshold, landing, flashing and screening coordination per opening; density, acoustic and moisture-limit spec keys; I did not find dedicated adhesive or acoustic categories in the part of categories.ts I read; no seeded library of construction materials
+- Files: none yet
+- Tests: none yet
+
+## 32 Accessibility and aging in place
+
+- There: see section 44 of the R3 checklist: see section 61 of the directive of 2026-12-31 (accessibility and aging in place)
+- Missing, and remaining limits: threshold heights as data; shower entry and size; knee space, kitchen reach and controls beyond switches/outlets; a future-improvement plan (one grab-bar note only); a named reduced-mobility profile
+- Files: none yet
+- Tests: none yet
+
+## 33 Configurable roof systems
+
+- There: see section 17 of the R3 checklist: see section 11 of the directive of 2026-12-31 (roof design)
+- Missing, and remaining limits: hip, green, deck, canopy and partial roofs; a different system for one container, wing or zone (shape can differ, system not); a picture of each kind; openings placed on the plan
+- Files: none yet
+- Tests: none yet
+
+## 34 Roof geometry and quantity corrections
+
+- There: one sum of roof area and gutter length for the takeoff and the estimate, with the parts that make it
+- Missing, and remaining limits: the parts shown in the plans and the app
+- Files: none yet
+- Tests: none yet
+
+## 35 Roof cost and lifecycle comparison
+
+- There: see section 81 of the R3 checklist: see section 11 of the directive of 2026-12-31 (roof design); see section 22 of the directive of 2026-12-31 (cost estimation)
+- Missing, and remaining limits: own figures for inspection, repair, coating and seams one by one
+- Files: none yet
+- Tests: none yet
+
+## 36 Courtyard design and drainage
+
+- There: see section 22 of the R3 checklist: see section 9 of the directive of 2026-12-31 (courtyard and site drainage)
+- Missing, and remaining limits: paving, deck and planting as separate areas of one courtyard; heights of walking surface, ground and outlet; permeable ground; pumps; a deck on the courtyard counted once beside it; one dedicated wizard
+- Files: none yet
+- Tests: none yet
+
+## 37 Site and property model
+
+- There: see section 12 of the R3 checklist: see section 47 of the directive of 2026-12-31 (property and site designer); see section 48 of the directive of 2026-12-31 (site orientation)
+- Missing, and remaining limits: address/parcel, boundary polygon, drawn setbacks, existing structures, trees, wells, elevation points; buildable-area polygon; placement evaluation (readiness.ts itself lists the site plan as missing); side-by-side orientation comparison with figures; heat gain; views, noise, driveway, utility distance, trees, solar and expansion scoring
+- Files: none yet
+- Tests: none yet
+
+## 38 Delivery and crane planning
+
+- There: see section 13 of the R3 checklist: see section 42 of the directive of 2026-12-31 (transportation feasibility); see section 43 of the directive of 2026-12-31 (crane and placement planning)
+- Missing, and remaining limits: vehicle model, distance, driveway geometry, turning space, slope/ground/tree/utility checks, staging, delivery order, route drawing, permit and escort costs; modelled placement order, setup areas, obstacles, restricted zones, reach drawing, sequence conflict evaluation, separate mobilization in the plan estimate, visits other than one
+- Files: none yet
+- Tests: none yet
+
+## 39 Foundation intelligence
+
+- There: see section 28 of the R3 checklist: see section 10 of the directive of 2026-12-31 (foundation and support planning)
+- Missing, and remaining limits: hybrid system not found; load paths under removed walls only as text, extra supports unplaced; coordination with independent framing, roofs and equipment
+- Files: none yet
+- Tests: none yet
+
+## 40 Foundation and plumbing coordination
+
+- There: see section 29 of the R3 checklist: see section 10 of the directive of 2026-12-31 (foundation and support planning); see section 13 of the directive of 2026-12-31 (plumbing generation)
+- Missing, and remaining limits: hybrid system not found; load paths under removed walls only as text, extra supports unplaced; coordination with independent framing, roofs and equipment; vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, "None is drawn"), resolution of the three access problems not evidenced
+- Files: none yet
+- Tests: none yet
+
+## 41 Plumbing system overhaul
+
+- There: see section 51 of the R3 checklist: see section 13 of the directive of 2026-12-31 (plumbing generation)
+- Missing, and remaining limits: vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, "None is drawn"), resolution of the three access problems not evidenced
+- Files: none yet
+- Tests: none yet
+
+## 42 Electrical system overhaul
+
+- There: see section 46 of the R3 checklist: see section 14 of the directive of 2026-12-31 (electrical generation)
+- Missing, and remaining limits: panel alternatives; cameras; generator, solar, battery, EV readiness; cable against studs, pipes and rails (the plans say untested)
+- Files: none yet
+- Tests: none yet
+
+## 43 Low-voltage and smart home options
+
+- There: see section 49 of the R3 checklist: a network or TV outlet as a symbol, without a cable
+- Missing, and remaining limits: cable ways drawn on the plan; fiber, home automation and outdoor links as kinds of their own; prices (no sourced rate); battery backup of the cabinet; placing by itself
+- Files: none yet
+- Tests: none yet
+
+## 44 HVAC system optimization
+
+- There: see section 54 of the R3 checklist: see section 12 of the directive of 2026-12-31 (hvac and conditioned area)
+- Missing, and remaining limits: a transfer grille as a drawn device; comparison of system types; dehumidifier, heat and energy recovery units as equipment of their own; per-unit noise, service access, condensate fall
+- Files: none yet
+- Tests: none yet
+
+## 45 Humidity and ventilation
+
+- There: see section 56 of the R3 checklist: see section 8 of the directive of 2026-12-31 (insulation and moisture modeling)
+- Missing, and remaining limits: steel temperature or dew-point calculation, effective R, air-leakage value, drying model, radiant barrier and decorative-panel classes
+- Files: none yet
+- Tests: none yet
+
+## 46 Building envelope and insulation
+
+- There: see section 57 of the R3 checklist: see section 7 of the directive of 2026-12-31 (complete wall assembly designer)
+- Missing, and remaining limits: per-layer cost, fire documentation and installation sequence fields; kitchen-service, acoustic and roof sections as own editable assemblies; real corrugation in details (typical ribs drawn)
+- Files: none yet
+- Tests: none yet
+
+## 47 Fastening and assembly validation
+
+- There: see section 30 of the R3 checklist: see section 86 of the directive of 2026-12-31 (construction detail library)
+- Missing, and remaining limits: revision, applicable conditions, supporting documents and review status per detail; floor assembly, courtyard edge, deck, electrical/HVAC penetration, access panel and finish details
+- Files: none yet
+- Tests: none yet
+
+## 48 Waterproofing and corrosion
+
+- There: see section 56 of the R3 checklist: see section 8 of the directive of 2026-12-31 (insulation and moisture modeling)
+- Missing, and remaining limits: steel temperature or dew-point calculation, effective R, air-leakage value, drying model, radiant barrier and decorative-panel classes
+- Files: none yet
+- Tests: none yet
+
+## 49 Energy performance engine
+
+- There: see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)
+- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
+- Files: none yet
+- Tests: none yet
+
+## 50 Building shape and compactness
+
+- There: see section 9 of the R3 checklist: see section 69 of the directive of 2026-12-31 (transparent design scoring); see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)
+- Missing, and remaining limits: budget, energy, accessibility, site fit, maintenance, flexibility and documentation as scored dimensions; confidence limits; "cost" is only the steel-cut share; offset, clustered, pavilion and hybrid layouts; difference by utilities or construction approach; stored optimization history; Pareto-style tradeoff view
+- Files: none yet
+- Tests: none yet
+
+## 51 Solar orientation and passive design
+
+- There: see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)
+- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
+- Files: none yet
+- Tests: none yet
+
+## 52 Solar, battery and backup power
+
+- There: see section 59 of the R3 checklist: nothing of its own; the roof comparison says what each roof means for panels
+- Missing, and remaining limits: panels drawn on roof, canopy or ground; shading; roof conflicts by place (joints, vents); cable ways; yearly yield; prices (no sourced rate)
+- Files: none yet
+- Tests: none yet
+
+## 53 Maintenance and lifecycle costs
+
+- There: see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)
+- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
+- Files: none yet
+- Tests: none yet
+
+## 54 Acoustic design
+
+- There: see section 39 of the R3 checklist: see section 57 of the directive of 2026-12-31 (acoustic and vibration design)
+- Missing, and remaining limits: outdoor units, HVAC equipment and plumbing noise as sources; quiet rooms other than bedrooms; side-by-side assembly comparison; colour-coded conflict map; echo is explained only
+- Files: none yet
+- Tests: none yet
+
+## 55 Fire and life safety screening
+
+- There: see section 60 of the R3 checklist: see section 60 of the directive of 2026-12-31 (fire and life safety)
+- Missing, and remaining limits: measured exit travel and discharge to the street; closed-door scenarios; garage separation; batteries; fuel-equipment clearances; emergency-vehicle access; fire-rated separation
+- Files: none yet
+- Tests: none yet
+
+## 56 Building code engine
+
+- There: see section 61 of the R3 checklist: see section 34 of the directive of 2026-12-31 (florida and regional support)
+- Missing, and remaining limits: other states; county/municipal amendments as rules; coastal, termite, rainfall, corrosion and energy-code data; pack chosen by location (Florida is used for every design)
+- Files: none yet
+- Tests: none yet
+
+## 57 Florida-specific design profile
+
+- There: see section 61 of the R3 checklist: see section 34 of the directive of 2026-12-31 (florida and regional support)
+- Missing, and remaining limits: other states; county/municipal amendments as rules; coastal, termite, rainfall, corrosion and energy-code data; pack chosen by location (Florida is used for every design)
+- Files: none yet
+- Tests: none yet
+
+## 58 Professional engineering workflow
+
+- There: see section 27 of the R3 checklist: see section 29 of the directive of 2026-12-31 (professional review workflow)
+- Missing, and remaining limits: documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision and scope fields; superseded status; document history; stacked or neighbouring containers do not invalidate
+- Files: none yet
+- Tests: none yet
+
+## 59 Unified 3D coordination and clash detection
+
+- There: see section 64 of the R3 checklist: see section 17 of the directive of 2026-12-31 (three-dimensional clash detection)
+- Missing, and remaining limits: general 3D volume test; studs, crossmembers, roof penetrations, reinforcement envelopes; professional-review and preference classes; clash highlighting, isolation or rerouting in 3D (generic section box only)
+- Files: none yet
+- Tests: none yet
+
+## 60 Penetration schedule
+
+- There: see section 65 of the R3 checklist: see section 15 of the directive of 2026-12-31 (unified penetration register)
+- Missing, and remaining limits: per crossing: sleeve, fire stopping, installation and inspection state as entries; pipes and ducts between floors; crossings drawn on a plan from the register
+- Files: none yet
+- Tests: none yet
+
+## 61 Construction sequencing
+
+- There: see section 87 of the R3 checklist: see section 30 of the directive of 2026-12-31 (construction sequencing)
+- Missing, and remaining limits: durations, dates, Gantt, critical path, parallel-work view, trade assignment; tasks for survey, soil investigation, procurement, commissioning; documents linked per task
+- Files: none yet
+- Tests: none yet
+
+## 62 Project dashboard
+
+- There: see section 5 of the R3 checklist: see section 28 of the directive of 2026-12-31 (design readiness dashboard)
+- Missing, and remaining limits: fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); "automatically correctable", "user decision" and "dependencies" as states per category
+- Files: none yet
+- Tests: none yet
+
+## 63 Design comparison dashboard
+
+- There: see section 89 of the R3 checklist: see section 37 of the directive of 2026-12-31 (before and after report)
+- Missing, and remaining limits: largest opening, wall percentages, structural and foundation issue counts, HVAC coverage, penetrations, no-drill violations, backing, fixture access, missing-cost count, PDF pages, readability, professional items; report against the 81-page reference export
+- Files: none yet
+- Tests: none yet
+
+## 64 Interactive cost explorer
+
+- There: see section 78 of the R3 checklist: see section 22 of the directive of 2026-12-31 (cost estimation)
+- Missing, and remaining limits: owner-builder/contractor/hybrid scenarios, escalation, optional upgrades and owner-supplied split in the plan estimate; waste and tax only if entered
+- Files: none yet
+- Tests: none yet
+
+## 65 Bid and quote management
+
+- There: see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
+- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
+- Files: none yet
+- Tests: none yet
+
+## 66 Actual versus estimated costs
+
+- There: see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
+- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
+- Files: none yet
+- Tests: none yet
+
+## 67 Professional 2D drawings
+
+- There: see section 66 of the R3 checklist: see section 20 of the directive of 2026-12-31 (architectural drawing quality)
+- Missing, and remaining limits: revision table; cross-referenced detail callouts not confirmed; own details for kitchens, bathrooms, laundry, utility, thresholds, roof edge, door and window heads/sills
+- Files: none yet
+- Tests: none yet
+
+## 68 3D visualization
+
+- There: see section 73 of the R3 checklist: see section 21 of the directive of 2026-12-31 (3d presentation)
+- Missing, and remaining limits: courtyard camera; plumbing and HVAC layers in 3D; construction stages; interior and courtyard pictures in the plan set (`planViews`)
+- Files: none yet
+- Tests: none yet
+
+## 69 PDF report redesign
+
+- There: see section 75 of the R3 checklist: see section 26 of the directive of 2026-12-31 (pdf organization)
+- Missing, and remaining limits: design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists)
+- Files: none yet
+- Tests: none yet
+
+## 70 Report consistency and terminology
+
+- There: see section 4 of the R3 checklist: see section 24 of the directive of 2026-12-31 (area and quantity reconciliation)
+- Missing, and remaining limits: wall and roof areas come from other services (roofing.ts, takeoff2); circulation defined twice (snapshot and space/account.ts); no reconciliation test across walls, roofs and site coverage
+- Files: none yet
+- Tests: none yet
+
+## 71 Design status and readiness
+
+- There: see section 5 of the R3 checklist: see section 28 of the directive of 2026-12-31 (design readiness dashboard)
+- Missing, and remaining limits: fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); "automatically correctable", "user decision" and "dependencies" as states per category
+- Files: none yet
+- Tests: none yet
+
+## 72 Issue management and auto-fix center
+
+- There: see section 6 of the R3 checklist: see section 29 of the directive of 2026-12-31 (professional review workflow); see section 68 of the directive of 2026-12-31 (automatic correction engine)
+- Missing, and remaining limits: documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision in which a finding first appeared (the date of its notes is kept); files attached to a finding
+- Files: none yet
+- Tests: none yet
+
+## 73 Versioning and alternative designs
+
+- There: see section 88 of the R3 checklist: see section 32 of the directive of 2026-12-31 (revision management)
+- Missing, and remaining limits: revision clouds and revision table on sheets; named server revisions; cost, material and steel differences inside the version comparison (it points to another table; server revisions have none); long local history without a server
+- Files: none yet
+- Tests: none yet
+
+## 74 Export and interoperability
+
+- There: see section 93 of the R3 checklist: see section 70 of the directive of 2026-12-31 (import and export)
+- Missing, and remaining limits: DXF, IFC, glTF/GLB and OBJ export; survey, DXF, IFC, image, floor-plan and supplier-schedule import; conversion-loss report
+- Files: none yet
+- Tests: none yet
+
+## 75 User experience and guided workflows
+
+- There: see section 90 of the R3 checklist: see section 97 of the directive of 2026-12-31 (complete user experience redesign)
+- Missing, and remaining limits: the 11-stage navigation, beginner/advanced/professional modes that change what is shown, command search, breadcrumbs
+- Files: none yet
+- Tests: none yet
+
+## 76 Single source of truth
+
+- There: see section 3 of the R3 checklist: see section 73 of the directive of 2026-12-31 (unified project data model); see section 31 of the directive of 2026-12-31 (change propagation)
+- Missing, and remaining limits: site, building, room, assembly, utility, penetration, issue, task and review as related records (rooms are derived and keyed by container; issues are recomputed); a dependency graph; a schema migration chain beyond the legacy import; object-level dependency graph; dependents table explains corrections rather than driving recalculation; no costs, siding or cabinetry nodes; foundation and roof engineering ticks survive changes; no test covering the whole insulation-change chain
+- Files: none yet
+- Tests: none yet
+
+## 77 Performance and reliability
+
+- There: see section 95 of the R3 checklist: see section 35 of the directive of 2026-12-31 (performance and software quality)
+- Missing, and remaining limits: PDF export in the worker (buildPlans.ts lays out on the page) and a cancel button for it; user-visible generation seed; responsiveness test during export
+- Files: none yet
+- Tests: none yet
+
+## 78 Security and data protection
+
+- There: see section 94 of the R3 checklist: see section 72 of the directive of 2026-12-31 (security and data integrity)
+- Missing, and remaining limits: upload content check (the declared type is trusted); removal of files of deleted projects; per-export permissions; archive handling; finished ASVS write-up
+- Files: none yet
+- Tests: none yet
+
+## 79 Automated testing
+
+- There: see section 96 of the R3 checklist: see section 74 of the directive of 2026-12-31 (expanded testing and acceptance)
+- Missing, and remaining limits: inaccessible joints, contradictory sequences, invalid confidence claims, irregular-polygon input, tablet runs; Firefox/WebKit only on request; mobile is thinly covered
+- Files: none yet
+- Tests: none yet
+
+## 80 Required cost regression tests
+
+- There: cost-directive.test.ts
+- Missing, and remaining limits: see the tests marked “todo” there
+- Files: none yet
+- Tests: none yet
+
+## 81 Reference design acceptance test
+
+- There: see section 99 of the R3 checklist: see section 83 of the directive of 2026-12-31 (design diversity and optimization quality)
+- Missing, and remaining limits: version D (hybrid): a room is always made of containers here, so a framed part has no walls, roof, insulation or price (section 26)
+- Files: none yet
+- Tests: none yet
+
+## 82 Additional sample projects
+
+- There: see section 2 of the R3 checklist: see section 36 of the directive of 2026-12-31 (regression fixtures)
+- Missing, and remaining limits: of the R3 list still to go through: water-heater fuel, HVAC coverage, kitchen triangle and theater rows; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture
+- Files: none yet
+- Tests: none yet
+
+## 83 Documentation and GitHub
+
+- There: see section 100 of the R3 checklist: see section 100 of the directive of 2026-12-31 (final implementation and delivery requirements)
+- Missing, and remaining limits: the matrix for sections 1 to 99 with the required columns; docs/ has none at this commit
+- Files: none yet
+- Tests: none yet
+
+## 84 Implementation order
+
+- There: followed
+- Missing, and remaining limits: not looked at yet
+- Files: none yet
+- Tests: none yet
+
+## 85 Final acceptance criteria
+
+- There: see section 100 of the R3 checklist: see section 100 of the directive of 2026-12-31 (final implementation and delivery requirements)
+- Missing, and remaining limits: the matrix for sections 1 to 99 with the required columns; docs/ has none at this commit
+- Files: none yet
+- Tests: none yet

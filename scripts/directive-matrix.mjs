@@ -43,4 +43,38 @@ else if (readFileSync(out, 'utf8') !== text) {
   stale = true;
 }
 }
+{
+  // the cost directive keeps three states for each section
+  const { read, sections } = JSON.parse(readFileSync(new URL('docs/requirements/cost-directive-matrix.json', root), 'utf8'));
+  const n = (k, v) => sections.filter((x) => x[k] === v).length;
+  const files = (xs) => (xs.length ? xs.map((f) => `\`${f}\``).join(', ') : 'none yet');
+  const text = `# Cost directive of 2027-01-01: where each section stands
+
+Made by \`node scripts/directive-matrix.mjs\` from \`docs/requirements/cost-directive-matrix.json\`: change that file, not this one.
+The text of the directive is in \`docs/requirements/COST-DIRECTIVE-2027-01-01.md\`.
+
+${read}
+
+| | Open | Partial | Done |
+|---|---|---|---|
+${['implementation', 'testing', 'verification'].map((k) => `| ${k} | ${n(k, 'open')} | ${n(k, 'partial')} | ${n(k, 'done')} |`).join('\n')}
+
+| Section | Title | Implementation | Testing | Verification |
+|---|---|---|---|---|
+${sections.map((x) => `| ${x.section} | ${x.title} | ${x.implementation} | ${x.testing} | ${x.verification} |`).join('\n')}
+
+${sections.map((x) => `## ${x.section} ${x.title}
+
+- There: ${x.existing || 'not looked at yet'}
+- Missing, and remaining limits: ${x.missing || (x.implementation === 'done' ? 'none known' : 'not looked at yet')}
+- Files: ${files(x.files)}
+- Tests: ${files(x.tests)}`).join('\n\n')}
+`;
+  const out = new URL('docs/COST-DIRECTIVE-MATRIX.md', root);
+  if (!process.argv.includes('--check')) writeFileSync(out, text);
+  else if (readFileSync(out, 'utf8') !== text) {
+    console.error('docs/COST-DIRECTIVE-MATRIX.md is out of date: run node scripts/directive-matrix.mjs');
+    stale = true;
+  }
+}
 if (stale) process.exit(1);

@@ -55,7 +55,7 @@ describe('roof configurations', () => {
     const said = findings(d, { takeoff: computeTakeoffV2(d) });
     for (const r of rules) expect(said.find((f) => f.rule === r)?.severity, r).toBe('professional');
     if (!roofing) {
-      expect(roofQuantities(d)).toEqual({ sf: 0, gutterFt: 0 });
+      expect(roofQuantities(d)).toMatchObject({ sf: 0, gutterFt: 0 });
       return;
     }
     const s = roofingSurvey(d)!;

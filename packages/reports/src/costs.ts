@@ -5,8 +5,8 @@
  * What has no rate is listed as not in the total, never as $0. Prices entered in the project
  * (products, labour, contractors) are a second view and are not added to it.
  */
-import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
+import { inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
@@ -121,17 +121,19 @@ function bareShare(d: Design, containerId: string, levelId: string, openMm2: num
     }
   return Math.min(1, bare / openMm2);
 }
-/** Square feet of the chosen covering that lie on the containers themselves, with slope and overhang, and feet of gutter. */
-export function roofQuantities(d: Design): { sf: number; gutterFt: number } {
+/** Square feet of the chosen covering that lie on the containers themselves, and where they come from, and feet of gutter. */
+export function roofQuantities(d: Design): { sf: number; gutterFt: number; parts: RoofAreaParts } {
+  const none = { plan: 0, openings: 0, overhang: 0, slope: 0, total: 0 };
   const rs = roofingSurvey(d);
-  if (!rs || !d.roofing) return { sf: 0, gutterFt: 0 };
-  const oh = (d.roofing.overhangIn ?? 0) / 12;
+  if (!rs || !d.roofing) return { sf: 0, gutterFt: 0, parts: none };
+  const { overhangIn, gutters } = d.roofing;
   // the original steel is there already: only a roof over a courtyard would be new
-  const sf = sum(rs.plans.filter((p) => !p.factory).map((p) => {
-    const f = rs.facts.get(p.part.containerId)!;
-    return (f.plan + f.openEdge * oh) * slopeFactor(p.pitchIn12 ?? 0) * bareShare(d, p.part.containerId, p.part.levelId, p.part.planMm2);
-  }));
-  return { sf: sf + rs.coveredYardSf, gutterFt: d.roofing.gutters?.enabled ? sum(rs.gutters.map((g) => g.gutter)) : 0 };
+  const parts = rs.plans.filter((p) => !p.factory).reduce((t, p) => {
+    const a = roofAreaParts(rs.facts.get(p.part.containerId)!, p.pitchIn12, overhangIn);
+    const share = bareShare(d, p.part.containerId, p.part.levelId, p.part.planMm2);
+    return { plan: t.plan + a.plan * share, openings: t.openings + a.openings * share, overhang: t.overhang + a.overhang * share, slope: t.slope + a.slope * share, total: t.total + a.total * share };
+  }, none);
+  return { sf: parts.total + rs.coveredYardSf, gutterFt: gutters?.enabled ? sum(rs.gutters.map((g) => gutterFeet(g, overhangIn))) : 0, parts };
 }
 
 export function planCost(d: Design): PlanCost {

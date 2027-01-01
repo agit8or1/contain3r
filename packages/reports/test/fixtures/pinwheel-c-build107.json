@@ -1,0 +1,667 @@
+{
+ "about": "Pinwheel C as build 107 priced it. Historical: never regenerate, never edit.",
+ "build": 107,
+ "commit": "5ced8ba",
+ "design": "pinwheel-eight-c",
+ "prepared": "withHvac(withElectrical(sample))",
+ "totalCents": 44342332,
+ "lowCents": 22912253,
+ "highCents": 75441060,
+ "grossSf": 2559.370113184671,
+ "finishedSf": 2377.0590822431645,
+ "groups": [
+  {
+   "label": "Containers",
+   "cents": 4000000
+  },
+  {
+   "label": "Doors and windows",
+   "cents": 1277500
+  },
+  {
+   "label": "Interior walls",
+   "cents": 537838
+  },
+  {
+   "label": "Decks, stairs and roofs",
+   "cents": 460649
+  },
+  {
+   "label": "Interior finish",
+   "cents": 10237480
+  },
+  {
+   "label": "Interior doors",
+   "cents": 1153000
+  },
+  {
+   "label": "Electrical",
+   "cents": 1730169
+  },
+  {
+   "label": "Plumbing and hot water",
+   "cents": 2934500
+  },
+  {
+   "label": "Heating, cooling and ventilation",
+   "cents": 2322500
+  },
+  {
+   "label": "Kitchen and appliances",
+   "cents": 1519250
+  },
+  {
+   "label": "Cutting and framing container steel",
+   "cents": 9401000
+  },
+  {
+   "label": "Foundation, delivery and crane",
+   "cents": 2518500
+  },
+  {
+   "label": "Engineering, permits and utility connections",
+   "cents": 2105000
+  },
+  {
+   "label": "Roof covering and gutters",
+   "cents": 4144946
+  }
+ ],
+ "rows": [
+  {
+   "key": "container.40hc",
+   "group": "Containers",
+   "label": "40' High Cube",
+   "quantity": 8,
+   "unit": "ea",
+   "rateCents": 500000,
+   "cents": 4000000
+  },
+  {
+   "key": "opening.door",
+   "group": "Doors and windows",
+   "label": "Door",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 135000,
+   "cents": 135000
+  },
+  {
+   "key": "opening.largeWindow",
+   "group": "Doors and windows",
+   "label": "Large Window",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 90000,
+   "cents": 270000
+  },
+  {
+   "key": "opening.slidingDoor",
+   "group": "Doors and windows",
+   "label": "Sliding Door",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 195000,
+   "cents": 585000
+  },
+  {
+   "key": "opening.window",
+   "group": "Doors and windows",
+   "label": "Window",
+   "quantity": 5,
+   "unit": "ea",
+   "rateCents": 57500,
+   "cents": 287500
+  },
+  {
+   "key": "wall.interior",
+   "group": "Interior walls",
+   "label": "Interior Wall (4\")",
+   "quantity": 153.668,
+   "unit": "lf",
+   "rateCents": 3500,
+   "cents": 537838
+  },
+  {
+   "key": "outdoor.patio",
+   "group": "Decks, stairs and roofs",
+   "label": "Patio",
+   "quantity": 575.811,
+   "unit": "sf",
+   "rateCents": 800,
+   "cents": 460649
+  },
+  {
+   "key": "finish.interior",
+   "group": "Interior finish",
+   "label": "Interior finish (per sf of container footprint)",
+   "quantity": 2559.37,
+   "unit": "sf",
+   "rateCents": 4000,
+   "cents": 10237480
+  },
+  {
+   "key": "plan.doorInside",
+   "group": "Interior doors",
+   "label": "Interior door, hinged",
+   "quantity": 4,
+   "unit": "ea",
+   "rateCents": 59500,
+   "cents": 238000
+  },
+  {
+   "key": "plan.doorPocket",
+   "group": "Interior doors",
+   "label": "Interior door, pocket",
+   "quantity": 6,
+   "unit": "ea",
+   "rateCents": 152500,
+   "cents": 915000
+  },
+  {
+   "key": "plan.wiring",
+   "group": "Electrical",
+   "label": "Wiring of a new home",
+   "quantity": 2559.37,
+   "unit": "sf",
+   "rateCents": 525,
+   "cents": 1343669
+  },
+  {
+   "key": "plan.panel",
+   "group": "Electrical",
+   "label": "Electrical panel, about 200 A",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 235000,
+   "cents": 235000
+  },
+  {
+   "key": "plan.ceilingFan",
+   "group": "Electrical",
+   "label": "Ceiling fan",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 50500,
+   "cents": 151500
+  },
+  {
+   "key": "plan.roughBath",
+   "group": "Plumbing and hot water",
+   "label": "Bathroom pipes",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 325000,
+   "cents": 975000
+  },
+  {
+   "key": "plan.roughKitchen",
+   "group": "Plumbing and hot water",
+   "label": "Kitchen pipes",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 140000,
+   "cents": 140000
+  },
+  {
+   "key": "plan.roughFixture",
+   "group": "Plumbing and hot water",
+   "label": "Laundry pipes",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 65000,
+   "cents": 65000
+  },
+  {
+   "key": "plan.toilet",
+   "group": "Plumbing and hot water",
+   "label": "Toilet",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 78500,
+   "cents": 235500
+  },
+  {
+   "key": "plan.vanity",
+   "group": "Plumbing and hot water",
+   "label": "Bathroom sink with vanity",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 230000,
+   "cents": 690000
+  },
+  {
+   "key": "plan.shower",
+   "group": "Plumbing and hot water",
+   "label": "Shower",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 360000,
+   "cents": 360000
+  },
+  {
+   "key": "plan.bathtub",
+   "group": "Plumbing and hot water",
+   "label": "Bathtub",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 250000,
+   "cents": 250000
+  },
+  {
+   "key": "plan.kitchenSink",
+   "group": "Plumbing and hot water",
+   "label": "Kitchen sink with faucet",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 89000,
+   "cents": 89000
+  },
+  {
+   "key": "plan.heaterTank",
+   "group": "Plumbing and hot water",
+   "label": "Water heater with tank (electric or gas is not chosen: priced as electric)",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 130000,
+   "cents": 130000
+  },
+  {
+   "key": "plan.zoneFirst",
+   "group": "Heating, cooling and ventilation",
+   "label": "Mini-split, outdoor unit with its first indoor unit",
+   "quantity": 2,
+   "unit": "ea",
+   "rateCents": 425000,
+   "cents": 850000
+  },
+  {
+   "key": "plan.zoneNext",
+   "group": "Heating, cooling and ventilation",
+   "label": "Mini-split, each further indoor unit",
+   "quantity": 5,
+   "unit": "ea",
+   "rateCents": 237500,
+   "cents": 1187500
+  },
+  {
+   "key": "plan.hood",
+   "group": "Heating, cooling and ventilation",
+   "label": "Range hood with duct to outside",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 123000,
+   "cents": 123000
+  },
+  {
+   "key": "plan.bathFan",
+   "group": "Heating, cooling and ventilation",
+   "label": "Bathroom fan with duct to outside",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 54000,
+   "cents": 162000
+  },
+  {
+   "key": "plan.cabinets",
+   "group": "Kitchen and appliances",
+   "label": "Kitchen cabinets",
+   "quantity": 21.5,
+   "unit": "lf",
+   "rateCents": 29500,
+   "cents": 634250
+  },
+  {
+   "key": "plan.countertop",
+   "group": "Kitchen and appliances",
+   "label": "Kitchen countertop",
+   "quantity": 47,
+   "unit": "sf",
+   "rateCents": 7500,
+   "cents": 352500
+  },
+  {
+   "key": "plan.fridge",
+   "group": "Kitchen and appliances",
+   "label": "Refrigerator",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 155000,
+   "cents": 155000
+  },
+  {
+   "key": "plan.range",
+   "group": "Kitchen and appliances",
+   "label": "Range",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 113500,
+   "cents": 113500
+  },
+  {
+   "key": "plan.dishwasher",
+   "group": "Kitchen and appliances",
+   "label": "Dishwasher",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 84000,
+   "cents": 84000
+  },
+  {
+   "key": "plan.washer",
+   "group": "Kitchen and appliances",
+   "label": "Washer",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 92500,
+   "cents": 92500
+  },
+  {
+   "key": "plan.dryer",
+   "group": "Kitchen and appliances",
+   "label": "Dryer",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 87500,
+   "cents": 87500
+  },
+  {
+   "key": "plan.cutDoor",
+   "group": "Cutting and framing container steel",
+   "label": "Door opening in a container wall",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 108500,
+   "cents": 108500
+  },
+  {
+   "key": "plan.cutWindow",
+   "group": "Cutting and framing container steel",
+   "label": "Window opening in a container wall",
+   "quantity": 5,
+   "unit": "ea",
+   "rateCents": 96500,
+   "cents": 482500
+  },
+  {
+   "key": "plan.cutLarge",
+   "group": "Cutting and framing container steel",
+   "label": "Large opening in a container wall",
+   "quantity": 6,
+   "unit": "ea",
+   "rateCents": 260000,
+   "cents": 1560000
+  },
+  {
+   "key": "plan.wallRemoved",
+   "group": "Cutting and framing container steel",
+   "label": "Wall removed between two containers, 40 ft long",
+   "quantity": 4,
+   "unit": "ea",
+   "rateCents": 1400000,
+   "cents": 5600000
+  },
+  {
+   "key": "plan.wallRemoved",
+   "group": "Cutting and framing container steel",
+   "label": "Wall removed between two containers, 8 ft long",
+   "quantity": 3,
+   "unit": "ea",
+   "rateCents": 550000,
+   "cents": 1650000
+  },
+  {
+   "key": "plan.pier",
+   "group": "Foundation, delivery and crane",
+   "label": "Concrete pier",
+   "quantity": 20,
+   "unit": "ea",
+   "rateCents": 74500,
+   "cents": 1490000
+  },
+  {
+   "key": "plan.delivery",
+   "group": "Foundation, delivery and crane",
+   "label": "Delivery of a container",
+   "quantity": 8,
+   "unit": "ea",
+   "rateCents": 112000,
+   "cents": 896000
+  },
+  {
+   "key": "plan.crane",
+   "group": "Foundation, delivery and crane",
+   "label": "Crane, one visit (assumed)",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 132500,
+   "cents": 132500
+  },
+  {
+   "key": "plan.engineer",
+   "group": "Engineering, permits and utility connections",
+   "label": "Structural engineering",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 405000,
+   "cents": 405000
+  },
+  {
+   "key": "plan.permits",
+   "group": "Engineering, permits and utility connections",
+   "label": "Building permits",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 350000,
+   "cents": 350000
+  },
+  {
+   "key": "plan.electricService",
+   "group": "Engineering, permits and utility connections",
+   "label": "Electric connection (assumed)",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 385000,
+   "cents": 385000
+  },
+  {
+   "key": "plan.waterService",
+   "group": "Engineering, permits and utility connections",
+   "label": "City water connection (assumed)",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 375000,
+   "cents": 375000
+  },
+  {
+   "key": "plan.sewerService",
+   "group": "Engineering, permits and utility connections",
+   "label": "City sewer connection (assumed)",
+   "quantity": 1,
+   "unit": "ea",
+   "rateCents": 590000,
+   "cents": 590000
+  },
+  {
+   "key": "plan.roofMetal",
+   "group": "Roof covering and gutters",
+   "label": "Roof covering, standing-seam metal",
+   "quantity": 3049.964,
+   "unit": "sf",
+   "rateCents": 1300,
+   "cents": 3964953
+  },
+  {
+   "key": "plan.gutter",
+   "group": "Roof covering and gutters",
+   "label": "Gutters",
+   "quantity": 159.993,
+   "unit": "lf",
+   "rateCents": 1125,
+   "cents": 179993
+  }
+ ],
+ "takeoff": [
+  {
+   "itemKey": "drywall.gypsum-board",
+   "label": "Gypsum board",
+   "required": 8006.540195024834,
+   "withWaste": 8808,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "drywall.joint-compound",
+   "label": "Drywall joint compound",
+   "required": 80.06540195024836,
+   "withWaste": 80.06540195024836,
+   "unit": "gal"
+  },
+  {
+   "itemKey": "drywall.joint-tape",
+   "label": "Drywall joint tape",
+   "required": 2962.4198721591883,
+   "withWaste": 2963,
+   "unit": "lf"
+  },
+  {
+   "itemKey": "fastener.drywall-screw",
+   "label": "Drywall screws",
+   "required": 8006.540195024834,
+   "withWaste": 8007,
+   "unit": "ea"
+  },
+  {
+   "itemKey": "trim.baseboard",
+   "label": "Baseboard",
+   "required": 626.4475065616799,
+   "withWaste": 690,
+   "unit": "lf"
+  },
+  {
+   "itemKey": "flooring.laminate",
+   "label": "Laminate flooring",
+   "required": 2436.8859404385476,
+   "withWaste": 2681,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "flooring.transition",
+   "label": "Floor transition strips at doors",
+   "required": 21,
+   "withWaste": 21,
+   "unit": "lf"
+  },
+  {
+   "itemKey": "flooring.underlayment",
+   "label": "Foam underlayment under laminate",
+   "required": 2436.8859404385476,
+   "withWaste": 2559,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "framing.stud-2x4",
+   "label": "2×4 studs",
+   "required": 144,
+   "withWaste": 159,
+   "unit": "ea"
+  },
+  {
+   "itemKey": "fastener.insulation-board",
+   "label": "Insulation board fasteners or adhesive",
+   "required": 0,
+   "withWaste": 0,
+   "unit": "ea"
+  },
+  {
+   "itemKey": "insulation.board.polyiso.51mm",
+   "label": "Polyiso insulation board, 2.008 in",
+   "required": 5325,
+   "withWaste": 5858,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "tape.insulation-board-seam",
+   "label": "Insulation board seam tape",
+   "required": 1996.8749999999998,
+   "withWaste": 1997,
+   "unit": "lf"
+  },
+  {
+   "itemKey": "paint.door",
+   "label": "Door paint",
+   "required": 413.38582677165346,
+   "withWaste": 414,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "paint.interior",
+   "label": "Interior paint (coverage area: sf × coats)",
+   "required": 16013.080390049668,
+   "withWaste": 16014,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "paint.primer-door",
+   "label": "Door primer",
+   "required": 206.69291338582673,
+   "withWaste": 207,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "paint.primer-interior",
+   "label": "Interior primer (coverage area: sf × coats)",
+   "required": 8006.540195024834,
+   "withWaste": 8007,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "roof.area-standing-seam",
+   "label": "Roof area: standing-seam metal roof",
+   "required": 3050.254169543166,
+   "withWaste": 3050.254169543166,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "roof.gutter",
+   "label": "Gutters",
+   "required": 165.99343832,
+   "withWaste": 165.99343832,
+   "unit": "lf"
+  },
+  {
+   "itemKey": "roof.gutter-end",
+   "label": "Gutter end caps",
+   "required": 8,
+   "withWaste": 8,
+   "unit": "ea"
+  },
+  {
+   "itemKey": "roof.gutter-hanger",
+   "label": "Gutter hangers",
+   "required": 0,
+   "withWaste": 0,
+   "unit": "ea"
+  },
+  {
+   "itemKey": "roof.gutter-piece",
+   "label": "Gutter pieces",
+   "required": 0,
+   "withWaste": 0,
+   "unit": "ea"
+  },
+  {
+   "itemKey": "container.panel-removed",
+   "label": "Corrugated panel removed",
+   "required": 3487.6930184415924,
+   "withWaste": 3487.6930184415924,
+   "unit": "sf"
+  },
+  {
+   "itemKey": "steel.cut-perimeter",
+   "label": "Cut perimeter",
+   "required": 1199.073490812315,
+   "withWaste": 1199.073490812315,
+   "unit": "lf"
+  }
+ ]
+}
