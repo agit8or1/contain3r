@@ -26,7 +26,7 @@ import { structureDesignSchema, structureProblem, type StructureDesign } from '.
 import { acousticsDesignSchema, type AcousticsDesign } from './acoustics.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
-import { energyFigureOk, isEnergy, isEnergyUse, type EnergyChoices, type EnergyFigure, type EnergyFigures } from './energy.js';
+import { energyFigureOk, isEnergy, isEnergyUse, isWaterHeater, WATER_HEATERS, type EnergyChoices, type EnergyFigure, type EnergyFigures, type WaterHeaterKind } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
 import { parseBody } from './body.js';
@@ -760,6 +760,12 @@ export function validateDesign(input: unknown): ValidateResult {
         else warn(`energy.${k.slice(0, 40)}`, 'removed: not electric or gas');
       }
     if (Object.keys(energy).length) design.energy = energy;
+  }
+  if (root.waterHeater !== undefined) {
+    const needs = isWaterHeater(root.waterHeater) ? WATER_HEATERS[root.waterHeater].energy : undefined;
+    if (needs === undefined) warn('waterHeater', 'removed: no kind of water heater');
+    else if (needs && design.energy?.water !== needs) warn('waterHeater', 'removed: against the choice of electric or gas');
+    else design.waterHeater = root.waterHeater as WaterHeaterKind;
   }
   if (root.overhead !== undefined) {
     const { overhead, bad } = parseOverhead(root.overhead);

@@ -64,6 +64,8 @@ import {
   type SealantProduct,
   type WeatherproofingDesign,
   type YardDrainage,
+  type WaterHeaterKind,
+  waterHeaterDef,
   yardPlanOf,
   yardRecordOf,
   type RoofingDesign,
@@ -1136,11 +1138,26 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
   return {
     label: `${ENERGY_USES[use]}: ${energy ? ENERGIES[energy].toLowerCase() : 'not chosen'}`,
     recipe: (d) => {
+      // a kind of water heater that says otherwise is no longer chosen
+      if (use === 'water' && d.waterHeater && waterHeaterDef(d.waterHeater)!.energy && waterHeaterDef(d.waterHeater)!.energy !== energy) delete d.waterHeater;
       if (energy) (d.energy ??= {})[use] = energy;
       else if (d.energy) {
         delete d.energy[use];
         if (!Object.keys(d.energy).length) delete d.energy;
       }
+    },
+  };
+}
+
+/** The kind of water heater, which settles electric or gas where the kind does; null: not chosen, and electric or gas stays. */
+export function setWaterHeater(kind: WaterHeaterKind | null): Mutation {
+  const def = waterHeaterDef(kind ?? undefined);
+  return {
+    label: `Water heater: ${def ? def.label.toLowerCase() : 'kind not chosen'}`,
+    recipe: (d) => {
+      if (!kind || !def) return void delete d.waterHeater;
+      d.waterHeater = kind;
+      if (def.energy) (d.energy ??= {}).water = def.energy;
     },
   };
 }

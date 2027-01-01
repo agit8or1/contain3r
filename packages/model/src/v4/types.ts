@@ -380,6 +380,8 @@ export interface Design {
   outdoorRoutes?: true;
   /** Electric or gas (energy.ts); what is absent is undecided. */
   energy?: import('./energy.js').EnergyChoices;
+  /** The kind of water heater (energy.ts); never against `energy.water`. */
+  waterHeater?: import('./energy.js').WaterHeaterKind;
   /** Climate, window, leak and price figures a person entered to compare heating (energy.ts). */
   energyFigures?: import('./energy.js').EnergyFigures;
   /** How far ducts and beams hang down, as entered (overhead.ts); without it nobody has said. */

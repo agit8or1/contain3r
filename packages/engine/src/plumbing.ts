@@ -9,7 +9,7 @@
  */
 import { atService, outdoorsMm, outsideNear, pipeRoute, supportsNear } from './pipe-route.js';
 import { supportPlan } from './foundation.js';
-import { DEVICE_DEFS, FURNITURE_DEFS, type Design, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
+import { DEVICE_DEFS, FURNITURE_DEFS, waterHeaterDef, type Design, type Entity, type FurnitureEntity, type Rotation } from '@contain3r/model/v4';
 import { containerRect, entityRect, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 
 export const PLUMBING_NOTICE =
@@ -137,7 +137,7 @@ const plans = new Map<string, PlumbingPlan>();
 const PLANS = 24;
 export function plumbingPlan(d: Design): PlumbingPlan {
   const parts = Object.values(d.entities).filter((e) => e.kind === 'container' || (e.kind === 'furniture' && e.type in PLUMBING_NEEDS) || (e.kind === 'device' && e.type === 'tanklessHeater') || (e.kind === 'outdoor' && e.type === 'stairsInterior'));
-  const key = JSON.stringify([d.levels, d.foundation ?? null, d.energy ?? null, parts]);
+  const key = JSON.stringify([d.levels, d.foundation ?? null, d.energy ?? null, d.waterHeater ?? null, parts]);
   let plan = plans.get(key);
   if (plan) plans.delete(key); // the latest used last
   else plan = facingAny(d, parts);
@@ -168,7 +168,8 @@ const LESS_MM = 75;
 /** how far the drains of the floors above hang below the frames at the most, mm */
 const hangs = (p: PlumbingPlan) => Math.max(0, ...p.runs.map((r) => (r.system === 'drain' && r.levelId !== p.fixtures[0]!.levelId && r.belowMm ? Math.max(r.belowMm.from, r.belowMm.to) : 0)));
 function planned(d: Design, stackAt?: PlumbingFixture): PlumbingPlan {
-  const heat = d.energy?.water === 'gas' ? 'Gas, as chosen: gas pipe, vent and size by the licensed trades' : d.energy?.water === 'electric' ? 'Electric, as chosen: sized by the plumber' : 'Electric or gas is not chosen; sized by the plumber';
+  const made = waterHeaterDef(d.waterHeater);
+  const heat = made ? `${made.label}, as chosen: sized by the plumber${made.energy === 'gas' ? ', with its gas pipe and vent' : ''}${made.condensate === 'yes' ? '; its condensate needs a drain too' : ''}` : d.energy?.water === 'gas' ? 'Gas, as chosen: gas pipe, vent and size by the licensed trades' : d.energy?.water === 'electric' ? 'Electric, as chosen: sized by the plumber' : 'Electric or gas is not chosen; sized by the plumber';
   const level = new Map(d.levels.map((l, i) => [l.id, i]));
   const furniture = Object.values(d.entities).filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.type in PLUMBING_NEEDS);
   furniture.sort((a, b) => (level.get(a.levelId) ?? 0) - (level.get(b.levelId) ?? 0) || a.cy - b.cy || a.cx - b.cx);

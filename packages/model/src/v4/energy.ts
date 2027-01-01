@@ -15,6 +15,34 @@ export const isEnergy = (v: unknown): v is Energy => typeof v === 'string' && Ob
 export const isEnergyUse = (v: string): v is EnergyUse => Object.hasOwn(ENERGY_USES, v);
 
 /**
+ * The kind of water heater (directive of 2027-01-01, section 53): finer than electric or gas, and it settles that choice.
+ * What each needs is said in general words; ratings, clearances and pipe sizes are those of the product and stay open.
+ */
+export interface WaterHeaterDef {
+  label: string;
+  /** null: the kind does not say it; electric or gas stays as chosen */
+  energy: Energy | null;
+  /** hangs on a wall, without a tank */
+  tankless: boolean;
+  air: string | null;
+  /** water that it makes and has to lead away, besides the relief valve */
+  condensate: 'yes' | 'some' | 'no';
+  open: readonly string[];
+}
+export const WATER_HEATERS = {
+  'electric-tank': { label: 'Electric, with a tank', energy: 'electric', tankless: false, air: null, condensate: 'no', open: [] },
+  'electric-tankless': { label: 'Electric, without a tank', energy: 'electric', tankless: true, air: null, condensate: 'no', open: ['whether the panel and the service carry it: many take several 240 V circuits at once'] },
+  'gas-tank': { label: 'Gas, with a tank', energy: 'gas', tankless: false, air: 'Flue or sealed vent, by the product', condensate: 'some', open: [] },
+  'gas-tankless': { label: 'Gas, without a tank', energy: 'gas', tankless: true, air: 'Flue or sealed vent, by the product', condensate: 'some', open: ['whether the gas service carries it: it burns more at once than a tank does'] },
+  'heat-pump': { label: 'Heat pump, with a tank', energy: 'electric', tankless: false, air: 'Takes its heat from the room: the volume of air or the ducts its maker asks for', condensate: 'yes', open: ['where its condensate drains', 'the air it needs around it, and that it cools and dries that room', 'its noise beside bedrooms', 'the height and the clearances above and in front: it is taller than a plain tank'] },
+  solar: { label: 'Solar, with a second heater', energy: null, tankless: false, air: null, condensate: 'no', open: ['the collectors: where they stand, and that no original roof is taken to carry them without the structural engineer', 'pipes to the collectors, and protection from frost and from overheating', 'the heater that helps on dark days'] },
+  other: { label: 'Another kind', energy: null, tankless: false, air: null, condensate: 'some', open: ['what it is: all its connections follow from its data sheet'] },
+} as const satisfies Record<string, WaterHeaterDef>;
+export type WaterHeaterKind = keyof typeof WATER_HEATERS;
+export const isWaterHeater = (v: unknown): v is WaterHeaterKind => typeof v === 'string' && Object.hasOwn(WATER_HEATERS, v);
+export const waterHeaterDef = (k: WaterHeaterKind | undefined): WaterHeaterDef | null => (k ? WATER_HEATERS[k] : null);
+
+/**
  * What a person enters to have heating compared (directive R1 2026-12-27, phase 31). None of it is looked up or
  * filled in: the program names what is missing.
  */

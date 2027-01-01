@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine } from '@contain3r/engine';
-import { CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { WATER_HEATERS, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, slopeFactor, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
@@ -201,7 +201,12 @@ export function planCost(d: Design): PlanCost {
   // the published averages are for electric heaters: a gas one is not priced with them
   const heat = d.energy?.water;
   const heaters = kindOf('waterHeater').length + device('tanklessHeater');
-  if (heat === 'gas') {
+  // what the averages are not about has no price: a plain tank is not put in its place
+  const kind = d.waterHeater;
+  if (heaters && (kind === 'heat-pump' || kind === 'solar' || kind === 'other')) no(`Water heater: ${WATER_HEATERS[kind].label.toLowerCase()}`, 'get a quote: no rate is on record for this kind');
+  else if (kind === 'electric-tankless') put('plan.heaterTankless', heaters);
+  else if (kind === 'electric-tank') put('plan.heaterTank', heaters);
+  else if (heat === 'gas') {
     if (heaters) no('Gas water heater', 'get a quote: the averages on record are for electric ones');
   } else {
     const as = heat ? '' : ' (electric or gas is not chosen: priced as electric)';

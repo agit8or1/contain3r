@@ -3,8 +3,8 @@
  * program looks nothing up and derives no size from it. Every edit is one undo step.
  */
 import { useState } from 'react';
-import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionFiles, conditionProblems, ENERGIES, ENERGY_USES, type Energy, type EnergyUse, type Condition, type DocumentFile, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
-import { setCondition, setEnergy } from '@contain3r/editor-core';
+import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionFiles, conditionProblems, ENERGIES, ENERGY_USES, WATER_HEATERS, type WaterHeaterKind, type Energy, type EnergyUse, type Condition, type DocumentFile, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
+import { setCondition, setEnergy, setWaterHeater } from '@contain3r/editor-core';
 import { ATTACH_TYPES, attachFile, openStored } from '../attach';
 import { useApi } from './api';
 import { useEditor, useStore } from './hooks';
@@ -44,8 +44,33 @@ export function SiteSection() {
               ))}
             </select>
           </label>
+          {u === 'water' && (
+            <label>
+              <span>Kind of water heater</span>
+              <select
+                id="water-heater-kind"
+                value={doc.waterHeater ?? ''}
+                onChange={(e) => {
+                  const r = ed.run(setWaterHeater((e.target.value || null) as WaterHeaterKind | null));
+                  setErr(r.ok ? null : `Not changed: ${r.error}`);
+                }}
+              >
+                <option value="">Not chosen</option>
+                {(Object.keys(WATER_HEATERS) as WaterHeaterKind[]).map((k) => (
+                  <option key={k} value={k}>
+                    {WATER_HEATERS[k].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       ))}
+      {doc.waterHeater && WATER_HEATERS[doc.waterHeater].open.length > 0 && (
+        <p className="fine" id="water-heater-open">
+          Still to settle for this kind: {WATER_HEATERS[doc.waterHeater].open.join('; ')}.
+        </p>
+      )}
       <h2>Building site</h2>
       <p className="fine">
         What the survey, the building department and the engineer say about the place. Contain3r looks none of it up and works out

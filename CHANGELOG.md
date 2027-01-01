@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Water heater: seven kinds to choose from, among them a heat pump, one without a tank and solar. Circuit, air, condensate, notes, findings and the price follow the choice; a kind without a price on record is named as not priced.
 - The construction plans list where cables and ducts go from one container into the next: each place with its mark, position along the joint, what steel stands there and which runs come through. Circuits that cross open ground to another building are named apart.
 - Courtyards: each closed courtyard has its own drainage fields. The Weatherproofing panel and the roof sheets say how much water 1, 3, 6 and 10 in of rain bring, how deep it stands with every drain blocked, and whether that is over the door sills. Roof water that is not known is said so.
 - Roofing: the original factory steel roofs can be kept as the chosen roof. No new roof, gutter or wind fastening is asked for or charged. For each roof you can enter how rain leaves it, its fall, low spots and condition, with who looked; the rest is said as not known. New homes whose roof is left to the containers start this way instead of with a coating.

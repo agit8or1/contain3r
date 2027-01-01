@@ -63,7 +63,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [50](#section-50) | Plumbing system reconciliation | Implemented but incomplete | yes |
 | [51](#section-51) | Plumbing design and routing | Implemented but incomplete | yes |
 | [52](#section-52) | Plumbing profile and riser diagrams | Implemented but incomplete |  |
-| [53](#section-53) | Water heating and appliance selection | Implemented but incomplete |  |
+| [53](#section-53) | Water heating and appliance selection | Implemented but incomplete | yes |
 | [54](#section-54) | Hvac coverage and distribution | Implemented but incomplete |  |
 | [55](#section-55) | Hvac load calculation inputs | Implemented but incomplete |  |
 | [56](#section-56) | Humidity, condensation and corrosion | Implemented but incomplete |  |
@@ -741,11 +741,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Water heating and appliance selection** (requirement: line 2146 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 58 of the directive of 2026-12-31 (energy and operating costs)
-- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: operating cost of each kind; service clearances from an entered data sheet; the condensate drain of a heat pump drawn on the plan; a comparison of the kinds side by side
+- Changes: One choice of seven kinds of water heater, which settles electric or gas where the kind does. Circuit, air, condensate, the note on the plumbing plan, what is left to settle, the findings and the price follow it. Kinds without a rate on record are named as not priced; a tank drawn where one without a tank is chosen is said, not redrawn
+- Files changed: `packages/model/src/v4/energy.ts`, `packages/engine/src/equipment.ts`, `packages/engine/src/plumbing.ts`, `packages/reports/src/costs.ts`, `apps/web/src/ui/Site.tsx`, `apps/web/src/ui/MissingAnswer.tsx`
 - Depends on: climate normals, tariffs, equipment ratings
-- Tests added: none
+- Tests added: `packages/reports/test/water-heater.test.ts`, `tests/e2e/water-heater.spec.ts`
 - Tests there before: packages/engine/test/energy-use.test.ts, tests/e2e/energy.spec.ts
 
 ## Section 54

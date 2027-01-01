@@ -185,7 +185,7 @@ test('electric or gas: chosen once, saved with the project, and the open point i
   await page.click('#menu-readiness');
   await page.click('[data-area=site] .ready-row');
   await page.locator('[data-area=site] button', { hasText: 'Open' }).first().click();
-  const water = page.locator('[data-energy=water] select');
+  const water = page.locator('[data-energy=water] select').first();
   await water.scrollIntoViewIfNeeded();
   await expect(water).toHaveValue('');
   await water.selectOption('gas');

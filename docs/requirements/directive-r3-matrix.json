@@ -752,11 +752,21 @@
    "line": 2146,
    "status": "Implemented but incomplete",
    "existing": "see section 58 of the directive of 2026-12-31 (energy and operating costs)",
-   "missing": "monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison",
-   "changes": "",
-   "files": [],
+   "missing": "operating cost of each kind; service clearances from an entered data sheet; the condensate drain of a heat pump drawn on the plan; a comparison of the kinds side by side",
+   "changes": "One choice of seven kinds of water heater, which settles electric or gas where the kind does. Circuit, air, condensate, the note on the plumbing plan, what is left to settle, the findings and the price follow it. Kinds without a rate on record are named as not priced; a tank drawn where one without a tank is chosen is said, not redrawn",
+   "files": [
+    "packages/model/src/v4/energy.ts",
+    "packages/engine/src/equipment.ts",
+    "packages/engine/src/plumbing.ts",
+    "packages/reports/src/costs.ts",
+    "apps/web/src/ui/Site.tsx",
+    "apps/web/src/ui/MissingAnswer.tsx"
+   ],
    "dependencies": "climate normals, tariffs, equipment ratings",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/water-heater.test.ts",
+    "tests/e2e/water-heater.spec.ts"
+   ],
    "testsExisting": "packages/engine/test/energy-use.test.ts, tests/e2e/energy.spec.ts"
   },
   {

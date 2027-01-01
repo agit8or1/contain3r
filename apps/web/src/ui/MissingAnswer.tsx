@@ -4,8 +4,8 @@
  * program proposes none of them. Every answer is one undo step.
  */
 import { useRef, useState } from 'react';
-import { CLIMATES, CLIMATE_LABELS, ENERGIES, FIRST_CONDITIONS, FOUNDATION_LABELS, FOUNDATION_SYSTEMS, PRESET_LABELS, ROOF_SYSTEMS, ROOF_SYSTEM_LABELS, conditionFiles, type Condition, type ConditionId, type Energy } from '@contain3r/model/v4';
-import { chooseFoundation, setCondition, setEnergy, setInsulationOptions, setWeatherproofingOptions, startInsulation, startRoofing, startWeatherproofing, type Mutation } from '@contain3r/editor-core';
+import { CLIMATES, CLIMATE_LABELS, ENERGIES, WATER_HEATERS, type WaterHeaterKind, FIRST_CONDITIONS, FOUNDATION_LABELS, FOUNDATION_SYSTEMS, PRESET_LABELS, ROOF_SYSTEMS, ROOF_SYSTEM_LABELS, conditionFiles, type Condition, type ConditionId, type Energy } from '@contain3r/model/v4';
+import { chooseFoundation, setCondition, setEnergy, setWaterHeater, setInsulationOptions, setWeatherproofingOptions, startInsulation, startRoofing, startWeatherproofing, type Mutation } from '@contain3r/editor-core';
 import type { AnswerEffect, Finding } from '@contain3r/reports';
 import { SECTIONS } from './DesignCheckContent';
 import { goToSection } from './goto';
@@ -24,7 +24,13 @@ const both = (label: string, ...ms: Mutation[]): Mutation => ({ label, recipe: (
 function ways(x: Finding, started: boolean): { ask: string; options: Option[] } | { site: readonly ConditionId[] } | null {
   switch (x.rule) {
     case 'electrical.no-circuit':
-      return { ask: 'Water heater', options: (Object.keys(ENERGIES) as Energy[]).map((id) => ({ id, label: ENERGIES[id], m: setEnergy('water', id) })) };
+      return {
+        ask: 'Water heater',
+        options: [
+          ...(Object.keys(ENERGIES) as Energy[]).map((id) => ({ id: id as string, label: `${ENERGIES[id]}, kind not chosen`, m: setEnergy('water', id) })),
+          ...(Object.keys(WATER_HEATERS) as WaterHeaterKind[]).filter((id) => WATER_HEATERS[id].energy).map((id) => ({ id: id as string, label: WATER_HEATERS[id].label as string, m: setWaterHeater(id) })),
+        ],
+      };
     case 'envelope.insulation-none':
       return { ask: 'Insulation', options: (['A', 'B'] as const).map((id) => ({ id, label: PRESET_LABELS[id], m: startInsulation(id) })) };
     case 'envelope.climate':
@@ -87,7 +93,7 @@ export function MissingAnswer({ x, effect, questions }: { x: Finding; effect(m: 
     );
   }
   if (w) {
-    const chosen = x.rule === 'electrical.no-circuit' ? doc.energy?.water : undefined;
+    const chosen = x.rule === 'electrical.no-circuit' ? (doc.waterHeater ?? doc.energy?.water) : undefined;
     const of = w.options.find((o) => o.id === pick);
     const look = async (id: string) => {
       setPick(id);
