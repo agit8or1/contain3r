@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 2 | 80 | 3 |
-| testing | 3 | 72 | 10 |
-| verification | 75 | 1 | 9 |
+| testing | 3 | 70 | 12 |
+| verification | 73 | 1 | 11 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -20,8 +20,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 5 | Interior finishing overhaul | partial | done | done |
 | 6 | Structural steel pricing overhaul | partial | done | done |
 | 7 | Container purchasing options | partial | done | done |
-| 8 | Regional and local pricing | partial | partial | open |
-| 9 | Pricing source quality | partial | partial | open |
+| 8 | Regional and local pricing | partial | done | done |
+| 9 | Pricing source quality | partial | done | done |
 | 10 | Labor estimation | open | open | open |
 | 11 | DIY and owner-builder modes | partial | done | done |
 | 12 | Materials and purchasing optimization | partial | partial | open |
@@ -150,17 +150,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 8 Regional and local pricing
 
-- There: see section 82 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
-- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
-- Files: none yet
-- Tests: none yet
+- There: prices read from CSV, Excel and JSON with supplier, date, place, tax, delivery and quantity step; a quote for the home, then the place, its state and the country; a list to fill in for asking again; an index for all work and one for materials alone; the way to the depot sets the delivery price; Jacksonville is only in a test
+- Missing, and remaining limits: other currencies; wages by place come with the labor engine; no supplier offers an open price service that could be used
+- Files: `packages/model/src/v4/price-notes.ts`, `packages/reports/src/costing/price-list.ts`, `apps/web/src/ui/PriceNotes.tsx`
+- Tests: `packages/reports/test/price-list.test.ts`, `tests/e2e/price-notes.spec.ts`
 
 ## 9 Pricing source quality
 
-- There: each price with title, address, date, what it includes, its method, weakness and the day it was read; the whole reading in docs/PRICE-RESEARCH-2027-01-01.md
-- Missing, and remaining limits: quality score, expiry and review dates, freshness limits, sample size
-- Files: `docs/PRICE-RESEARCH-2027-01-01.md`, `packages/reports/src/costing/finish-averages.ts`
-- Tests: `packages/reports/test/costs.test.ts`
+- There: each published price with title, address, date, what it includes, its weakness and the day it was read; collected prices show their age against a number of days you set, their end, and differing prices for the same work
+- Missing, and remaining limits: sample size and median beside each published price
+- Files: `packages/model/src/v4/price-notes.ts`, `packages/reports/src/costing/price-list.ts`, `apps/web/src/ui/PriceNotes.tsx`, `docs/PRICE-RESEARCH-2027-01-01.md`
+- Tests: `packages/reports/test/price-list.test.ts`, `tests/e2e/price-notes.spec.ts`
 
 ## 10 Labor estimation
 

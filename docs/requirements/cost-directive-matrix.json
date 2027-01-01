@@ -126,28 +126,38 @@
    "title": "Regional and local pricing",
    "line": 509,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 82 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)",
-   "missing": "order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "prices read from CSV, Excel and JSON with supplier, date, place, tax, delivery and quantity step; a quote for the home, then the place, its state and the country; a list to fill in for asking again; an index for all work and one for materials alone; the way to the depot sets the delivery price; Jacksonville is only in a test",
+   "missing": "other currencies; wages by place come with the labor engine; no supplier offers an open price service that could be used",
+   "files": [
+    "packages/model/src/v4/price-notes.ts",
+    "packages/reports/src/costing/price-list.ts",
+    "apps/web/src/ui/PriceNotes.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/price-list.test.ts",
+    "tests/e2e/price-notes.spec.ts"
+   ]
   },
   {
    "section": 9,
    "title": "Pricing source quality",
    "line": 559,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "each price with title, address, date, what it includes, its method, weakness and the day it was read; the whole reading in docs/PRICE-RESEARCH-2027-01-01.md",
-   "missing": "quality score, expiry and review dates, freshness limits, sample size",
+   "testing": "done",
+   "verification": "done",
+   "existing": "each published price with title, address, date, what it includes, its weakness and the day it was read; collected prices show their age against a number of days you set, their end, and differing prices for the same work",
+   "missing": "sample size and median beside each published price",
    "files": [
-    "docs/PRICE-RESEARCH-2027-01-01.md",
-    "packages/reports/src/costing/finish-averages.ts"
+    "packages/model/src/v4/price-notes.ts",
+    "packages/reports/src/costing/price-list.ts",
+    "apps/web/src/ui/PriceNotes.tsx",
+    "docs/PRICE-RESEARCH-2027-01-01.md"
    ],
    "tests": [
-    "packages/reports/test/costs.test.ts"
+    "packages/reports/test/price-list.test.ts",
+    "tests/e2e/price-notes.spec.ts"
    ]
   },
   {

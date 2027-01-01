@@ -18,6 +18,7 @@ import { RAIL_LIMITS, RISER_LIMITS } from './stairs.js';
 import { FINISHES, FINISH_SURFACES, isSiteGround, type FinishChoice } from './finishes.js';
 import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
+import { PRICE_NOTE_LIMIT } from './price-notes.js';
 import { costingSchema, type Costing } from './costing.js';
 import { ISSUE_KEY, ISSUE_LIMITS, issueMarkSchema, type IssueMark } from './issues.js';
 import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
@@ -808,9 +809,25 @@ export function validateDesign(input: unknown): ValidateResult {
     if (Object.keys(kept).length) design.issues = kept;
   }
   if (root.costing !== undefined) {
-    const p = costingSchema.safeParse(root.costing);
-    if (!p.success) warn('costing', `removed: ${p.error.issues.map(describeZodIssue).join('; ')}`);
-    else if (Object.keys(p.data).length) design.costing = p.data as Costing;
+    // one bad choice or price does not take the others with it
+    const whole = costingSchema.safeParse(root.costing);
+    if (whole.success) { if (Object.keys(whole.data).length) design.costing = whole.data as Costing; }
+    else if (!root.costing || typeof root.costing !== 'object' || Array.isArray(root.costing)) warn('costing', 'removed: not readable');
+    else {
+      const kept: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(root.costing)) {
+        const parts: [string | null, unknown][] = (k === 'prices' && Array.isArray(v)) || (k === 'scopes' && v && typeof v === 'object' && !Array.isArray(v)) ? Object.entries(v as object) : [[null, v]];
+        for (const [at, x] of parts) {
+          const p = costingSchema.safeParse({ [k]: at === null ? x : k === 'prices' ? [x] : { [at]: x } });
+          const got = p.success ? (p.data as Record<string, unknown>)[k] : undefined;
+          if (got === undefined) warn(`costing.${k.slice(0, 40)}${at === null ? '' : `.${at.slice(0, 40)}`}`, `removed: ${p.success ? 'not known' : p.error.issues.map(describeZodIssue).join('; ')}`);
+          else if (at === null) kept[k] = got;
+          else if (k === 'prices') { const list = (kept.prices ??= []) as unknown[]; if (list.length < PRICE_NOTE_LIMIT) list.push(...(got as unknown[])); }
+          else Object.assign((kept[k] ??= {}) as object, got);
+        }
+      }
+      if (Object.keys(kept).length) design.costing = kept as Costing;
+    }
   }
   if (root.quietAdvice !== undefined) {
     const all = Array.isArray(root.quietAdvice) ? root.quietAdvice : [];

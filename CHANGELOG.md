@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Prices you collected: read them from CSV, Excel or JSON, look them over, and use them in place of the published ones. A quote for this home goes first, then a price for the place, its state and the country. Old, expired and differing prices are pointed out. They stay in your design file. A list to fill in can be downloaded.
+- Site conditions: the way to the container depot sets the price of delivery, and materials can have a local price index of their own.
 - The whole project in the estimate: 66 parts from land to final cleanup, each in the total, provisional, inside another sum, already yours, left out, not needed, without a price or waiting for someone. Enter a quote or an allowance for any of them; it takes the place of what was counted. Land and financing stay apart from the building.
 - Quotes, counted work, provisional sums, overhead, profit, tax and reserve as separate totals; the cost to reach each of twelve stages; and how sure each amount is, by rules printed beside the table.
 - The steel can be estimated from feet of cut, hours and pounds at the figures of your shop. The program chooses no sizes of steel: weights come from the engineer's members or are entered. Until the figures it needs are there, the published prices by the opening stay in the total.

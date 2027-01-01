@@ -4,6 +4,7 @@
  * Prices are not here: published averages are in the reports package, the owner's own rates in `allowances`.
  */
 import * as z from 'zod/mini';
+import { PRICE_NOTE_LIMIT, priceNoteSchema, type PriceNote } from './price-notes.js';
 
 /** one of the two counts the interior; never both */
 export const INTERIOR_METHODS = {
@@ -184,6 +185,10 @@ export interface Costing {
   /** what was decided about prices that may have the same work in them, by the name of the overlap */
   settled?: Record<string, string>;
   scopes?: Partial<Record<CostScope, ScopeChoice>>;
+  /** prices collected for the lines of the estimate */
+  prices?: PriceNote[];
+  /** days after which a price is called old */
+  freshDays?: number;
 }
 
 const keysOf = <T extends object>(x: T) => z.enum(Object.keys(x) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]]);
@@ -205,6 +210,8 @@ export const costingSchema = z.object({
   ownHourCents: z.optional(z.int().check(z.minimum(0), z.maximum(10_000_000))),
   settled: z.optional(z.record(z.string().check(z.regex(SETTLED_KEY)), z.string().check(z.regex(SETTLED_KEY)))),
   scopes: z.optional(z.partialRecord(keysOf(COST_SCOPES), scopeSchema)),
+  prices: z.optional(z.array(priceNoteSchema).check(z.maxLength(PRICE_NOTE_LIMIT))),
+  freshDays: z.optional(z.int().check(z.minimum(1), z.maximum(3650))),
 });
 
 /** the trades the owner does, whatever way was chosen */

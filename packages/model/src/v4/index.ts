@@ -40,6 +40,7 @@ export * from './room-air.js';
 export * from './systems.js';
 export * from './words.js';
 export * from './issues.js';
+export * from './price-notes.js';
 export * from './costing.js';
 export * from './intent.js';
 export * from './access.js';

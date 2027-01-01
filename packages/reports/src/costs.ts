@@ -6,9 +6,9 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
-import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, type Costing, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, PRICE_REACH, pickPrice, priceAmount, reachOf, type Costing, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
-import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
+import { deliveryRate, OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 import { FINISH_AVERAGES, type FinishAverage } from './costing/finish-averages.js';
 import { interiorCount } from './costing/interior.js';
@@ -382,7 +382,8 @@ export function planCost(d: Design): PlanCost {
     if (system === 'piers') put('plan.pier', f?.supports ?? 0, d.foundation ? undefined : 'Concrete pier at each container corner (assumed)');
     else if (system === 'slab') put('plan.slab', f?.slabSf ?? 0);
     else no('Foundation', `${FOUNDATION_LABELS[system]}: no rate is on record`);
-    put('plan.delivery', boxes);
+    const miles = d.conditions?.depotMi?.value;
+    put('plan.delivery', boxes, typeof miles === 'number' ? `Delivery of a container, ${miles} mi` : undefined, typeof miles === 'number' ? deliveryRate(miles) : undefined);
     put('plan.crane', 1, 'Crane, one visit (assumed)');
     if (d.foundation?.moisture?.groundCover) put('plan.groundCover', areaSfGround);
     if (!d.allowances['plan.sumSite']?.rateCents) put('plan.soilReport', 1, 'Soil test and report (assumed)');
@@ -515,16 +516,31 @@ no('Site inspections', 'the building department says which there are and what th
   // the finish rates are for board on ordinary framing: what keeps it off the steel is in none of them
   const undecided = (shellSurvey(d)?.attachments ?? []).filter((x) => x.state === 'unverified' && x.missing.length > 0).map((x) => x.layer.toLowerCase());
   if (undecided.length) no('What holds the layers without the container steel', `not designed, so it has no quantity and no price: ${[...new Set(undecided)].join(', ')}`);
+  // prices the owner collected, in the place of published ones; an amount typed in for a line goes before them
+  const home = typeof d.conditions?.location?.value === 'string' ? d.conditions.location.value : undefined;
+  for (const [i, x] of raw.entries()) {
+    if (x.own || !costing?.prices?.length) continue;
+    const alone = !!x.self || BOUGHT.test(x.key);
+    const n = pickPrice(costing.prices, { key: x.key, unit: x.unit, quantity: x.quantity, includes: x.self ? ['material'] : alone ? ['material', 'installed'] : ['installed'] }, home);
+    if (!n) continue;
+    const cents = priceAmount(n, x.quantity);
+    const { upgradeCents: _up, weak: _weak, provisional, ...rest } = x;
+    void _up; void _weak;
+    raw[i] = { ...rest, rateCents: n.cents, cents, lowCents: cents, highCents: cents, own: true, ...(n.quote ? { quoted: true } : provisional ? { provisional } : {}), ...(x.self ? {} : { method: 'quote' as const }),
+      source: `${n.quote ? 'quote' : 'price'} of ${n.supplier}, ${n.date}, ${PRICE_REACH[reachOf(n.place, home)]}${n.product ? `: ${n.product}` : ''}${n.taxBp === undefined ? '; tax not stated' : n.taxBp ? `; with ${n.taxBp / 100}% tax` : '; no tax'}${n.deliveryCents ? `; with ${about(n.deliveryCents)} delivery` : ''}` };
+  }
   applyScopes(costing, raw, excluded, (x): RawRow => ({
     key: x.key, group: x.group, label: x.label, quantity: 1, unit: 'sum', rateCents: x.cents, cents: x.cents, lowCents: x.cents, highCents: x.cents, own: true,
     source: x.note ? `${x.quote ? 'quote' : 'your own allowance'}: ${x.note}` : x.quote ? 'a quote you have' : 'your own allowance', ...(x.quote ? { quoted: true } : { provisional: 'your own allowance' }),
   }));
   // what building costs where this home stands, against the country: on published averages only, never on the owner's own figures
   const region = regionOf(d);
+  const material = typeof d.conditions?.materialPct?.value === 'number' ? d.conditions.materialPct.value : null;
   const local = (r: (typeof raw)[number]) => {
-    if (!region || r.own) return r;
-    const at = (n: number) => Math.round((n * region.pct) / 100);
-    return { ...r, rateCents: at(r.rateCents), cents: at(r.cents), lowCents: at(r.lowCents), highCents: at(r.highCents), ...(r.upgradeCents ? { upgradeCents: at(r.upgradeCents) } : {}), ...(r.hiredCents ? { hiredCents: at(r.hiredCents) } : {}) };
+    const pct = (material !== null && (r.self || BOUGHT.test(r.key)) ? material : region?.pct) ?? 100;
+    if (pct === 100 || r.own) return r;
+    const at = (n: number) => Math.round((n * pct) / 100);
+    return { ...r, rateCents: at(r.rateCents), cents: at(r.cents), lowCents: at(r.lowCents), highCents: at(r.highCents), ...(r.upgradeCents ? { upgradeCents: at(r.upgradeCents) } : {}), ...(r.hiredCents ? { hiredCents: Math.round((r.hiredCents * (region?.pct ?? 100)) / 100) } : {}) };
   };
   const rows = raw.map((r): CostRow => ({ ...local(r), basis: basisOf(d, r), method: r.method ?? (r.own ? 'quote' : r.provisional ? 'allowance' : r.key === 'finish.interior' ? 'floor' : BOUGHT.test(r.key) ? 'bought' : 'installed') }));
   const totalCents = sum(rows.map((r) => r.cents));

@@ -28,6 +28,8 @@ export const CONDITIONS = {
   jurisdiction: text('place', 'Building department', 'City or county that gives the permit'),
   localCode: text('place', 'Local changes to the building code', 'What the building department names, or “none”'),
   costIndexPct: number('place', 'Building costs here, against the national average (100)', '%', 50, 300),
+  materialPct: number('place', 'Prices of materials alone here, against the national average (100)', '%', 50, 300),
+  depotMi: number('place', 'Way to the place the containers come from', 'mi', 0, 5000),
   facingDeg: number('place', 'Where the top of the plan faces, clockwise from true north', '°', 0, 359),
   soil: text('ground', 'Soil', 'As the soil report or survey names it'),
   geotech: text('ground', 'Soil report', 'Report number and date'),

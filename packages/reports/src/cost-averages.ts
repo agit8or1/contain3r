@@ -160,6 +160,12 @@ export const OWN_SUMS = {
   'plan.sumFees': { group: 'fees', label: 'Impact fees and long utility runs', what: 'they depend on the authority and the lot' },
   'plan.sumTax': { group: 'fees', label: 'Sales tax', what: 'not added: the rates do not part materials from work' },
 } as const satisfies Readonly<Record<string, { group: PlanGroup; label: string; what: string }>>;
+/** Dollars for bringing one container over a known distance: one source (Conexwest, read 2027-01-01), by the mile past 200. */
+export function deliveryRate(miles: number): { low: number; mid: number; high: number } {
+  if (miles <= 50) return { low: 300, mid: 550, high: 800 };
+  if (miles <= 200) return { low: 800, mid: 1300, high: 1800 };
+  return { low: Math.max(800, 2 * miles), mid: Math.max(1300, 3.75 * miles), high: Math.max(1800, 5 * miles) };
+}
 /** Dollars for a removed wall at the two lengths its sources are taken at (see plan.wallRemoved), and in between by length. */
 const WALL_AT = [
   { mm: 2438, low: 3000, mid: 5500, high: 8000 },

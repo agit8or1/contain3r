@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ALLOWANCE_DISCLAIMER, ALLOWANCE_KEYS, MARKET_AVERAGES, allowanceSourceText, type MarketAverage } from '@contain3r/model/v4';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanAverage } from '@contain3r/reports';
 import { CostChoices } from './CostChoices';
+import { PriceNotes } from './PriceNotes';
 import { CostScopesPanel } from './CostScopesPanel';
 import { resetAllowances, clearAllowance, setAllowanceRate } from '@contain3r/editor-core';
 import { SAMPLES, preloadSamples, type SampleInfo } from '../samples';
@@ -228,6 +229,7 @@ export function AllowancesContent() {
       </div>
       <CostScopesPanel />
       <CostChoices />
+      <PriceNotes />
       <table className="qty" style={{ marginTop: 10 }} id="allowances-table">
         <thead>
           <tr>
