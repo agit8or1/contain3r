@@ -50,7 +50,7 @@ interface Scenario { id: string; name: string; design: Design | null; steps: Ste
 const KIND: Record<string, Why> = { used: 'purchase', roof: 'scope', doors: 'material', windows: 'redesign', steel: 'redesign', floors: 'material', siding: 'material', level: 'material', own: 'labor' };
 const UNUSED: Record<string, string> = {
   steel: 'Keeping more of the steel walls was tried and not used: their lining costs more than the cutting saves',
-  floors: 'Floors stay: they are laminate, the cheapest class on record',
+  floors: 'Floors stay: they are laminate, neither hardwood nor tile',
   siding: 'Siding stays: it covers insulation that lies outside the steel',
 };
 /** proposals one on top of the other, each with what it changes in the whole */

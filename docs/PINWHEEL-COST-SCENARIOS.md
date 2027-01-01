@@ -31,7 +31,7 @@ The home is the same. It costs more here because work that build 107 named as mi
 |---|---|---|---:|---:|
 | **B: Same drawing, corrected and itemized** | Correction of the pricing | the steps above | +$66,708.75 | $510,132.07 |
 | **C: Economical materials** | Other material or level | The estimate stands lower in the range of each published price | −$25,978.39 | $484,153.68 |
-|  | Other material or level | Floors stay: they are laminate, the cheapest class on record | $0 | $484,153.68 |
+|  | Other material or level | Floors stay: they are laminate, neither hardwood nor tile | $0 | $484,153.68 |
 |  | Other material or level | Siding stays: it covers insulation that lies outside the steel | $0 | $484,153.68 |
 | **D: Original container roofs kept** | Less built | No second roof covering on the containers, and no gutters with it; The roof insulation moves from above the steel to inside: closed-cell spray foam under the steel | −$44,018.12 | $466,113.95 |
 | **E: Most of the inside by the owner** | Own work | Framing, insulation, drywall, paint, floors, tile and trim: only the material is paid where a source prices it | −$45,906.05 | $464,226.02 |
@@ -43,7 +43,7 @@ The home is the same. It costs more here because work that build 107 named as mi
 |  | Other material or level | 6 pocket or barn doors indoors become hinged doors, about $5,580 less | −$5,580.00 | $441,333.95 |
 |  | Other design | 3 windows of 5'-0" or wider become 4'-0" wide: a smaller cut in the steel, about $4,620 less | −$4,622.94 | $436,711.01 |
 |  | Other design | Keeping more of the steel walls was tried and not used: their lining costs more than the cutting saves | $0 | $436,711.01 |
-|  | Other material or level | Floors stay: they are laminate, the cheapest class on record | $0 | $436,711.01 |
+|  | Other material or level | Floors stay: they are laminate, neither hardwood nor tile | $0 | $436,711.01 |
 |  | Other material or level | Siding stays: it covers insulation that lies outside the steel | $0 | $436,711.01 |
 |  | Other material or level | The estimate stands lower in the range of each published price | −$25,220.08 | $411,490.93 |
 |  | Own work | Painting, flooring, base and casing by the owner: only the material is paid | −$22,752.97 | $388,737.96 |
