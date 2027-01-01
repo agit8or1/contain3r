@@ -657,16 +657,21 @@
    "implementation": "partial",
    "testing": "done",
    "verification": "done",
-   "existing": "cold, hot and drain runs with lengths, sizes, fittings and valves, routes that stay inside and pass the supports, riser diagrams, cleanouts, shut-offs, main inlet; hot water waiting time for each basin and shower against the WaterSense limit; traps grouped for shared vents by the distances of the International Plumbing Code; sewer or septic heights; notices that it is schematic",
-   "missing": "vent pipes drawn and priced; hose bibs, filtration, recirculation and rainwater as choices; heights of supply pipes; access panels drawn",
+   "existing": "cold, hot and drain runs with lengths, sizes, fittings and valves, routes that stay inside and pass the supports, riser diagrams, cleanouts, shut-offs, main inlet; hot water waiting time for each basin and shower against the WaterSense limit; traps grouped for shared vents by the distances of the International Plumbing Code; sewer or septic heights; notices that it is schematic; outdoor faucets, filter, recirculation, leak shut-off and rainwater tank as optional upgrades",
+   "missing": "vent pipes drawn and priced; the same upgrades drawn as pipes; heights of supply pipes; access panels drawn",
    "files": [
     "packages/engine/src/plumbing.ts",
     "packages/engine/src/plumbing-more.ts",
     "packages/engine/src/service-points.ts",
-    "packages/reports/src/buildplans.ts"
+    "packages/reports/src/buildplans.ts",
+    "packages/model/src/v4/upgrades.ts",
+    "packages/reports/src/costing/upgrades.ts",
+    "apps/web/src/ui/UpgradesPanel.tsx"
    ],
    "tests": [
-    "packages/engine/test/plumbing-more.test.ts"
+    "packages/engine/test/plumbing-more.test.ts",
+    "packages/reports/test/upgrades.test.ts",
+    "tests/e2e/upgrades.spec.ts"
    ]
   },
   {
@@ -686,12 +691,22 @@
    "title": "Low-voltage and smart home options",
    "line": 2062,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 49 of the R3 checklist: a network or TV outlet as a symbol, without a cable",
-   "missing": "cable ways drawn on the plan; fiber, home automation and outdoor links as kinds of their own; prices (no sourced rate); battery backup of the cabinet; placing by itself",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "network cabinet, access points, cameras, doorbell, door reader, alarm panel and speakers as devices; a cable to each with its length and the steel walls it meets; Wi-Fi room by room from the reach or readings entered; every item of the directive as an optional upgrade with what it needs for space, air and power, priced apart from the home",
+   "missing": "cable ways drawn on the plan; fiber as a kind of its own; published prices for the cabinet, access points, alarm, audio and sensors; placing by itself",
+   "files": [
+    "packages/engine/src/network.ts",
+    "packages/reports/src/systems-sheets.ts",
+    "packages/model/src/v4/upgrades.ts",
+    "packages/reports/src/costing/upgrades.ts",
+    "apps/web/src/ui/UpgradesPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/upgrades.test.ts",
+    "tests/e2e/upgrades.spec.ts",
+    "tests/e2e/systems.spec.ts"
+   ]
   },
   {
    "section": 44,
@@ -800,12 +815,21 @@
    "title": "Solar, battery and backup power",
    "line": 2429,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 59 of the R3 checklist: nothing of its own; the roof comparison says what each roof means for panels",
-   "missing": "panels drawn on roof, canopy or ground; shading; roof conflicts by place (joints, vents); cable ways; yearly yield; prices (no sourced rate)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "partial",
+   "existing": "panels, battery, generator and transfer switch entered and drawn; watts, area against the open roofs, hours the battery lasts for the chosen circuits; prices for panels, battery and generator as optional upgrades",
+   "missing": "panels drawn on roof, canopy or ground; shading; conflicts with joints and vents; cable ways; yield in a year",
+   "files": [
+    "packages/engine/src/power.ts",
+    "packages/reports/src/systems-sheets.ts",
+    "packages/model/src/v4/upgrades.ts",
+    "packages/reports/src/costing/upgrades.ts",
+    "apps/web/src/ui/UpgradesPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/upgrades.test.ts",
+    "tests/e2e/upgrades.spec.ts"
+   ]
   },
   {
    "section": 53,

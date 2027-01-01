@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Optional upgrades: 22 of them for water, power, network, security and comfort, counted from the drawing or by number, priced apart from the home with their sources, and with what each needs.
 - Plumbing: how long hot water takes to each basin and shower, against the WaterSense limit, and how the traps could share vents. The pipes no longer depend on the order of the file.
 - Foundation: supports in three classes (counted, needed where walls are taken out, engineered), and one set of heights from the floor to the sewer with the floor height the drains need.
 - Lot and site plan: the lot drawn or read from a survey, setbacks, what stands there, the ground inside every limit, places where the home fits, a site plan sheet, and the reach from a place for the crane.

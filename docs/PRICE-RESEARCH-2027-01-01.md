@@ -861,3 +861,20 @@ Half-bath rough-in, furring, vapor barrier, grading, catch basin, drain pipe, si
 - ThePricer (July 15, 2026): catch basin installed at a home $590 to $2,100, from reports of two cities; buried yard drains $8 to $15 a foot, quoted from HomeGuide. https://www.thepricer.org/how-much-does-a-concrete-catch-basin-cost/
 - Landscaping Network (no date): drains with inlets below ground $8 to $10 a foot, installation. https://landscapingnetwork.com/drainage/cost.html
 - HomeAdvisor refused to be read. No installed price was found for an outdoor pump, planting or an overflow: those stay without a price.
+
+## Optional upgrades
+
+Every page was read on 2027-01-01. Prices are installed, before incentives.
+
+- Outdoor faucet: LawnStarter (December 28, 2026) $190 / $360 / $415; Fixr (January 31, 2025) $150 to $500, average about $200. Used 150 / 280 / 500. https://www.lawnstarter.com/blog/cost/outdoor-spigot-price https://www.fixr.com/costs/outdoor-spigot-install
+- Filter for the whole home: Modernize (November 3, 2026) $850 / $2,270 / $5,400. Bob Vila (2022) has an average of $2,078, not used for its age. https://modernize.com/water-treatment/water-filtration-system-cost
+- Rainwater tank: Fixr (January 31, 2025), dry system with a 5,000 gallon plastic tank, $1,000 to $5,000, many about $2,500. https://www.fixr.com/costs/rainwater-collection-system
+- Car charger: Qmerit (October 2026) $749 / $1,700 / $2,500 with the charger. EnergySage (June 22, 2026): $800 to $3,000 before equipment. https://qmerit.com/blog/understanding-your-ev-home-charging-station-costs-for-installation/ https://energysage.com/ev-charging/how-much-does-ev-charger-installation-cost/
+- Standby generator: Inch Calculator (August 7, 2023) about $7,500, from $4,000; homeyou (September 24, 2026) $7,882 to $15,050, average $10,941. Used 4,000 / 9,200 / 15,050. https://www.inchcalculator.com/backup-generator-cost-guide/ https://www.homeyou.com/generator-installation-cost
+- Solar panels, a watt: EnergySage (June 30, 2026) $2.60, by state $2.12 to $3.73; SolarReviews (December 2026) $3.03. Used 2.12 / 2.80 / 3.73. https://www.energysage.com/local-data/solar-panel-cost/ https://www.solarreviews.com/blog/solar-panel-cost
+- Home battery, a kWh: EnergySage (July 13, 2026) $15,647 for 13.5 kWh, so $1,159; Solar.com (January 1, 2027) $950 to $2,050 with new panels. Used 950 / 1,330 / 2,050. https://www.energysage.com/local-data/energy-storage-cost/ https://solar.com/learn/solar-battery-price/
+- Network cable with outlet: LatestCost (October 9, 2026) $100 to $200 in open walls; Fixr (January 31, 2025) $125 to $250. Used 100 / 170 / 250. https://latestcost.com/how-much-does-it-cost-run-cat6-cable-house/ https://www.fixr.com/costs/upgrading-to-cat6-cabling
+- Wired cameras: Fixr (January 31, 2025), four installed $600 to $2,000. A quarter used for one. https://www.fixr.com/costs/install-video-surveillance-cameras
+- Video doorbell, wired: eufy, a maker (December 1, 2026), $210 to $530. https://www.eufy.com/blogs/video-doorbell/how-much-does-it-cost-to-install-a-doorbell
+- No installed price could be read: recirculation pump (HomeServe refused, LatestCost page gone), automatic leak shut-off (only the price of one device, $623.99). Not looked for: network cabinet, access points, alarm panel, door reader, speakers, theater wiring, smart switches, sensors, meters, battery for the cabinet. All of these have no price until the owner enters one.
+- Angi, HomeGuide and ConsumerAffairs refused to be read.

@@ -88,6 +88,8 @@ import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
+import { upgradePlan } from './costing/upgrades.js';
+import { regionOf } from './costs.js';
 import { heights, postPlaces, supportText } from './checks/heights.js';
 import { PROPERTY_NOTICE, propertyPart, propertySections } from './propertysheet.js';
 import { ROOF_NOTICE, roofPart, roofSection, roofJointSection, courtyardSection } from './roofsheet.js';
@@ -914,6 +916,22 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   }
   if (cost) {
     sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs, laborOf(d, cost), { rooms: roomCosts(d, cost), job: jobMoney(d, cost) }));
+    const extra = upgradePlan(d, regionOf(d)?.pct);
+    const wanted = extra.lines.filter((l) => l.quantity > 0);
+    const money = (c: number | null) => (c === null ? 'no price' : `$${Math.round(c / 100).toLocaleString('en-US')}`);
+    if (wanted.length)
+      sections.push({
+        heading: 'Optional upgrades',
+        level: 2,
+        paragraphs: [
+          `What this home can have besides what it needs: drawn on the plans, or chosen. It is not in the total of the home. By published averages and the prices entered: ${money(extra.cents)} (${money(extra.lowCents)} to ${money(extra.highCents)}); with the home ${money(cost.totalCents + extra.cents)}.${extra.open.length ? ` Without a price, and not in these sums: ${extra.open.join(', ')}.` : ''}`,
+          `Sources: ${[...new Map(wanted.flatMap((l) => (l.own ? [] : (l.price?.sources ?? []))).map((x) => [x.url, `${x.title} (${x.date})`])).values()].join('; ') || 'prices entered'}.`,
+        ],
+        table: {
+          columns: [col('u', 'Upgrade', 30), col('q', 'How many', 12), col('e', 'For one', 12), col('s', 'Together', 12), col('r', 'Range', 20), col('n', 'Needs', 54)],
+          rows: wanted.map((l) => [l.label, `${Number(l.quantity.toFixed(1)).toLocaleString('en-US')}${l.unit === 'each' ? '' : ` ${l.unit}`}`, l.eachCents === null ? 'no price' : `$${(l.eachCents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}${l.own ? ', yours' : ''}`, money(l.cents), l.cents === null || l.own ? '—' : `${money(l.lowCents)} to ${money(l.highCents)}`, l.needs]),
+        },
+      });
     const value = containerValueSection(d, cost);
     if (value) sections.push(value);
     const kinds = containerSupplySection(d);

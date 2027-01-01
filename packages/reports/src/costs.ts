@@ -320,8 +320,8 @@ export function planCost(d: Design): PlanCost {
   put('plan.zoneNext', heads - outdoor);
   put('plan.hood', device('rangeHood'));
   put('plan.bathFan', device('exhaustFan'));
-  if (Object.values(d.entities).some((e) => e.kind === 'device' && isLowVoltage(e.type))) no('Network and security', 'devices, cables and fitting: no rate is on record; get a quote');
-  if (d.power?.mount || d.power?.panels || Object.values(d.entities).some((e) => e.kind === 'device' && isPowerDevice(e.type))) no('Solar, battery and backup power', 'equipment, supports and connection: no rate is on record; get a quote');
+  if (Object.values(d.entities).some((e) => e.kind === 'device' && isLowVoltage(e.type))) no('Network and security', 'priced apart, in the list of optional upgrades; what has no price there needs a quote');
+  if (d.power?.mount || d.power?.panels || Object.values(d.entities).some((e) => e.kind === 'device' && isPowerDevice(e.type))) no('Solar, battery and backup power', 'priced apart, in the list of optional upgrades; what fixes them to the roof needs a quote');
   put('plan.freshAir', device('freshAir'));
   if (kindOf('hvac').length) no('Central heating and cooling', 'air handler, ducts and grilles: no rate is on record');
   else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');

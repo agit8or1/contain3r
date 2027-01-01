@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 54 | 30 |
-| verification | 55 | 3 | 27 |
+| testing | 1 | 52 | 32 |
+| verification | 53 | 4 | 28 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 40 | Foundation and plumbing coordination | partial | done | done |
 | 41 | Plumbing system overhaul | partial | done | done |
 | 42 | Electrical system overhaul | partial | partial | open |
-| 43 | Low-voltage and smart home options | partial | partial | open |
+| 43 | Low-voltage and smart home options | partial | done | done |
 | 44 | HVAC system optimization | partial | partial | open |
 | 45 | Humidity and ventilation | partial | partial | open |
 | 46 | Building envelope and insulation | partial | partial | open |
@@ -64,7 +64,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 49 | Energy performance engine | partial | partial | open |
 | 50 | Building shape and compactness | partial | done | done |
 | 51 | Solar orientation and passive design | partial | partial | open |
-| 52 | Solar, battery and backup power | partial | partial | open |
+| 52 | Solar, battery and backup power | partial | done | partial |
 | 53 | Maintenance and lifecycle costs | partial | partial | open |
 | 54 | Acoustic design | partial | partial | open |
 | 55 | Fire and life safety screening | partial | partial | open |
@@ -381,10 +381,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 41 Plumbing system overhaul
 
-- There: cold, hot and drain runs with lengths, sizes, fittings and valves, routes that stay inside and pass the supports, riser diagrams, cleanouts, shut-offs, main inlet; hot water waiting time for each basin and shower against the WaterSense limit; traps grouped for shared vents by the distances of the International Plumbing Code; sewer or septic heights; notices that it is schematic
-- Missing, and remaining limits: vent pipes drawn and priced; hose bibs, filtration, recirculation and rainwater as choices; heights of supply pipes; access panels drawn
-- Files: `packages/engine/src/plumbing.ts`, `packages/engine/src/plumbing-more.ts`, `packages/engine/src/service-points.ts`, `packages/reports/src/buildplans.ts`
-- Tests: `packages/engine/test/plumbing-more.test.ts`
+- There: cold, hot and drain runs with lengths, sizes, fittings and valves, routes that stay inside and pass the supports, riser diagrams, cleanouts, shut-offs, main inlet; hot water waiting time for each basin and shower against the WaterSense limit; traps grouped for shared vents by the distances of the International Plumbing Code; sewer or septic heights; notices that it is schematic; outdoor faucets, filter, recirculation, leak shut-off and rainwater tank as optional upgrades
+- Missing, and remaining limits: vent pipes drawn and priced; the same upgrades drawn as pipes; heights of supply pipes; access panels drawn
+- Files: `packages/engine/src/plumbing.ts`, `packages/engine/src/plumbing-more.ts`, `packages/engine/src/service-points.ts`, `packages/reports/src/buildplans.ts`, `packages/model/src/v4/upgrades.ts`, `packages/reports/src/costing/upgrades.ts`, `apps/web/src/ui/UpgradesPanel.tsx`
+- Tests: `packages/engine/test/plumbing-more.test.ts`, `packages/reports/test/upgrades.test.ts`, `tests/e2e/upgrades.spec.ts`
 
 ## 42 Electrical system overhaul
 
@@ -395,10 +395,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 43 Low-voltage and smart home options
 
-- There: see section 49 of the R3 checklist: a network or TV outlet as a symbol, without a cable
-- Missing, and remaining limits: cable ways drawn on the plan; fiber, home automation and outdoor links as kinds of their own; prices (no sourced rate); battery backup of the cabinet; placing by itself
-- Files: none yet
-- Tests: none yet
+- There: network cabinet, access points, cameras, doorbell, door reader, alarm panel and speakers as devices; a cable to each with its length and the steel walls it meets; Wi-Fi room by room from the reach or readings entered; every item of the directive as an optional upgrade with what it needs for space, air and power, priced apart from the home
+- Missing, and remaining limits: cable ways drawn on the plan; fiber as a kind of its own; published prices for the cabinet, access points, alarm, audio and sensors; placing by itself
+- Files: `packages/engine/src/network.ts`, `packages/reports/src/systems-sheets.ts`, `packages/model/src/v4/upgrades.ts`, `packages/reports/src/costing/upgrades.ts`, `apps/web/src/ui/UpgradesPanel.tsx`
+- Tests: `packages/reports/test/upgrades.test.ts`, `tests/e2e/upgrades.spec.ts`, `tests/e2e/systems.spec.ts`
 
 ## 44 HVAC system optimization
 
@@ -458,10 +458,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 52 Solar, battery and backup power
 
-- There: see section 59 of the R3 checklist: nothing of its own; the roof comparison says what each roof means for panels
-- Missing, and remaining limits: panels drawn on roof, canopy or ground; shading; roof conflicts by place (joints, vents); cable ways; yearly yield; prices (no sourced rate)
-- Files: none yet
-- Tests: none yet
+- There: panels, battery, generator and transfer switch entered and drawn; watts, area against the open roofs, hours the battery lasts for the chosen circuits; prices for panels, battery and generator as optional upgrades
+- Missing, and remaining limits: panels drawn on roof, canopy or ground; shading; conflicts with joints and vents; cable ways; yield in a year
+- Files: `packages/engine/src/power.ts`, `packages/reports/src/systems-sheets.ts`, `packages/model/src/v4/upgrades.ts`, `packages/reports/src/costing/upgrades.ts`, `apps/web/src/ui/UpgradesPanel.tsx`
+- Tests: `packages/reports/test/upgrades.test.ts`, `tests/e2e/upgrades.spec.ts`
 
 ## 53 Maintenance and lifecycle costs
 

@@ -4,6 +4,7 @@
  * Prices are not here: published averages are in the reports package, the owner's own rates in `allowances`.
  */
 import * as z from 'zod/mini';
+import { UPGRADES, type UpgradeChoice, type UpgradeId } from './upgrades.js';
 import { JOB_LIMITS, jobSchemas, type Bid, type KeptEstimate, type MoneyEntry } from './job-money.js';
 import { PRICE_KEY, PRICE_NOTE_LIMIT, priceNoteSchema, type PriceNote } from './price-notes.js';
 
@@ -208,6 +209,8 @@ export interface Placing {
   loads?: number;
 }
 export interface Costing {
+  /** wanted besides what the home needs; priced apart */
+  upgrades?: Partial<Record<UpgradeId, UpgradeChoice>>;
   placing?: Placing;
   interior?: InteriorMethod;
   level?: FinishLevel;
@@ -254,6 +257,7 @@ const alone = <T extends { id: string }>(x: readonly T[]) => new Set(x.map((y) =
 /** two chosen quotes never pay for the same part */
 const apart = (x: readonly Bid[]) => { const s = x.filter((b) => b.chosen).flatMap((b) => b.scopes); return new Set(s).size === s.length; };
 export const costingSchema = z.object({
+  upgrades: z.optional(z.partialRecord(keysOf(UPGRADES), z.object({ count: z.optional(z.number().check(z.minimum(0), z.maximum(1_000_000))), cents: z.optional(z.int().check(z.minimum(0), z.maximum(100_000_000))) }))),
   placing: z.optional(z.object({ way: z.optional(keysOf(PLACING_WAYS)), visits: z.optional(z.int().check(z.minimum(1), z.maximum(100))), loads: z.optional(z.int().check(z.minimum(1), z.maximum(500))) })),
   interior: z.optional(keysOf(INTERIOR_METHODS)),
   level: z.optional(keysOf(FINISH_LEVELS)),

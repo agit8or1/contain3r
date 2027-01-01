@@ -10,6 +10,7 @@ import { CostChoices } from './CostChoices';
 import { PriceNotes } from './PriceNotes';
 import { JobMoneyPanel } from './JobMoneyPanel';
 import { SystemsPanel } from './SystemsPanel';
+import { UpgradesPanel } from './UpgradesPanel';
 import { SaveMoney } from './SaveMoney';
 import { CostScopesPanel } from './CostScopesPanel';
 import { resetAllowances, clearAllowance, setAllowanceRate } from '@contain3r/editor-core';
@@ -233,6 +234,7 @@ export function AllowancesContent() {
       <CostScopesPanel />
       <JobMoneyPanel />
       <SaveMoney />
+      <UpgradesPanel />
       <SystemsPanel />
       <CostChoices />
       <PriceNotes />
