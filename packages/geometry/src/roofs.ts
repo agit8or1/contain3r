@@ -181,6 +181,9 @@ export function roofSurvey(d: Design, tol = TOUCH_TOL): RoofSurvey {
     }
 
     const roofOf = (c: number) => (owner[c] !== -1 && above[c] === -1 ? owner[c]! : -1);
+    /** containers with nothing over any part of them: their roof is the container’s own, whatever a neighbour a hair away does to the grid */
+    const bare = cs.map(() => true);
+    for (let c = 0; c < nx * ny; c++) if (owner[c] !== -1 && above[c] !== -1) bare[owner[c]!] = false;
     const acc = cs.map(() => ({ area: 0, minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, raw: [] as RoofEdge[], cvx: 0, ccv: 0, cvxEnds: zero(), ccvEnds: zero() }));
     for (let i = 1; i < nx - 1; i++)
       for (let j = 1; j < ny - 1; j++) {
@@ -277,10 +280,10 @@ export function roofSurvey(d: Design, tol = TOUCH_TOL): RoofSurvey {
         containerId: c.id,
         levelId: level.id,
         levelIndex: li,
-        planMm2: a.area,
+        planMm2: bare[k] ? (rect.maxX - rect.minX) * (rect.maxY - rect.minY) : a.area,
         bounds,
         rectangular: Math.abs((bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY) - a.area) < 1,
-        whole: Math.abs((rect.maxX - rect.minX) * (rect.maxY - rect.minY) - a.area) < 1,
+        whole: bare[k]! || Math.abs((rect.maxX - rect.minX) * (rect.maxY - rect.minY) - a.area) < 1,
         topMm: top[k]!,
         edges,
         convexCorners: a.cvx,

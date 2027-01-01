@@ -60,6 +60,8 @@ describe('the plumbing plan', () => {
         const shift = { cold: -40, hot: 40, drain: 120 }[k];
         for (const f of w.fixtures) {
           if (k === 'drain' ? !f.drainIn : !f[k] || /heater/i.test(f.type)) continue;
+          // a dishwasher empties into the sink on its floor
+          if (k === 'drain' && f.type === 'dishwasher' && w.fixtures.some((x) => x.levelId === f.levelId && x.type === 'sink')) continue;
           const at = { x: Math.round(f.at.x + shift), y: Math.round(f.at.y + shift) };
           const on = w.runs.some((r) => r.system === k && r.levelId === f.levelId && r.pts.slice(1).some((q, i) => at.x >= Math.min(q.x, r.pts[i]!.x) && at.x <= Math.max(q.x, r.pts[i]!.x) && at.y >= Math.min(q.y, r.pts[i]!.y) && at.y <= Math.max(q.y, r.pts[i]!.y)));
           expect(on, `${s.id}: ${f.label} on ${k}`).toBe(true);

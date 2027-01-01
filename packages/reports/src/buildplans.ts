@@ -71,7 +71,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_STATE_NOTES,
   servedFloor,
 } from '@contain3r/engine';
-import { DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -484,7 +484,7 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
         ['Kind of document', kind],
         ...blockers.map((b) => [`Open: ${b.label.toLowerCase()}`, b.count > 1 ? `${b.count} points. First: ${b.first}` : b.first]),
         ['Bedrooms', count('bedroom', 'guest')],
-        ['Bathrooms', count('bathroom')],
+        ['Bathrooms', bathrooms(s)],
         ['Finished floor', area(s.total.finishedMm2)],
         ['Outside', s.total.courtyardMm2 + s.total.deckMm2 + s.total.coveredMm2 > 0.5 ? [s.total.courtyardMm2 > 0.5 ? `courtyards ${area(s.total.courtyardMm2)}` : '', s.total.deckMm2 > 0.5 ? `decks and patios ${area(s.total.deckMm2)}${s.total.courtyardMm2 > 0.5 ? ' (a deck in a courtyard is in both)' : ''}` : '', s.total.coveredMm2 > 0.5 ? `under separate roofs ${area(s.total.coveredMm2)}` : ''].filter(Boolean).join(', ') : 'Nothing drawn'],
         ...(cost?.rows.length ? [['Estimated cost', `${about(cost.totalCents)}, range ${about(cost.lowCents)} to ${about(cost.highCents)}: published averages, not a quote.${left.length ? ` Not in it: ${left.join('; ')}.` : ''}`]] : []),
@@ -492,6 +492,12 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
       ],
     },
   };
+}
+const drainName = (r: { fixture?: string; main?: boolean }) => `${r.main ? 'Main drain' : 'Branch'} to ${r.fixture ?? 'a fixture'}`;
+/** “2 full, 1 half: Bathroom 1, Half bathroom, Bathroom 2” */
+function bathrooms(s: Snapshot): string {
+  const list = s.rooms.filter((r) => r.use === 'bathroom');
+  return list.length ? `${bathroomCount(list.map((r) => bathroomSort(r.furniture.map((e) => e.type))))}: ${list.map((r) => r.name).join(', ')}` : 'None found in the drawing';
 }
 /** The floor inside the shell by what serves it; nothing is called heated because its container is insulated. */
 function airRows(d: Design, levels: readonly string[], area: (mm2: number) => string): string[][] {
@@ -1573,10 +1579,10 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       sections.push({
         heading: 'Heights of the drains',
         level: 2,
-        paragraphs: [`From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w, len)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
+        paragraphs: [`A drain is named after the fixture at its far end, and is not that fixture: other drains join it on the way, and it has the size of the largest of them. From the bottom of the pipe up to the steel frame of its floor, at 1/4 in per foot. ${drainSpace(d, w, len)?.text ?? ''} A floor above needs this height below its frame too: a lowered ceiling, or a wall for the drain. Rails, joists and supports on the way, vents and cleanouts are for the plumber and the engineer.`],
         table: {
-          columns: [col('f', 'To fixture', 12), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
-          rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [r.fixture ?? '', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
+          columns: [col('f', 'Drain', 18), col('c', 'Also takes the water of', 20), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
+          rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [drainName(r), r.carries?.join(', ') ?? 'none', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
         },
       });
     const crossings = pipeCrossings(w);
@@ -1588,10 +1594,10 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         level: 2,
         paragraphs: [`Both hung under the steel frame of their floor. A drain falls on its way out, so a water pipe passes over it once there is room, and under it before that. Here ${!under ? (crossings.length === 1 ? 'the one crossing goes over' : `all ${crossings.length} crossings go over`) : `${crossings.length - under} of ${crossings.length} crossings go over and ${under} under`}. Counted with ${len(WATER_INSULATION_MM)} of insulation around the water pipe and ${len(CROSSING_GAP_MM)} between the two, planning values of this program. The plumber may choose other heights, or run the water in the walls.`],
         table: {
-          columns: [col('f', 'Drain to fixture', 16), col('l', 'Floor', 14), col('n', 'Crossings', 10, 'number'), col('o', 'Water passes', 20), col('d', 'Lowest point of the drain there', 26), col('w', 'Lowest point of the water pipe', 26)],
+          columns: [col('f', 'Drain', 18), col('l', 'Floor', 14), col('n', 'Crossings', 10, 'number'), col('o', 'Water passes', 20), col('d', 'Lowest point of the drain there', 26), col('w', 'Lowest point of the water pipe', 26)],
           rows: drains.sort((a, b) => (a[0]!.drain ?? '').localeCompare(b[0]!.drain ?? '', 'en', { numeric: true })).map((c) => {
             const u = c.filter((x) => x.passes === 'under').length;
-            return [c[0]!.drain ?? '', levelName.get(c[0]!.levelId) ?? '', c.length, !u ? 'over the drain' : u === c.length ? 'under the drain' : `${c.length - u} over, ${u} under`, `${len(Math.max(...c.map((x) => x.drainBottomMm)))} below the frame`, `${len(Math.max(...c.map((x) => x.waterBottomMm)))} below the frame`];
+            return [falls.filter((r) => r.levelId === c[0]!.levelId && r.fixture === c[0]!.drain).map(drainName)[0] ?? c[0]!.drain ?? '', levelName.get(c[0]!.levelId) ?? '', c.length, !u ? 'over the drain' : u === c.length ? 'under the drain' : `${c.length - u} over, ${u} under`, `${len(Math.max(...c.map((x) => x.drainBottomMm)))} below the frame`, `${len(Math.max(...c.map((x) => x.waterBottomMm)))} below the frame`];
           }),
         },
       });

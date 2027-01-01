@@ -290,7 +290,9 @@ describe('plumbing plan', () => {
       const near = (sys: string) => w.runs.some((r) => r.levelId === f.levelId && r.system === sys && r.pts.some((p) => Math.hypot(p.x - f.at.x, p.y - f.at.y) < 400)) || w.runs.some((r) => r.levelId === f.levelId && r.system === sys && touches(r.pts, f.at));
       if (f.cold) expect(near('cold'), `${f.mark} ${f.label} cold`).toBe(true);
       if (f.hot && f.type !== 'waterHeater') expect(near('hot'), `${f.mark} ${f.label} hot`).toBe(true);
-      if (f.drainIn) expect(near('drain'), `${f.mark} ${f.label} drain`).toBe(true);
+      // a dishwasher empties into the sink on its floor, which has the drain
+      const bySink = f.type === 'dishwasher' && w.fixtures.some((x) => x.levelId === f.levelId && x.type === 'sink');
+      if (f.drainIn && !bySink) expect(near('drain'), `${f.mark} ${f.label} drain`).toBe(true);
     }
     for (const p of w.pipe) expect(p.lengthMm).toBeGreaterThan(0);
     // a toilet has its flange, every other drain but the dishwasher's a trap
@@ -342,7 +344,7 @@ describe('the summary and the sets for one reader', () => {
     const rows = new Map(plans(d).doc.sections[0]!.table!.rows.map((r) => [r[0], String(r[1])]));
     expect(rows.get('Design')).toContain('6 containers');
     expect(rows.get('Bedrooms')).toMatch(/^\d+: /);
-    expect(rows.get('Bathrooms')).toMatch(/^\d+: /);
+    expect(rows.get('Bathrooms')).toMatch(/^\d+ (full|half)[^:]*: /);
     expect(rows.get('Finished floor')).toContain('sq ft');
     expect(rows.get('Outside')).toContain('courtyard');
     expect(rows.get('Estimated cost')).toMatch(/not a quote.*Not in it: /);

@@ -68,6 +68,8 @@ export function containerValueSection(d: Design, c: PlanCost): Section | null {
   const frames = list.filter((x) => x.mostlyFrame);
   const total = (f: (x: ContainerValue) => number | null) => (list.some((x) => f(x) === null) ? null : sum(list.map((x) => f(x)!)));
   const floor = sum(list.map((x) => x.floorMm2));
+  const whole = designSnapshot(d).total.finishedMm2;
+  const between = formatArea(Math.max(0, whole - floor), d.units);
   const shell = total((x) => (x.buyCents === null ? null : x.buyCents + (x.deliveryCents ?? 0) + x.cuttingCents));
   return {
     heading: 'What each container gives, and what it costs',
@@ -77,12 +79,13 @@ export function containerValueSection(d: Design, c: PlanCost): Section | null {
       ...(frames.length
         ? [`${frames.map((x) => x.mark).join(', ')}: more than half of the walls ${frames.length === 1 ? 'is' : 'are'} cut away, so ${frames.length === 1 ? 'it serves' : 'they serve'} mostly as a frame. Ask for the price of a framed part in ${frames.length === 1 ? 'its' : 'their'} place, or look for a plan that keeps more steel under Checks, Optimize Design.`]
         : ['No container has more than half of its walls cut away.']),
+      ...(whole - floor > 0.005 * SF && between !== formatArea(0, d.units) ? [`${between} of the finished floor lies outside every container, mostly in the joints between them: it is in the total and in no row.`] : []),
       'The share of steel that is left does not say whether a container is strong enough. That is for the structural engineer.',
     ],
     table: {
       columns: [col('m', 'Mark', 6), col('n', 'Container', 24), col('f', 'Finished floor', 13), col('w', 'Walls kept', 10), col('r', 'Steel taken out', 13), col('b', 'Buying', 11, 'money'), col('d', 'Delivery', 11, 'money'), col('c', 'Cutting and framing', 13, 'money'), col('i', 'Interior finish', 12, 'money'), col('s', 'Each sq ft of floor', 12, 'money')],
       rows: list.map((x): Cell[] => [x.mark, x.label, formatArea(x.floorMm2, d.units), `${Math.round(100 * (1 - x.removedMm2 / x.wallMm2))}%`, formatArea(x.removedMm2, d.units), x.buyCents, x.deliveryCents, x.cuttingCents, x.finishCents, x.perSfCents]),
-      total: ['All', '', formatArea(floor, d.units), `${Math.round(100 * (1 - sum(list.map((x) => x.removedMm2)) / sum(list.map((x) => x.wallMm2))))}%`, formatArea(sum(list.map((x) => x.removedMm2)), d.units), total((x) => x.buyCents), total((x) => x.deliveryCents), total((x) => x.cuttingCents), total((x) => x.finishCents), shell === null || floor < SF ? null : Math.round(shell / (floor / SF))],
+      total: ['All', '', formatArea(whole, d.units), `${Math.round(100 * (1 - sum(list.map((x) => x.removedMm2)) / sum(list.map((x) => x.wallMm2))))}%`, formatArea(sum(list.map((x) => x.removedMm2)), d.units), total((x) => x.buyCents), total((x) => x.deliveryCents), total((x) => x.cuttingCents), total((x) => x.finishCents), shell === null || floor < SF ? null : Math.round(shell / (floor / SF))],
     },
   };
 }

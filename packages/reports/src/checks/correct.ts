@@ -1623,6 +1623,7 @@ const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
   ['fixture', moveItems],
   ['trades.panel-and-furniture', moveItems],
   ['trades.pocket-door-and-plumbing', otherDoor],
+  ['trades.pocket-door-and-crossing-wall', otherDoor],
   ['trades.pocket-door-and-device', moveOrLayOut],
   ['trades.pipes-and-stair-opening', otherWall],
   ['trades.duct-and-beam-line', elsewhere],

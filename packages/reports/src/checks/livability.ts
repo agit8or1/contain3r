@@ -363,7 +363,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   if (free.length) say('tall-free', `Tall, and with no wall at its back or side: ${free.map((q) => `the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. Fasten it to the floor or the ceiling, as its maker says, so that it cannot tip.`, free.map((q) => q.r), free.map((q) => q.e.id));
 
   const glare = inGlare(f);
-  if (glare.length) say('glare', `Daylight shows in the screen: ${glare.map((q) => `a window or glass door is ${/^desk/.test(q.e.type) ? 'behind whoever sits at the desk' : 'across from the television'} in ${q.r.name}`).join('; ')}. A curtain or blind there helps, or a place with the window at its side.`, glare.map((q) => q.r), glare.map((q) => q.e.id));
+  if (glare.length) say('glare', `Daylight shows in the screen: ${[true, false].flatMap((desk) => [...new Set(glare.map((q) => q.r))].map((r) => glare.filter((q) => q.r === r && /^desk/.test(q.e.type) === desk))).filter((l) => l.length).map((l) => `a window or glass door is ${/^desk/.test(l[0]!.e.type) ? (l.length > 1 ? `behind whoever sits at any of ${l.length} desks` : 'behind whoever sits at the desk') : l.length > 1 ? `across from ${l.length} televisions` : 'across from the television'} in ${l[0]!.r.name}`).join('; ')}. A curtain or blind there helps, or a place with the window at its side.`, glare.map((q) => q.r), glare.map((q) => q.e.id));
 
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
   const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);

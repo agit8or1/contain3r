@@ -12,12 +12,12 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | Section | Title | Status | Changed under this directive |
 |---|---|---|---|
 | [1](#section-1) | Complete application and source audit | Implemented but incomplete |  |
-| [2](#section-2) | R3 reference document regression audit | Implemented but incomplete |  |
+| [2](#section-2) | R3 reference document regression audit | Implemented but incomplete | yes |
 | [3](#section-3) | Single authoritative project model | Implemented but incomplete |  |
-| [4](#section-4) | Numerical precision and reconciliation | Implemented but incomplete |  |
+| [4](#section-4) | Numerical precision and reconciliation | Implemented but incomplete | yes |
 | [5](#section-5) | Design maturity and document readiness | Implemented but incomplete |  |
 | [6](#section-6) | Intelligent issue management | Implemented but incomplete |  |
-| [7](#section-7) | Finding deduplication | Implemented but incomplete |  |
+| [7](#section-7) | Finding deduplication | Implemented but incomplete | yes |
 | [8](#section-8) | Automatic design repair engine | Implemented but incomplete |  |
 | [9](#section-9) | Multi-objective design optimization | Implemented but incomplete |  |
 | [10](#section-10) | Generate five genuinely different designs | Implemented but incomplete |  |
@@ -46,13 +46,13 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [33](#section-33) | Room connectivity and circulation | Implemented but incomplete |  |
 | [34](#section-34) | Room dimensions and usable space | Implemented but incomplete |  |
 | [35](#section-35) | Bedroom design | Implemented but incomplete |  |
-| [36](#section-36) | Bathroom design | Implemented but incomplete |  |
+| [36](#section-36) | Bathroom design | Implemented but incomplete | yes |
 | [37](#section-37) | Kitchen design | Implemented but incomplete |  |
 | [38](#section-38) | Dining and living spaces | Implemented but incomplete |  |
 | [39](#section-39) | Theater and media room design | Implemented but incomplete |  |
 | [40](#section-40) | Office and study design | Implemented but incomplete |  |
 | [41](#section-41) | Storage, laundry and service spaces | Missing |  |
-| [42](#section-42) | Door engine | Implemented but incomplete |  |
+| [42](#section-42) | Door engine | Implemented but incomplete | yes |
 | [43](#section-43) | Window and exterior opening engine | Implemented but incomplete |  |
 | [44](#section-44) | Accessibility and aging in place | Implemented but incomplete |  |
 | [45](#section-45) | Furniture library and visual quality | Implemented but incomplete |  |
@@ -60,8 +60,8 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [47](#section-47) | Electrical routing and steel penetrations | Implemented but incomplete |  |
 | [48](#section-48) | Lighting and switch planning | Implemented but incomplete |  |
 | [49](#section-49) | Low-voltage and technology | Not yet read for this directive |  |
-| [50](#section-50) | Plumbing system reconciliation | Implemented but incomplete |  |
-| [51](#section-51) | Plumbing design and routing | Implemented but incomplete |  |
+| [50](#section-50) | Plumbing system reconciliation | Implemented but incomplete | yes |
+| [51](#section-51) | Plumbing design and routing | Implemented but incomplete | yes |
 | [52](#section-52) | Plumbing profile and riser diagrams | Implemented but incomplete |  |
 | [53](#section-53) | Water heating and appliance selection | Implemented but incomplete |  |
 | [54](#section-54) | Hvac coverage and distribution | Implemented but incomplete |  |
@@ -129,11 +129,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **R3 reference document regression audit** (requirement: line 141 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 36 of the directive of 2026-12-31 (regression fixtures)
-- Missing, and remaining limits: named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture
-- Changes: none yet
+- Missing, and remaining limits: of the R3 list still to go through: the penetration groups, General Outlets 5, circuits over container lines, cost counts 19 and 17; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture
+- Changes: The R3 plans were made again from the same home and compared. Mended: floor totals, roof areas, bathroom count, doubled sentence about the desks, drain schedule, drains that got narrower, dishwasher drain, correction for the door D14
 - Files changed: none
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: samples.test.ts, pairwise.test.ts, accessible.test.ts, budget.test.ts, shell.test.ts, hvac-sun.test.ts
 
 ## Section 3
@@ -154,10 +154,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 24 of the directive of 2026-12-31 (area and quantity reconciliation)
 - Missing, and remaining limits: wall and roof areas come from other services (roofing.ts, takeoff2); circulation defined twice (snapshot and space/account.ts); no reconciliation test across walls, roofs and site coverage
-- Changes: none yet
-- Files changed: none
+- Changes: The floor of all containers equals the finished floor, with the strip in the joints named. Roofs of one kind of container have one area
+- Files changed: `packages/geometry/src/roofs.ts`, `packages/reports/src/container-value.ts`
 - Depends on: lot size, entered by the user
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: reports/test/one-measure.test.ts, account.test.ts, room-types.test.ts
 
 ## Section 5
@@ -190,10 +190,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 28 of the directive of 2026-12-31 (design readiness dashboard)
 - Missing, and remaining limits: fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); "automatically correctable", "user decision" and "dependencies" as states per category
-- Changes: none yet
-- Files changed: none
+- Changes: Several desks or televisions in the glare of one room are one sentence
+- Files changed: `packages/reports/src/checks/livability.ts`
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: readiness.test.ts, health.test.ts, correct-everything.test.ts, tests/e2e/checks.spec.ts, health.spec.ts, design-check.spec.ts
 
 ## Section 8
@@ -538,10 +538,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 55 of the directive of 2026-12-31 (bathroom designer)
 - Missing, and remaining limits: wet-room and curbless concepts; placeable grab bars; drain position and floor slope; bathroom-specific enlarged plans and interior elevations (enlarged sheets are made only where a plan is too dense); waterproofing detail records
-- Changes: none yet
-- Files changed: none
+- Changes: The summary says full, shower only and half, by the fixtures
+- Files changed: `packages/model/src/v4/bathroom-sort.ts`, `packages/reports/src/buildplans.ts`
 - Depends on: tested membrane and drain system data
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: bathroom-place, suite-showers, basins, storage, details
 
 ## Section 37
@@ -610,10 +610,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 18 of the directive of 2026-12-31 (opening coordination)
 - Missing, and remaining limits: reinforced and finished openings as own sizes; threshold, landing, flashing and screening coordination per opening
-- Changes: none yet
-- Files changed: none
+- Changes: A wall at the pocket of a door can be corrected: the other side is tried, and a barn or hinged door offered
+- Files changed: `packages/reports/src/checks/correct.ts`, `packages/reports/src/checks/findings.ts`
 - Depends on: manufacturer rough and clear openings
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: reports/test/opening-clear.test.ts, window-way.test.ts, engine/test/snapshot.test.ts
 
 ## Section 43
@@ -706,10 +706,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 13 of the directive of 2026-12-31 (plumbing generation)
 - Missing, and remaining limits: vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, "None is drawn"), resolution of the three access problems not evidenced
-- Changes: none yet
-- Files changed: none
+- Changes: Found: the row P2 in the height schedule was the main drain that began at the dishwasher, and the dishwasher had a sewer branch though its list said it empties into the sink. Drains have names of their own, say what they take along, and the dishwasher empties into the sink
+- Files changed: `packages/engine/src/plumbing.ts`, `packages/reports/src/buildplans.ts`
 - Depends on: plumber's sizing, container underframe drawings
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: engine/test/pipe-route.test.ts, pipe-crossings.test.ts, service-points.test.ts, reports/test/shared-pipes.test.ts
 
 ## Section 51
@@ -718,10 +718,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 13 of the directive of 2026-12-31 (plumbing generation)
 - Missing, and remaining limits: vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, "None is drawn"), resolution of the three access problems not evidenced
-- Changes: none yet
-- Files changed: none
+- Changes: No drain is narrower than one that runs into it (115 of 471 drains in the samples were)
+- Files changed: `packages/engine/src/plumbing.ts`
 - Depends on: plumber's sizing, container underframe drawings
-- Tests added: none
+- Tests added: `packages/reports/test/r3-faults.test.ts`
 - Tests there before: engine/test/pipe-route.test.ts, pipe-crossings.test.ts, service-points.test.ts, reports/test/shared-pipes.test.ts
 
 ## Section 52

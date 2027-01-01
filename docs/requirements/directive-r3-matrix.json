@@ -20,11 +20,13 @@
    "line": 141,
    "status": "Implemented but incomplete",
    "existing": "see section 36 of the directive of 2026-12-31 (regression fixtures)",
-   "missing": "named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture",
-   "changes": "",
+   "missing": "of the R3 list still to go through: the penetration groups, General Outlets 5, circuits over container lines, cost counts 19 and 17; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture",
+   "changes": "The R3 plans were made again from the same home and compared. Mended: floor totals, roof areas, bathroom count, doubled sentence about the desks, drain schedule, drains that got narrower, dishwasher drain, correction for the door D14",
    "files": [],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "samples.test.ts, pairwise.test.ts, accessible.test.ts, budget.test.ts, shell.test.ts, hvac-sun.test.ts"
   },
   {
@@ -47,10 +49,15 @@
    "status": "Implemented but incomplete",
    "existing": "see section 24 of the directive of 2026-12-31 (area and quantity reconciliation)",
    "missing": "wall and roof areas come from other services (roofing.ts, takeoff2); circulation defined twice (snapshot and space/account.ts); no reconciliation test across walls, roofs and site coverage",
-   "changes": "",
-   "files": [],
+   "changes": "The floor of all containers equals the finished floor, with the strip in the joints named. Roofs of one kind of container have one area",
+   "files": [
+    "packages/geometry/src/roofs.ts",
+    "packages/reports/src/container-value.ts"
+   ],
    "dependencies": "lot size, entered by the user",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "reports/test/one-measure.test.ts, account.test.ts, room-types.test.ts"
   },
   {
@@ -86,10 +93,14 @@
    "status": "Implemented but incomplete",
    "existing": "see section 28 of the directive of 2026-12-31 (design readiness dashboard)",
    "missing": "fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); \"automatically correctable\", \"user decision\" and \"dependencies\" as states per category",
-   "changes": "",
-   "files": [],
+   "changes": "Several desks or televisions in the glare of one room are one sentence",
+   "files": [
+    "packages/reports/src/checks/livability.ts"
+   ],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "readiness.test.ts, health.test.ts, correct-everything.test.ts, tests/e2e/checks.spec.ts, health.spec.ts, design-check.spec.ts"
   },
   {
@@ -487,10 +498,15 @@
    "status": "Implemented but incomplete",
    "existing": "see section 55 of the directive of 2026-12-31 (bathroom designer)",
    "missing": "wet-room and curbless concepts; placeable grab bars; drain position and floor slope; bathroom-specific enlarged plans and interior elevations (enlarged sheets are made only where a plan is too dense); waterproofing detail records",
-   "changes": "",
-   "files": [],
+   "changes": "The summary says full, shower only and half, by the fixtures",
+   "files": [
+    "packages/model/src/v4/bathroom-sort.ts",
+    "packages/reports/src/buildplans.ts"
+   ],
    "dependencies": "tested membrane and drain system data",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "bathroom-place, suite-showers, basins, storage, details"
   },
   {
@@ -565,10 +581,15 @@
    "status": "Implemented but incomplete",
    "existing": "see section 18 of the directive of 2026-12-31 (opening coordination)",
    "missing": "reinforced and finished openings as own sizes; threshold, landing, flashing and screening coordination per opening",
-   "changes": "",
-   "files": [],
+   "changes": "A wall at the pocket of a door can be corrected: the other side is tried, and a barn or hinged door offered",
+   "files": [
+    "packages/reports/src/checks/correct.ts",
+    "packages/reports/src/checks/findings.ts"
+   ],
    "dependencies": "manufacturer rough and clear openings",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "reports/test/opening-clear.test.ts, window-way.test.ts, engine/test/snapshot.test.ts"
   },
   {
@@ -669,10 +690,15 @@
    "status": "Implemented but incomplete",
    "existing": "see section 13 of the directive of 2026-12-31 (plumbing generation)",
    "missing": "vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, \"None is drawn\"), resolution of the three access problems not evidenced",
-   "changes": "",
-   "files": [],
+   "changes": "Found: the row P2 in the height schedule was the main drain that began at the dishwasher, and the dishwasher had a sewer branch though its list said it empties into the sink. Drains have names of their own, say what they take along, and the dishwasher empties into the sink",
+   "files": [
+    "packages/engine/src/plumbing.ts",
+    "packages/reports/src/buildplans.ts"
+   ],
    "dependencies": "plumber's sizing, container underframe drawings",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "engine/test/pipe-route.test.ts, pipe-crossings.test.ts, service-points.test.ts, reports/test/shared-pipes.test.ts"
   },
   {
@@ -682,10 +708,14 @@
    "status": "Implemented but incomplete",
    "existing": "see section 13 of the directive of 2026-12-31 (plumbing generation)",
    "missing": "vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, \"None is drawn\"), resolution of the three access problems not evidenced",
-   "changes": "",
-   "files": [],
+   "changes": "No drain is narrower than one that runs into it (115 of 471 drains in the samples were)",
+   "files": [
+    "packages/engine/src/plumbing.ts"
+   ],
    "dependencies": "plumber's sizing, container underframe drawings",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/r3-faults.test.ts"
+   ],
    "testsExisting": "engine/test/pipe-route.test.ts, pipe-crossings.test.ts, service-points.test.ts, reports/test/shared-pipes.test.ts"
   },
   {
