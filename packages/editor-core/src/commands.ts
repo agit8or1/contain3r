@@ -10,6 +10,7 @@ import {
   parseBody,
   parseUseDistances,
   parseBoardCutting,
+  TRADE_RECORDS, TRADE_REFERENCE_LENGTH, tradeBasis, type TradeRecordId,
   type Body,
   type BoardCutting, type UseDistances,
   parseSpaceBrief,
@@ -1225,6 +1226,23 @@ export function setBoardCutting(own: BoardCutting | null): Mutation {
       if (r.bad.length) throw new CommandError('enter 2 in to 23 5/8 in for the narrowest piece, 4 in to 4 ft for the shortest offcut, and a whole number up to 9,999 for sheets at hand');
       if (r.cutting) d.boardCutting = r.cutting;
       else delete d.boardCutting;
+    },
+  };
+}
+
+/** What a trade worked out for this design: ticked for the design as it is now, or taken out with null. */
+export function setTradeRecord(id: TradeRecordId, r: { documented: boolean; reference?: string } | null): Mutation {
+  return {
+    label: TRADE_RECORDS[id]?.label ?? id,
+    recipe: (d) => {
+      if (!TRADE_RECORDS[id]) throw new CommandError('unknown record');
+      const was = d.tradeRecords?.[id];
+      const reference = r?.reference?.trim().slice(0, TRADE_REFERENCE_LENGTH) || undefined;
+      const next = { ...d.tradeRecords };
+      if (!r || (!r.documented && !reference)) delete next[id];
+      else next[id] = { documented: r.documented, ...(reference ? { reference } : {}), ...(!r.documented ? {} : { fingerprint: was?.documented && was.fingerprint && was.reference !== reference ? was.fingerprint : tradeBasis(d as Design, id) }) };
+      if (Object.keys(next).length) d.tradeRecords = next;
+      else delete d.tradeRecords;
     },
   };
 }

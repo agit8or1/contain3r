@@ -35,6 +35,7 @@ import {
   type InsulationSystem,
   type LayerKind,
   type PresetId,
+  corrugationFillMm,
 } from '@contain3r/model/v4';
 import {
   addInsulationSystem,
@@ -110,6 +111,8 @@ function InsulationPart() {
   const s = useStore();
   const doc = s.doc;
   const ins = doc.insulation;
+  const profile = doc.weatherproofing?.wallProfile;
+  const fillIn = profile ? Math.round((corrugationFillMm(profile) / 25.4) * 100) / 100 : 0;
   const [err, setErr] = useState<string | null>(null);
   const [newPreset, setNewPreset] = useState<PresetId>('B');
   const run = (m: Parameters<typeof ed.run>[0]) => {
@@ -180,6 +183,11 @@ function InsulationPart() {
             onBlur={(e) => run(setInsulationOptions({ corrugationFillIn: num(e.target.value) ?? null }))}
           />
         </label>{' '}
+        {ins.corrugationFillIn === undefined && profile && (
+          <button className="btn small" id="btn-insulation-fill" title="From the wall corrugation entered under Weatherproofing, for foam sprayed level with the innermost face of the steel" onClick={() => run(setInsulationOptions({ corrugationFillIn: fillIn }))}>
+            Use {fillIn} in, from your wall profile
+          </button>
+        )}{' '}
         <label title="From the data sheet of the outlet and switch boxes, with the room the cable needs behind them. Without it the check cannot say whether they fit in the walls.">
           Box depth, in{' '}
           <input

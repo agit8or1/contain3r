@@ -26,6 +26,7 @@ export * from './insulation.js';
 export * from './acoustics.js';
 export * from './structure.js';
 export * from './approvals.js';
+export * from './trade-records.js';
 export * from './weatherproofing.js';
 export * from './roofing.js';
 export * from './foundation.js';

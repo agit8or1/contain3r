@@ -58,6 +58,7 @@ import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type Energ
   type BedroomSize,
   type WizardWishes,
   briefOf,
+  normaliseWizardOptions,
   FINISHES,
   finishesFor,
 } from '@contain3r/model/v4';
@@ -343,6 +344,11 @@ export function WizardContent() {
         <label className="line">
           <input type="checkbox" id="wizard-suite" checked={o.suite} onChange={(e) => set({ suite: e.target.checked, ...(e.target.checked && o.bathrooms < 2 ? { bathrooms: 2 } : {}) })} /> Main suite: a king bedroom two containers wide, with a bathroom of its own (6′ × 4′ shower, two basins)
         </label>
+      )}
+      {asked.suite && !normaliseWizardOptions(o).suite && (
+        <p className="note warn" id="wizard-no-suite">
+          The main suite you ticked is not in this plan: {tiny ? 'a tiny home has no room for it' : o.length === 20 ? '20′ containers in this layout are too short for it' : 'this layout has main bedrooms of its own'}.
+        </p>
       )}
       <label className="line">
         <input type="checkbox" id="wizard-big-showers" checked={bigShowers} onChange={(e) => setBigShowers(e.target.checked)} /> Every shower as large as its bathroom takes

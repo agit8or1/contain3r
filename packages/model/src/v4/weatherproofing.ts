@@ -314,6 +314,9 @@ export function corrugationFactor(p: Pick<CorrugationProfile, 'pitchMm' | 'depth
   return (p.outerFlatMm + p.innerFlatMm + 2 * web) / p.pitchMm;
 }
 
+/** average depth of the valleys seen from inside, mm: what foam sprayed level with the innermost face takes more than its thickness */
+export const corrugationFillMm = (p: Pick<CorrugationProfile, 'pitchMm' | 'depthMm' | 'outerFlatMm' | 'innerFlatMm'>): number => (p.depthMm * (p.pitchMm + p.outerFlatMm - p.innerFlatMm)) / (2 * p.pitchMm);
+
 /** coverage per coat, sf/gal: the manufacturer's figure, else theoretical from volume solids and DFT, else null */
 export function coatCoverage(l: CoatLayer): { sfGal: number; from: string } | null {
   if (l.coverageSfGal) return { sfGal: l.coverageSfGal, from: `manufacturer coverage ${l.coverageSfGal} sf/gal${l.source ? ` (${l.source})` : ''}` };

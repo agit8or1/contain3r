@@ -1,10 +1,10 @@
 # Contain3r Architecture
 
-Status (2026-12-13): the client side (§5–§6, §11, §13, §13a) is **built** (Phases 1–3).
-The platform for the 2026-12-13 Master Development Directive and Additional Requirements is
-described in **§15**. Its domain layer (`packages/catalog`) is being built. The backend (§3
-rows Backend, Database, Jobs, Auth) is **not built**: the backend language is reopened in
-[ADR 0018](docs/adr/0018-backend-language-reconsidered.md) (accepted 2026-12-13: TypeScript on Node) and [ADR 0021](docs/adr/0021-postgresql-and-backend-stack.md) (PostgreSQL and backend stack).
+Status (2027-01-01): the editor (§5–§6, §11, §13, §13a), the domain layer (`packages/catalog`)
+and the server (`apps/api`: TypeScript on Node with PostgreSQL, [ADR 0018](docs/adr/0018-backend-language-reconsidered.md)
+and [ADR 0021](docs/adr/0021-postgresql-and-backend-stack.md)) are **built** and in use. The platform is described in **§15**.
+What each section of the owner's directive of 2026-12-31 has, and lacks, is in
+[docs/MASTER-DIRECTIVE-MATRIX.md](docs/MASTER-DIRECTIVE-MATRIX.md).
 The original app is audited in [docs/AUDIT-PHASE1.md](docs/AUDIT-PHASE1.md).
 
 ## 1. Guiding principles
@@ -158,7 +158,7 @@ with corrections made by reversing entries, so audit history is never lost.
 There are two kinds of roles:
 
 - **Instance roles:** `admin`, `user`.
-- **Project roles:** `owner`, `designer` (edit design), `estimator` (pricing and quotes), `contractor` (assigned tasks, upload receipts), `viewer`.
+- **Project roles:** `owner`, `designer` (edit design), `estimator` (pricing and quotes), `purchaser` (orders), `viewer`. There is no role for a contractor yet: contractors get documents, not an account.
 
 Authorisation is enforced server-side on every endpoint through one policy
 module, with tests per route × role. Details in [SECURITY.md](SECURITY.md).

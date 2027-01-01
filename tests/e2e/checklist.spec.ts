@@ -112,3 +112,22 @@ test('engineered foundation: out of date after a change, and current once it is 
   await page.click('#btn-fd-record');
   await expect(page.locator('#fd-record')).toHaveCount(0);
 });
+
+test('calculations of the trades: recorded, out of date after a change, confirmed again', async ({ page }) => {
+  await open(page);
+  const row = page.locator('#trade-records [data-record="hvac"]');
+  await row.locator('input[type="checkbox"]').check();
+  await row.locator('input:not([type="checkbox"])').fill('Manual J, no. 12');
+  await row.locator('input:not([type="checkbox"])').blur();
+  const own = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.tradeRecords.hvac);
+  await expect.poll(async () => (await own()).reference).toBe('Manual J, no. 12');
+  await expect(row.locator('[data-role="record-note"]')).toHaveCount(0);
+  await page.evaluate(() => {
+    const s = (window as any).__contain3r.editor.store;
+    const c = Object.values(s.doc.entities).find((e: any) => e.kind === 'container') as any;
+    s.execute({ label: 'move', recipe: (d: any) => void (d.entities[c.id].cy += 3000) });
+  });
+  await expect(row.locator('[data-role="record-note"]')).toContainText('has changed since');
+  await row.locator('[data-role="record-note"] button').click();
+  await expect(row.locator('[data-role="record-note"]')).toHaveCount(0);
+});

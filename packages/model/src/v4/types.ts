@@ -394,6 +394,8 @@ export interface Design {
   useDistances?: import('./use-distances.js').UseDistances;
   /** How the owner wants boards cut (board-cutting.ts); what is absent has the value of the program. */
   boardCutting?: import('./board-cutting.js').BoardCutting;
+  /** Calculations of the trades, as the owner recorded them (trade-records.ts); never change quantities. */
+  tradeRecords?: import('./trade-records.js').TradeRecords;
   /** What the owner asked for (intent.ts); never changes the drawing. */
   intent?: import('./intent.js').DesignIntent;
   /** Who lives here and how generous the rooms are to be (space-brief.ts); never changes the drawing. */

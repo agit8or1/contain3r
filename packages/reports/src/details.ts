@@ -13,13 +13,20 @@ import { serviceNotes } from './checks/service-space.js';
 import type { Cell, Section } from './doc.js';
 import { INK, line, text } from './sheetparts.js';
 
-export const DETAIL_NOTICE = 'Details for discussion, not for construction. Supports, fixings, fire and moisture have to be designed and approved. Corrugation is drawn at a typical size: measure the container.';
+const NOTICE = 'Details for discussion, not for construction. Supports, fixings, fire and moisture have to be designed and approved.';
+export const detailNotice = (d: Design) => `${NOTICE} ${d.weatherproofing?.wallProfile ? `Corrugation is drawn from the profile entered (${d.weatherproofing.wallProfile.source}).` : 'Corrugation is drawn at a typical size: measure the container.'}`;
 export const DETAIL_SCALES: Readonly<Record<'imperial' | 'metric', readonly DrawingScale[]>> = {
   imperial: [{ ratio: 4, label: '3" = 1\'-0"' }, { ratio: 8, label: '1 1/2" = 1\'-0"' }, { ratio: 12, label: '1" = 1\'-0"' }],
   metric: [{ ratio: 5, label: '1:5' }, { ratio: 10, label: '1:10' }],
 };
 /** typical side wall of a container, for the drawing only */
-const RIB = { pitch: 278, crest: 72, slope: 69, depth: 36 };
+const TYPICAL_RIB = { pitch: 278, crest: 72, slope: 69, depth: 36 };
+type Rib = typeof TYPICAL_RIB;
+/** the profile entered under Weatherproofing; `crest` is the flat toward the room */
+const ribOf = (d: Design): Rib => {
+  const p = d.weatherproofing?.wallProfile;
+  return p ? { pitch: p.pitchMm, crest: p.innerFlatMm, slope: (p.pitchMm - p.outerFlatMm - p.innerFlatMm) / 2, depth: p.depthMm } : TYPICAL_RIB;
+};
 /** a layer without a thickness is drawn this wide, dashed */
 const THIN = 6;
 const FILL: Readonly<Partial<Record<InsulationLayer['kind'], string>>> = {
@@ -47,7 +54,7 @@ export interface DetailDef {
   part: Part;
 }
 
-function strips(s: InsulationSystem, surface: SurfaceClass, len: (mm: number) => string): Strip[] {
+function strips(s: InsulationSystem, surface: SurfaceClass, len: (mm: number) => string, RIB: Rib): Strip[] {
   const { outside, inside } = applicableLayers(s, surface);
   const word = (l: InsulationLayer) => `${layerName(l)}, ${l.thicknessMm ? len(l.thicknessMm) : 'thickness not entered'}${HELD_KINDS.has(l.kind) && !(l.kind === 'service-cavity' && l.framing === 'none') ? `; ${l.held ? l.held === 'framing' && l.kind === 'service-cavity' ? 'on a second frame, not designed' : HOLD_LABELS[l.held].toLowerCase() : l.kind === 'service-cavity' ? SCREWED : 'how it is held is not decided'}` : ''}`;
   const out: Strip[] = [];
@@ -85,7 +92,7 @@ const poly = (pts: readonly { x: number; y: number }[], fill?: string, dash?: nu
 const quad = (P: Place, d0: number, d1: number, a0: number, a1: number, fill?: string, dash?: number[], w?: number) => poly([P(d0, a0), P(d1, a0), P(d1, a1), P(d0, a1)], fill, dash, w);
 const layerQuad = (P: Place, s: Strip, a0: number, a1: number): Prim => quad(P, s.from, s.to, a0, a1, FILL[s.layer!.kind] ?? '#f9fafb', s.layer!.thicknessMm ? undefined : [1, 1]);
 /** the corrugated sheet cut across its ribs */
-function ribs(P: Place, a0: number, a1: number): Prim {
+function ribsOf(RIB: Rib, P: Place, a0: number, a1: number): Prim {
   const pts: { x: number; y: number }[] = [];
   const at = (a: number) => {
     const t = ((a % RIB.pitch) + RIB.pitch) % RIB.pitch;
@@ -121,9 +128,11 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
   const own = containers.filter((c) => c.conditioned);
   const first = own[0];
   if (!first) return [];
+  const RIB = ribOf(d);
+  const ribs = (P: Place, a0: number, a1: number) => ribsOf(RIB, P, a0, a1);
   const wall = systemFor(ins, first.id, 'exterior-wall');
   if (!wall) return [];
-  const W = strips(wall, 'exterior-wall', len);
+  const W = strips(wall, 'exterior-wall', len, RIB);
   const roof = systemFor(ins, first.id, 'roof');
   const joint = own.find((c) => c.surfaces.sharedIn > 0);
   const shared = joint ? systemFor(ins, joint.id, 'shared-wall') : null;
@@ -188,7 +197,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
     ];
   });
   if (roof) {
-    const R = strips(roof, 'roof', len);
+    const R = strips(roof, 'roof', len, RIB);
     const deep = Math.max(...R.map((s) => s.to));
     const up = Math.min(...R.map((s) => s.from));
     const c = sized(R);
@@ -252,7 +261,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
     });
   {
     // rails of a container are drawn at a typical size: 60 mm square on top, 160 mm high below
-    const roofed = roof ? strips(roof, 'roof', len) : [];
+    const roofed = roof ? strips(roof, 'roof', len, RIB) : [];
     const top = Math.min(0, ...roofed.map((s) => s.from));
     const below = Math.max(0, ...roofed.map((s) => s.to));
     const covers = applicableLayers(wall, 'exterior-wall').outside.some((l) => INSULATING_KINDS.has(l.kind));
@@ -281,7 +290,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
     });
   }
   if (shared) {
-    const S = strips(shared, 'shared-wall', len);
+    const S = strips(shared, 'shared-wall', len, RIB);
     const deep = Math.max(...S.map((s) => s.to));
     const j = sized(S);
     add('joint', 'Joint of two containers, from above', [...openOf(shared, 'shared-wall'), 'gap between the containers as set, and how it moves', 'cover and seal of the joint from outside'], (k, L) => {
@@ -314,7 +323,7 @@ export function wallDetails(d: Design, len: (mm: number) => string): DetailDef[]
     const deep = splitAtSteel(s?.layers ?? []).inside.filter((l) => l.kind === 'service-cavity').reduce((n, l) => n + (l.thicknessMm ?? 0), 0);
     if (s && (!wet || deep > wet.deep)) wet = { s, surface: k, deep };
   }
-  const V = strips(wet?.s ?? wall, wet?.surface ?? 'exterior-wall', len);
+  const V = strips(wet?.s ?? wall, wet?.surface ?? 'exterior-wall', len, RIB);
   const wetMark = mark(wet?.s ?? wall, wet?.surface ?? 'exterior-wall');
   const room = cavityOf(V);
   const od = DRAIN_OD_MM['1.5']!;
@@ -358,7 +367,7 @@ export function detailSections(d: Design, defs: readonly DetailDef[], heading: s
     {
       heading, pageBreak: true,
       paragraphs: [
-        DETAIL_NOTICE,
+        detailNotice(d),
         ...(defs.length ? ['Orange words on the drawings are decisions nobody has made or documented. Nothing usual has been put in their place.'] : ['No details are drawn: no insulation is designed, so the layers of the walls are not known.']),
         'Not given here, because they belong to the tested or published assembly that is chosen: direction and staggering of the boards, spacing and length of their screws, movement joints, and what is needed for fire.',
       ],

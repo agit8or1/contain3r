@@ -39,10 +39,15 @@
    "status": "Partially implemented",
    "existing": "ten goals, layout-difference test, seeded variants, left-out reasons, table with 19 measures, sketches and 3D (checks/goals.ts, optimize.ts, web/ui/OptimizeContent.tsx)",
    "missing": "five-profile A to E set (default mode shows at most 3, `MAX_PLANS`); owner-builder, duration, resale, penetration, maintenance, storm, expansion, off-grid profiles; gross, conditioned and circulation area, reinforcement allowance, HVAC equipment, operating cost, unpriced work, duration columns",
-   "changes": "",
-   "files": [],
+   "changes": "Designs can be set side by side with 40 figures, with what is not known named; a layout without the main suite asked for says so",
+   "files": [
+    "packages/reports/src/checks/optimize.ts",
+    "packages/reports/src/comparison.ts"
+   ],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/comparison.test.ts"
+   ],
    "testsExisting": "reports/test/goals.test.ts, optimize.test.ts"
   },
   {
@@ -1052,11 +1057,18 @@
    "line": 1865,
    "status": "Partially implemented",
    "existing": "entered wall and roof profiles (pitch, depth, flats) used only as a surface factor for coatings and roofing (packages/model/src/v4/weatherproofing.ts, packages/engine/src/weatherproofing.ts, roofing.ts); scaled wall, ceiling, rail and joint sections (packages/reports/src/details.ts); `battenFit` in packages/engine/src/wall-options.ts, called only by its test",
-   "missing": "steel thickness, edge, rail and corner geometry, separate inner/outer profile; entered profile used in sections and 3D; recess-fit evaluation in the app",
-   "changes": "",
-   "files": [],
+   "missing": "steel thickness, edge, rail and corner geometry, separate inner/outer profile; entered profile in 3D; recess-fit evaluation in the app",
+   "changes": "Details draw the wall profile that is entered and name its source; the foam fill is offered from it",
+   "files": [
+    "apps/web/src/ui/Insulation.tsx",
+    "packages/model/src/v4/weatherproofing.ts",
+    "packages/reports/src/details.ts"
+   ],
    "dependencies": "maker's drawing or field measurement of the containers bought",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/engine/test/weatherproofing.test.ts",
+    "packages/reports/test/details.test.ts"
+   ],
    "testsExisting": "packages/engine/test/weatherproofing.test.ts, packages/reports/test/wall-options.test.ts, details.test.ts"
   },
   {

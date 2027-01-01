@@ -30,7 +30,7 @@ export function upliftBasis(d: Design): string {
   return fingerprint([rest, structuralShape(d).containers, loads(d)]);
 }
 
-const stateOf = (r: EngineeredRecord | undefined, now: () => string): RecordState => (!r?.documented ? 'none' : r.fingerprint === undefined ? 'unrecorded' : r.fingerprint === now() ? 'current' : 'changed');
+export const stateOf = (r: EngineeredRecord | undefined, now: () => string): RecordState => (!r?.documented ? 'none' : r.fingerprint === undefined ? 'unrecorded' : r.fingerprint === now() ? 'current' : 'changed');
 export const foundationRecord = (d: Design): RecordState => stateOf(d.foundation?.engineered, () => foundationBasis(d));
 export const upliftRecord = (d: Design): RecordState => stateOf(d.roofing?.uplift, () => upliftBasis(d));
 

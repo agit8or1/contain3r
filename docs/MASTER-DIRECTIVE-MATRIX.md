@@ -12,7 +12,7 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 |---|---|---|---|
 | [1](#section-1) | Constraint-aware design generation | Partially implemented |  |
 | [2](#section-2) | Real steel-cut optimization | Partially implemented | yes |
-| [3](#section-3) | Five meaningful design options | Partially implemented |  |
+| [3](#section-3) | Five meaningful design options | Partially implemented | yes |
 | [4](#section-4) | Room sizing and space efficiency | Partially implemented |  |
 | [5](#section-5) | Room adjacency and privacy | Partially implemented |  |
 | [6](#section-6) | Strict no-drill construction mode | Partially implemented |  |
@@ -85,7 +85,7 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 | [73](#section-73) | Unified project data model | Partially implemented |  |
 | [74](#section-74) | Expanded testing and acceptance | Partially implemented |  |
 | [75](#section-75) | Original implementation phases | Partially implemented |  |
-| [76](#section-76) | Actual container corrugation designer | Partially implemented |  |
+| [76](#section-76) | Actual container corrugation designer | Partially implemented | yes |
 | [77](#section-77) | Interior mounting system comparison | Partially implemented |  |
 | [78](#section-78) | Material performance and product library | Partially implemented |  |
 | [79](#section-79) | Adhesive and material compatibility | Not implemented |  |
@@ -141,10 +141,10 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 
 - Existing: ten goals, layout-difference test, seeded variants, left-out reasons, table with 19 measures, sketches and 3D (checks/goals.ts, optimize.ts, web/ui/OptimizeContent.tsx)
 - Missing, and remaining limits: five-profile A to E set (default mode shows at most 3, `MAX_PLANS`); owner-builder, duration, resale, penetration, maintenance, storm, expansion, off-grid profiles; gross, conditioned and circulation area, reinforcement allowance, HVAC equipment, operating cost, unpriced work, duration columns
-- Changes: none yet
-- Files changed: none
+- Changes: Designs can be set side by side with 40 figures, with what is not known named; a layout without the main suite asked for says so
+- Files changed: `packages/reports/src/checks/optimize.ts`, `packages/reports/src/comparison.ts`
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/comparison.test.ts`
 - Tests there before: reports/test/goals.test.ts, optimize.test.ts
 
 ## Section 4
@@ -1016,11 +1016,11 @@ Existing and missing functionality were read in the code at commit d1f880e, not 
 **Actual container corrugation designer** (requirement: line 1865 of the directive). Status: **Partially implemented**.
 
 - Existing: entered wall and roof profiles (pitch, depth, flats) used only as a surface factor for coatings and roofing (packages/model/src/v4/weatherproofing.ts, packages/engine/src/weatherproofing.ts, roofing.ts); scaled wall, ceiling, rail and joint sections (packages/reports/src/details.ts); `battenFit` in packages/engine/src/wall-options.ts, called only by its test
-- Missing, and remaining limits: steel thickness, edge, rail and corner geometry, separate inner/outer profile; entered profile used in sections and 3D; recess-fit evaluation in the app
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: steel thickness, edge, rail and corner geometry, separate inner/outer profile; entered profile in 3D; recess-fit evaluation in the app
+- Changes: Details draw the wall profile that is entered and name its source; the foam fill is offered from it
+- Files changed: `apps/web/src/ui/Insulation.tsx`, `packages/model/src/v4/weatherproofing.ts`, `packages/reports/src/details.ts`
 - Depends on: maker's drawing or field measurement of the containers bought
-- Tests added: none
+- Tests added: `packages/engine/test/weatherproofing.test.ts`, `packages/reports/test/details.test.ts`
 - Tests there before: packages/engine/test/weatherproofing.test.ts, packages/reports/test/wall-options.test.ts, details.test.ts
 
 ## Section 77

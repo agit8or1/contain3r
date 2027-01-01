@@ -12,6 +12,7 @@ export { RoofingSection } from './ui/Roofing';
 export { SiteSection } from './ui/Site';
 export { EnergySection } from './ui/EnergyUse';
 export { FoundationSection } from './ui/Foundation';
+export { TradeRecordsSection } from './ui/TradeRecords';
 export { ContractorsSection } from './ui/Contractors';
 export { RatesSection } from './ui/Rates';
 export { CostDashboardSection } from './ui/CostDashboard';

@@ -82,7 +82,7 @@ import { shadeSection } from './checks/shade.js';
 import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
-import { DETAIL_NOTICE, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
+import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
 import { ROOF_NOTICE, roofPart, roofSection } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
@@ -1040,7 +1040,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     const defs = wallDetails(d, len);
     const [head, ...rest] = detailSections(d, defs, EXTRA_PLAN_PARTS.details, (id) => levelName.get(id) ?? '', (id) => cNo.get(id) ?? wNo.get(id) ?? '');
     const names = new Map(defs.map((x) => [x.id, x.title]));
-    sections.push({ ...head!, ...(defs.length ? { figures: figuresOf('details', compose({ parts: defs.map((x) => x.part), scales: DETAIL_SCALES[d.units === 'metric' ? 'metric' : 'imperial'], readable: 8, notice: DETAIL_NOTICE, number: (n) => `A-${901 + n}`, title: (ids) => (ids.length === 1 ? names.get(ids[0]!)! : 'Wall, floor edge and ceiling details') })) } : {}) }, ...rest);
+    sections.push({ ...head!, ...(defs.length ? { figures: figuresOf('details', compose({ parts: defs.map((x) => x.part), scales: DETAIL_SCALES[d.units === 'metric' ? 'metric' : 'imperial'], readable: 8, notice: detailNotice(d), number: (n) => `A-${901 + n}`, title: (ids) => (ids.length === 1 ? names.get(ids[0]!)! : 'Wall, floor edge and ceiling details') })) } : {}) }, ...rest);
   }
   if (parts.has('plumbing')) plumbing();
   if (parts.has('hvac')) hvac();

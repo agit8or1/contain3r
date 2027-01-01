@@ -6,7 +6,7 @@
  * 1 ft = 304.8 mm; 1 sf = 92,903.04 mm²; 1 fl oz = 231/128 in³.
  */
 import { describe, expect, it } from 'vitest';
-import { corrugationFactor, coatCoverage, emptyDesign, starterRoofing, starterWeatherproofing, validateDesign, validationCourtyardSix, type Design, type JointSeal, type WeatherproofingDesign } from '@contain3r/model/v4';
+import { corrugationFactor, coatCoverage, emptyDesign, starterRoofing, starterWeatherproofing, validateDesign, validationCourtyardSix, type Design, type JointSeal, type WeatherproofingDesign, corrugationFillMm } from '@contain3r/model/v4';
 import { computeTakeoffV2, courtyardWater, GAL_PER_SF_INCH, TakeoffV2Engine, weatherproofingWarnings, type QuantityRecord } from '../src/index.js';
 import { validateAssembly } from '../src/takeoff2/engine.js';
 import { categoriesFor } from '@contain3r/catalog';
@@ -402,4 +402,11 @@ describe('compiled assemblies, file round trip, incremental recompute', () => {
     expect(sum(back.records, 'sealant.roof-seam')).toBeCloseTo(34136 / FT, 9);
     expect(back.records.map((r) => [r.id, r.required])).toEqual(computeTakeoffV2(d3).records.map((r) => [r.id, r.required]));
   });
+});
+
+it('the valleys behind the innermost face: the mean depth from the profile, by the area under its outline', () => {
+  const p = { pitchMm: 200, depthMm: 50, outerFlatMm: 70, innerFlatMm: 60 };
+  // one rib: 70 mm at full depth and two slopes of 35 mm at half of it
+  expect(corrugationFillMm(p)).toBeCloseTo((70 * 50 + 2 * 35 * 25) / 200, 9);
+  expect(corrugationFillMm({ ...p, innerFlatMm: 130 })).toBeCloseTo((70 * 50) / 200, 9);
 });

@@ -3,7 +3,7 @@ import { FACE_SIDES, emptyDesign, parseDesignFile, presetDesign, serializeDesign
 import { assemblySchedule, backingPlaces, boardSeams, computeTakeoffV2, reachPlaces, wallOptions } from '@contain3r/engine';
 import { EditorStore, setBacking } from '@contain3r/editor-core';
 import { BUILD_PLAN_PARTS, EXTRA_PLAN_PARTS, buildPlans, finishHome, type BuildPlanPart } from '../src/index.js';
-import { wallDetails } from '../src/details.js';
+import { detailNotice, wallDetails } from '../src/details.js';
 import { fiveSideHome } from './five-side-home.js';
 
 const len = (mm: number) => `${Math.round(mm)}mm`;
@@ -25,6 +25,19 @@ describe('details drawn from the layers', () => {
     expect(words(sealed, 'sill').join(' ')).not.toContain('Seal and flashing: not chosen');
     expect(wallDetails(sealed, len).find((x) => x.id === 'sill')!.open.join(' ')).not.toMatch(/water at the window/);
     expect(words(now, 'rails').join(' ')).toMatch(/Top rail: typical size/);
+  });
+  it('draws the corrugation that is entered, and says so; without one it is a typical size', () => {
+    const wp = starterWeatherproofing();
+    const wallProfile = { pitchMm: 200, depthMm: 50, outerFlatMm: 70, innerFlatMm: 60, source: 'maker’s drawing 7' };
+    const own: Design = { ...now, weatherproofing: { ...wp, wallProfile } };
+    /** the line of the steel across the wall: open, and the thickest */
+    const steel = (d: Design) => wallDetails(d, len).find((x) => x.id === 'plan')!.part.draw(1, 1).flatMap((p) => (p.t === 'poly' && !p.closed && p.w === 0.6 ? [p.pts] : []))[0]!;
+    const deep = (d: Design) => Math.max(...steel(d).map((p) => p.x)) - Math.min(...steel(d).map((p) => p.x));
+    expect([deep(now), deep(own)]).toEqual([36, 50]);
+    // flat toward the room, then the slope, then the outer flat: 60, 35, 70, 35 on a pitch of 200
+    expect(steel(own).slice(0, 5).map((p) => [p.x + 0, p.y])).toEqual([[0, 0], [0, 60], [-50, 95], [-50, 165], [0, 200]]);
+    expect(detailNotice(own)).toContain('maker’s drawing 7');
+    expect(detailNotice(now)).toContain('typical size');
   });
   it('writes the thickness and hold of each layer as entered, and names what is not', () => {
     const w = words(now, 'plan').join('\n');

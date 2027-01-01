@@ -9,6 +9,7 @@
 import {
   CONTAINER_SPECS,
   WIZARD_LAYOUTS,
+  normaliseWizardOptions,
   WIZARD_LIMITS,
   WIZARD_LENGTHS,
   accessLimits,
@@ -307,6 +308,9 @@ export function bedroomsFor(f: Facts): BedroomType[] {
   return rooms.sort((a, b) => size.indexOf(a) - size.indexOf(b));
 }
 
+/** the main suite is left out of some layouts: said with the plan, not found out later */
+const suiteLost = (o: Partial<WizardOptions>): string[] => (o.suite && !normaliseWizardOptions(o).suite ? ['The main suite you asked for, a king bedroom two containers wide with its own bathroom, is not in this layout.'] : []);
+
 /** The wizard's answers for this home: those that were given, brought up to what is drawn or asked for now. */
 function wishes(d: Design, f: Facts, rooms: RoomsAsked = {}): { options: Partial<WizardOptions> } | { why: string } {
   const c = homeCounts(f);
@@ -519,7 +523,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
       }
       // compared as they are laid out; those that are shown get the better use of their floor below
       const home = yield* finishing(drawn, { ...systems, space: false });
-      look({ name, kind: 'new', next: home.design, changes: [`A new plan ${rooms ? `with ${inWords(rooms)}` : 'from what you asked for'}: ${WIZARD_LAYOUTS[layout].about} None of the rooms, furniture and changes you drew are in it.`] });
+      look({ name, kind: 'new', next: home.design, changes: [`A new plan ${rooms ? `with ${inWords(rooms)}` : 'from what you asked for'}: ${WIZARD_LAYOUTS[layout].about} None of the rooms, furniture and changes you drew are in it.`, ...suiteLost(options)] });
     }
     if (options.each) {
       const drawnAs = plans.filter((p) => p.kind === 'new').map((p) => floorPattern(designFacts(p.next)));
@@ -542,7 +546,7 @@ export function* optimizing(d: Design, weights: PriorityWeights = {}, options: O
           continue;
         }
         const home = yield* finishing(drawn, { ...systems, space: false });
-        look({ name: v.name, kind: 'new', next: home.design, changes: [`A new plan ${rooms ? `with ${inWords(rooms)}` : 'from what you asked for'}: ${WIZARD_LAYOUTS[v.options.layout!].about} None of the rooms, furniture and changes you drew are in it.`] });
+        look({ name: v.name, kind: 'new', next: home.design, changes: [`A new plan ${rooms ? `with ${inWords(rooms)}` : 'from what you asked for'}: ${WIZARD_LAYOUTS[v.options.layout!].about} None of the rooms, furniture and changes you drew are in it.`, ...suiteLost(v.options)] });
       }
     }
   }

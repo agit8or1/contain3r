@@ -32,6 +32,7 @@ import { parseAccess } from './access.js';
 import { parseBody } from './body.js';
 import { parseUseDistances } from './use-distances.js';
 import { parseBoardCutting } from './board-cutting.js';
+import { parseTradeRecords } from './trade-records.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
@@ -790,6 +791,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (root.boardCutting !== undefined) {
     const { cutting, bad } = parseBoardCutting(root.boardCutting);
     if (cutting) design.boardCutting = cutting;
+    for (const k of bad) warn(k, 'removed: could not be read');
+  }
+  if (root.tradeRecords !== undefined) {
+    const { records, bad } = parseTradeRecords(root.tradeRecords);
+    if (records) design.tradeRecords = records;
     for (const k of bad) warn(k, 'removed: could not be read');
   }
   if (root.useDistances !== undefined) {

@@ -5,7 +5,7 @@
  * moves it, and nothing here says that a design is safe, engineered or permitted.
  */
 import { constructionChecklist, designSnapshot, hvacPlan, openCircuits, plumbingPlan, projectEstimate, supportPlan, type PriceBook, type TakeoffV2 } from '@contain3r/engine';
-import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design, RECORD_NOTES, foundationRecord } from '@contain3r/model/v4';
+import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design, RECORD_NOTES, TRADE_RECORDS, foundationRecord, tradeRecord, tradeRecordNote, type TradeRecordId } from '@contain3r/model/v4';
 import { codeCheck, editionFor, otherState, type RuleReviews } from './code.js';
 import { conflicts, type Conflict } from './conflicts.js';
 import { designFacts } from './facts.js';
@@ -244,18 +244,22 @@ export function readiness(i: ReadinessInput): Readiness {
   for (const text of task.get('thermal-barrier')?.issues ?? []) needs.insulation.push({ state: 'warning', text, where: 'insulation' });
 
   /* services */
+  const trade = (id: TradeRecordId, none: string) => {
+    const r = d.tradeRecords?.[id];
+    say(id, tradeRecord(d, id) === 'current', `${TRADE_RECORDS[id].label}: recorded${r?.reference ? `, ${r.reference}` : ''}. The program has not read it.`, 'missing', tradeRecordNote(d, id) || none, { where: 'trade-records' });
+  };
   const devices = es.flatMap((e) => (e.kind === 'device' ? [e] : []));
   checked('electrical', 'Electrical');
   const loose = openCircuits(d);
   if (devices.some((e) => deviceDef(e.type).group !== 'hvac')) say('electrical', !loose.length, 'Every device is on a circuit of the panel schedule.', 'missing', `Without a circuit: ${plural(loose.filter((x) => x.why === 'product').length, 'item')} that wait for the product, ${loose.filter((x) => x.why === 'unassigned').length} not assigned.`, { ids: loose.map((x) => x.device.id) });
-  needs.electrical.push({ state: 'missing', text: 'No load calculation: the ratings of the equipment are not entered, and the electrician makes it.' });
+  trade('electrical', 'No load calculation is recorded: the electrician makes it from the ratings of the equipment.');
   clash('electrical', 'E');
   const w = plumbingPlan(d);
   checked('plumbing', 'Water and drains');
-  if (w.fixtures.length) needs.plumbing.push({ state: 'missing', text: 'Where water and sewer enter is a place on the drawing to be confirmed.' }, { state: 'missing', text: 'Vents are not drawn. The places of cleanouts and the fall of the drains are proposals, not the plumber’s design.' });
+  if (w.fixtures.length) trade('plumbing', 'Where water and sewer enter is a place on the drawing to be confirmed; vents are not drawn; the places of cleanouts and the fall of the drains are proposals. No plumber’s design is recorded.');
   clash('plumbing', 'P');
   checked('hvac', 'Heating, cooling and air');
-  if (hvacPlan(d).units.length) needs.hvac.push({ state: 'missing', text: 'Unit sizes: no load calculation is entered.' });
+  if (hvacPlan(d).units.length) trade('hvac', 'Unit sizes: no load calculation is recorded.');
   clash('hvac', 'M');
 
   /* code: a rule is met only when a person compared it and the design meets it */

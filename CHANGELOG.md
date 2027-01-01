@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Quantities → Calculations of the trades: record that the electrician's load calculation, the heating and cooling loads and the plumber's design exist, with a reference. Each counts for the design it was made for and is out of date after a change that matters to it. Before, these points stayed open for ever.
+- Wall details are drawn from the corrugation entered under Weatherproofing, and say so; the depth foam fills in it is offered from the same profile.
+- New home and other plans: when a layout has no place for the main suite you asked for, it is said.
 - Reports: a design comparison sets this design beside up to four versions you kept, in PDF, Word, Excel or CSV: areas, rooms, steel, services, cost and open points, each with its difference. What nobody knows, such as the time to build, is named and not guessed.
 - Construction schedules and build plans: a register of every place where a pipe, cable or duct passes the steel or the floor, with its mark, container, side, place, height, pipe size, what is near in the steel and what could share a hole.
 - How boards are cut: offcuts can be used on other walls and ceilings too, off until you tick it, and whole sheets you have already are taken off what is bought. The cutting diagrams, the plans and the purchase step follow.
