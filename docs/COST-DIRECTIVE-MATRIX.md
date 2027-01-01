@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 2 | 80 | 3 |
-| testing | 3 | 70 | 12 |
-| verification | 73 | 1 | 11 |
+| implementation | 1 | 81 | 3 |
+| testing | 2 | 70 | 13 |
+| verification | 72 | 1 | 12 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -22,7 +22,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 7 | Container purchasing options | partial | done | done |
 | 8 | Regional and local pricing | partial | done | done |
 | 9 | Pricing source quality | partial | done | done |
-| 10 | Labor estimation | open | open | open |
+| 10 | Labor estimation | partial | done | done |
 | 11 | DIY and owner-builder modes | partial | done | done |
 | 12 | Materials and purchasing optimization | partial | partial | open |
 | 13 | Complete project cost categories | done | done | done |
@@ -164,17 +164,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 10 Labor estimation
 
-- There: labour rates can be entered by trade
-- Missing, and remaining limits: hours from sourced productivity, crews, minimum charges
-- Files: none yet
-- Tests: none yet
+- There: hours from the quantities by trade, stage and project, with low and high by the sources; wage, burden once or a full rate, and own pace for each; never added to the installed prices; work without hours is named
+- Missing, and remaining limits: crew size, minimum charge, travel, overtime and shop against site for each trade: only the steel has them; hours for wiring, pipes, framing in wood and siding were not found
+- Files: `packages/reports/src/costing/labor.ts`, `apps/web/src/ui/CostChoices.tsx`
+- Tests: `packages/reports/test/labor.test.ts`, `tests/e2e/cost-choices.spec.ts`
 
 ## 11 DIY and owner-builder modes
 
-- There: contractors, part or most of the inside by the owner, or trade by trade; only the material is counted where a source prices it, otherwise the contractor’s price stays and is named
-- Missing, and remaining limits: owner’s hours, tools, rentals, value of own labor, schedule, prefabricated and materials-only ways
-- Files: `packages/model/src/v4/costing.ts`, `packages/reports/src/costs.ts`
-- Tests: `packages/reports/test/cost-directive.test.ts`, `tests/e2e/cost-choices.spec.ts`
+- There: eight ways to have it built; only the material is counted where a source prices it; own hours and their value apart from what is paid; engineer, permits, inspections and equipment stay
+- Missing, and remaining limits: differences in time; which trades need a licence where the home stands (nothing verified is on record)
+- Files: `packages/model/src/v4/costing.ts`, `packages/reports/src/costing/labor.ts`, `apps/web/src/ui/CostChoices.tsx`
+- Tests: `packages/reports/test/labor.test.ts`, `tests/e2e/cost-choices.spec.ts`
 
 ## 12 Materials and purchasing optimization
 

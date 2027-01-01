@@ -1,7 +1,7 @@
 /** How the estimate is made, and the prices that may have the same work in them: chosen here, kept with the design, undone like any other change. */
 import { useMemo } from 'react';
-import { BUILD_WAYS, FINISH_LEVELS, SHOP_FIELDS, SHOP_FIELD_IDS, STEEL_METHODS, INTERIOR_METHODS, WORK_TRADES, WORK_TRADE_IDS, type BuildWay, type FinishLevel, type InteriorMethod, type SteelMethod } from '@contain3r/model/v4';
-import { SHOP_PUBLISHED, planCost, steelWork } from '@contain3r/reports';
+import { BUILD_WAYS, FINISH_LEVELS, SHOP_FIELDS, SHOP_FIELD_IDS, STEEL_METHODS, INTERIOR_METHODS, WORK_TRADES, WORK_TRADE_IDS, type BuildWay, type FinishLevel, type InteriorMethod, type LaborTrade, type SteelMethod } from '@contain3r/model/v4';
+import { PACE, SHOP_PUBLISHED, WAGES, laborOf, planCost, steelWork } from '@contain3r/reports';
 import { setCosting } from '@contain3r/editor-core';
 import { useEditor, useStore } from './hooks';
 
@@ -61,11 +61,13 @@ export function CostChoices() {
           ))}
         </fieldset>
       )}
+      {BUILD_WAYS[now.way ?? 'contracted'].note && <p className="fine">{BUILD_WAYS[now.way ?? 'contracted'].note}</p>}
       {spared > 0 && (
         <p className="fine" id="cost-spared">
           {usd(spared)} less to pay than with contractors, for your own hours. Tools, permits, inspections and the engineer stay as they are. Some work may need a licensed person: ask the building department.
         </p>
       )}
+      <LaborHours />
       <label style={{ display: 'block', margin: '6px 0' }}>
         Steel{' '}
         <select id="cost-steel" value={now.steel ?? 'opening'} onChange={(e) => ed.run(setCosting({ steel: e.target.value as SteelMethod }, 'Change how the steel is counted'))}>
@@ -175,5 +177,60 @@ function ShopFigures() {
         <input className="input" maxLength={200} aria-label="Where the figures of the steel work are from" key={doc.costing?.shopFrom ?? ''} defaultValue={doc.costing?.shopFrom ?? ''} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== doc.costing?.shopFrom) ed.run(setCosting({ shopFrom: v }, 'Say where the figures are from')); }} />
       </label>
     </div>
+  );
+}
+
+/** hours from the quantities, with what an hour costs; beside the total, never in it */
+function LaborHours() {
+  const ed = useEditor();
+  const doc = useStore().doc;
+  const w = useMemo(() => laborOf(doc, planCost(doc)), [doc]);
+  const { wages = {}, paces = {}, ownHourCents } = doc.costing ?? {};
+  const n = (x: number) => Math.round(x).toLocaleString('en-US');
+  const setWage = (t: LaborTrade, v: { cents: number; full?: true } | null) => {
+    const next = { ...wages };
+    if (v) next[t] = v;
+    else delete next[t];
+    ed.run(setCosting({ wages: next }, 'Change what an hour costs'));
+  };
+  const amount = (e: { target: HTMLInputElement }) => { const t = e.target.value.trim(); return t === '' ? null : Number(t); };
+  return (
+    <details id="cost-labor">
+      <summary>Hours of work: about {n(w.hours)}{w.ownHours ? `, ${n(w.ownHours)} of them yours` : ''}</summary>
+      <p className="fine">Between {n(w.lowHours)} and {n(w.highHours)} by the sources. They are part of the installed prices and are not added to the total. No hours are on record for: {w.unknown.join(', ')}.</p>
+      <label>
+        An hour of yours is worth ${' '}
+        <input className="input" type="number" min={0} step="any" style={{ width: 80 }} aria-label="Value of an hour of your own work, dollars" key={ownHourCents} defaultValue={ownHourCents === undefined ? '' : ownHourCents / 100} onBlur={(e) => { const v = amount(e); const c = v === null || !(v >= 0) ? undefined : Math.round(v * 100); if (c !== ownHourCents) ed.run(setCosting({ ownHourCents: c }, 'Value of your own hours')); }} />
+      </label>
+      {w.ownValueCents !== null && w.ownHours > 0 && <p id="cost-economic">Your hours are worth {usd(w.ownValueCents)}. They are not paid, and not in the total.</p>}
+      <table className="qty">
+        <thead><tr><th>Trade</th><th>Hours</th><th>An hour, $</th><th>Everything in it</th><th>Cost of the hours</th></tr></thead>
+        <tbody>
+          {w.trades.map((t) => (
+            <tr key={t.trade} data-trade={t.trade}>
+              <th scope="row">{t.label}</th>
+              <td className="n">{n(t.hours)}</td>
+              <td><input className="input" type="number" min={0.01} step="any" style={{ width: 80 }} aria-label={`${t.label}, dollars an hour`} key={t.wageCents} defaultValue={t.wageCents / 100} onBlur={(e) => { const v = amount(e); const c = v === null || !(v > 0) ? null : Math.round(v * 100); if (c === null || c === WAGES[t.trade]) { if (wages[t.trade] && !wages[t.trade]!.full) setWage(t.trade, null); } else if (c !== t.wageCents) setWage(t.trade, { cents: c, ...(wages[t.trade]?.full ? { full: true } : {}) }); }} /></td>
+              <td><input type="checkbox" aria-label={`${t.label}: taxes, insurance and the contractor’s share are in this rate`} checked={!!wages[t.trade]?.full} onChange={(e) => setWage(t.trade, e.target.checked ? { cents: t.wageCents, full: true } : t.wageCents === WAGES[t.trade] ? null : { cents: t.wageCents })} /></td>
+              <td className="n">{usd(t.cents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fine">Wages are US medians of May 2025, with 44.2% for what an employer pays on top, unless everything is in the rate.</p>
+      <table className="qty">
+        <thead><tr><th>Work</th><th>Hours for each unit</th><th>Hours</th><th>From</th></tr></thead>
+        <tbody>
+          {w.lines.filter((x) => PACE[x.key]).map((x) => (
+            <tr key={x.key}>
+              <th scope="row">{x.label}</th>
+              <td><input className="input" type="number" min={0.0001} step="any" style={{ width: 80 }} aria-label={`${x.label}, hours for each ${x.unit}`} key={x.hours / x.quantity} defaultValue={Number((x.hours / x.quantity).toFixed(4))} onBlur={(e) => { const v = amount(e); const next = { ...paces }; if (v === null || !(v > 0) || v === PACE[x.key]!.mid) delete next[x.key]; else next[x.key] = v; if (next[x.key] !== paces[x.key]) ed.run(setCosting({ paces: next }, 'Change the pace of work')); }} />/{x.unit}</td>
+              <td className="n">{n(x.hours)}</td>
+              <td className="fine">{x.from}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
   );
 }

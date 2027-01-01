@@ -164,13 +164,19 @@
    "section": 10,
    "title": "Labor estimation",
    "line": 609,
-   "implementation": "open",
-   "testing": "open",
-   "verification": "open",
-   "existing": "labour rates can be entered by trade",
-   "missing": "hours from sourced productivity, crews, minimum charges",
-   "files": [],
-   "tests": []
+   "implementation": "partial",
+   "testing": "done",
+   "verification": "done",
+   "existing": "hours from the quantities by trade, stage and project, with low and high by the sources; wage, burden once or a full rate, and own pace for each; never added to the installed prices; work without hours is named",
+   "missing": "crew size, minimum charge, travel, overtime and shop against site for each trade: only the steel has them; hours for wiring, pipes, framing in wood and siding were not found",
+   "files": [
+    "packages/reports/src/costing/labor.ts",
+    "apps/web/src/ui/CostChoices.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/labor.test.ts",
+    "tests/e2e/cost-choices.spec.ts"
+   ]
   },
   {
    "section": 11,
@@ -179,14 +185,15 @@
    "implementation": "partial",
    "testing": "done",
    "verification": "done",
-   "existing": "contractors, part or most of the inside by the owner, or trade by trade; only the material is counted where a source prices it, otherwise the contractor’s price stays and is named",
-   "missing": "owner’s hours, tools, rentals, value of own labor, schedule, prefabricated and materials-only ways",
+   "existing": "eight ways to have it built; only the material is counted where a source prices it; own hours and their value apart from what is paid; engineer, permits, inspections and equipment stay",
+   "missing": "differences in time; which trades need a licence where the home stands (nothing verified is on record)",
    "files": [
     "packages/model/src/v4/costing.ts",
-    "packages/reports/src/costs.ts"
+    "packages/reports/src/costing/labor.ts",
+    "apps/web/src/ui/CostChoices.tsx"
    ],
    "tests": [
-    "packages/reports/test/cost-directive.test.ts",
+    "packages/reports/test/labor.test.ts",
     "tests/e2e/cost-choices.spec.ts"
    ]
   },

@@ -4,7 +4,7 @@
  * Prices are not here: published averages are in the reports package, the owner's own rates in `allowances`.
  */
 import * as z from 'zod/mini';
-import { PRICE_NOTE_LIMIT, priceNoteSchema, type PriceNote } from './price-notes.js';
+import { PRICE_KEY, PRICE_NOTE_LIMIT, priceNoteSchema, type PriceNote } from './price-notes.js';
 
 /** one of the two counts the interior; never both */
 export const INTERIOR_METHODS = {
@@ -72,11 +72,15 @@ export const WORK_TRADE_IDS = Object.keys(WORK_TRADES) as WorkTrade[];
 
 /** ways to have the home built: the trades the owner does, where the program knows what the material alone costs */
 export const BUILD_WAYS = {
-  contracted: { label: 'Everything by contractors', self: [] },
-  partial: { label: 'Part of it yourself: painting, flooring, base and casing', self: ['painting', 'flooring', 'trim'] },
-  mostly: { label: 'Most of the inside yourself', self: ['framing', 'insulation', 'drywall', 'painting', 'flooring', 'tile', 'trim'] },
-  custom: { label: 'Chosen trade by trade', self: [] },
-} as const satisfies Record<string, { label: string; self: readonly WorkTrade[] }>;
+  contracted: { label: 'Everything by contractors', self: [], note: '' },
+  managed: { label: 'A general contractor runs it all', self: [], note: 'The general contractor puts overhead and profit on top of the trades: enter their percentage under Quantities → Rates. Until then it is missing from the total.' },
+  'owner-managed': { label: 'You hire and run each trade', self: [], note: 'There is no general contractor to pay, and the work of one is yours: permits, order of the trades, insurance, inspections. Ask whether an owner may do this where you build.' },
+  partial: { label: 'Part of it yourself: painting, flooring, base and casing', self: ['painting', 'flooring', 'trim'], note: '' },
+  mostly: { label: 'Most of the inside yourself', self: ['framing', 'insulation', 'drywall', 'painting', 'flooring', 'tile', 'trim'], note: '' },
+  materials: { label: 'Materials only, for the trades with a price of the material', self: WORK_TRADE_IDS, note: 'For the inside and the outside walls only what the material costs is counted. Steel, electricity, pipes, heating and foundation stay at installed prices: no price of their material alone is on record.' },
+  supplier: { label: 'A supplier delivers it finished', self: [], note: 'No published price stands for this. Enter the supplier’s quote under “Every part”, and say there which other parts are in it.' },
+  custom: { label: 'Chosen trade by trade', self: [], note: '' },
+} as const satisfies Record<string, { label: string; self: readonly WorkTrade[]; note: string }>;
 export type BuildWay = keyof typeof BUILD_WAYS;
 
 /** every part of a building project that costs money, in about the order it is paid (section 13) */
@@ -162,6 +166,17 @@ export const SCOPE_SAYS = {
   none: 'This home does not need it',
 } as const;
 export type ScopeSay = keyof typeof SCOPE_SAYS;
+export const LABOR_TRADES = {
+  general: 'General labor', carpenter: 'Carpenter', finish: 'Finish carpenter', welder: 'Welder', fabricator: 'Structural fabricator', electrician: 'Electrician', plumber: 'Plumber', hvac: 'Heating and cooling technician',
+  painter: 'Painter', hanger: 'Drywall installer', finisher: 'Drywall finisher', floor: 'Flooring installer', tile: 'Tile setter', roofer: 'Roofer', concrete: 'Concrete crew', insulation: 'Insulation installer', operator: 'Equipment operator', manager: 'Construction manager',
+} as const;
+export type LaborTrade = keyof typeof LABOR_TRADES;
+export interface LaborRate {
+  /** for an hour */
+  cents: number;
+  /** burden, insurance and the contractor's share are in it: nothing is put on top */
+  full?: true;
+}
 export interface ScopeChoice {
   say: ScopeSay;
   /** with `quote` and `sum` */
@@ -189,6 +204,9 @@ export interface Costing {
   prices?: PriceNote[];
   /** days after which a price is called old */
   freshDays?: number;
+  wages?: Partial<Record<LaborTrade, LaborRate>>;
+  /** hours for one unit of a line of the estimate, in the place of the published ones */
+  paces?: Record<string, number>;
 }
 
 const keysOf = <T extends object>(x: T) => z.enum(Object.keys(x) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]]);
@@ -212,6 +230,8 @@ export const costingSchema = z.object({
   scopes: z.optional(z.partialRecord(keysOf(COST_SCOPES), scopeSchema)),
   prices: z.optional(z.array(priceNoteSchema).check(z.maxLength(PRICE_NOTE_LIMIT))),
   freshDays: z.optional(z.int().check(z.minimum(1), z.maximum(3650))),
+  wages: z.optional(z.partialRecord(keysOf(LABOR_TRADES), z.object({ cents: z.int().check(z.minimum(1), z.maximum(1_000_000)), full: z.optional(z.literal(true)) }))),
+  paces: z.optional(z.record(z.string().check(z.regex(PRICE_KEY)), z.number().check(z.gt(0), z.lte(10_000)))),
 });
 
 /** the trades the owner does, whatever way was chosen */

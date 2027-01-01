@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Hours of work from the quantities, by trade and stage, with wages, burden and pace you can change. They stand beside the estimate and are never added to it. Your own hours can have a value, apart from what is paid.
+- Further ways to have it built: a general contractor, you running each trade, materials only, or a supplier who delivers it finished.
 - Prices you collected: read them from CSV, Excel or JSON, look them over, and use them in place of the published ones. A quote for this home goes first, then a price for the place, its state and the country. Old, expired and differing prices are pointed out. They stay in your design file. A list to fill in can be downloaded.
 - Site conditions: the way to the container depot sets the price of delivery, and materials can have a local price index of their own.
 - The whole project in the estimate: 66 parts from land to final cleanup, each in the total, provisional, inside another sum, already yours, left out, not needed, without a price or waiting for someone. Enter a quote or an allowance for any of them; it takes the place of what was counted. Land and financing stay apart from the building.

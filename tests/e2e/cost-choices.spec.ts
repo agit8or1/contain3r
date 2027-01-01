@@ -23,6 +23,16 @@ test('the interior one way or the other, the level, own work, and a price that m
   await page.locator('#cost-trades').getByLabel('Painting inside').check();
   await expect(page.locator('#cost-spared')).toContainText('less to pay');
   await expect.poll(total).toBeLessThan(first);
+  await page.locator('#cost-labor summary').click();
+  await expect(page.locator('#cost-labor summary')).toContainText('of them yours');
+  const paid = await total();
+  await page.getByLabel('Value of an hour of your own work').fill('25');
+  await page.getByLabel('Value of an hour of your own work').blur();
+  await expect(page.locator('#cost-economic')).toContainText('not in the total');
+  await page.getByLabel('Painter, dollars an hour').fill('50');
+  await page.getByLabel('Painter, dollars an hour').blur();
+  await expect(page.locator('[data-trade="painter"] input').first()).toHaveValue('50');
+  expect(await total()).toBe(paid);
   await page.selectOption('#cost-way', 'contracted');
   await expect.poll(total).toBe(first);
   await page.selectOption('#cost-interior', 'blanket');
