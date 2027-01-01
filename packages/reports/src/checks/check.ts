@@ -1,5 +1,5 @@
 /** One look at a design for the Checks panel: what was found, what was looked at and in order, and what to draw for it. */
-import { FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, OPENING_DEFS, frontSize, furnitureFront, levelElevationsMm, levelHeightsMm, type Design, type Entity } from '@contain3r/model/v4';
 import { containsPt, entityRect, expand, openingHost, openingPlacement, type Rect } from '@contain3r/geometry';
 import { ROUTE_ENDS, walkingRoutes, type ConstructionOverlay, type OverlayPart, type Route, type RouteEnd } from '@contain3r/render3d';
 import { circuits, computeTakeoffV2, designSnapshot, wiringRuns, type ItemTotal } from '@contain3r/engine';
@@ -171,10 +171,10 @@ export function routesOf(d: Design): WalkingRoutes {
   const roomAt = (id: string, p: { x: number; y: number }) => facts.rooms.find((r) => r.room.levelId === id && r.room.rects.some((q) => containsPt(q, p)))?.name ?? null;
   const word = (id: string): string => {
     const e = d.entities[id]!;
-    if (e.kind === 'furniture') return `the ${FURNITURE_DEFS[e.type].label.toLowerCase()}`;
+    if (e.kind === 'furniture') return `the ${inText(FURNITURE_DEFS[e.type].label)}`;
     const o = facts.openings.find((x) => x.o.id === id) as OpeningFacts;
     const sides = [o.a, o.b].flatMap((r) => (r ? [names.get(r.key) ?? ''] : [])).filter(Boolean);
-    return `the ${OPENING_DEFS[o.o.type].label.toLowerCase()}${sides.length > 1 ? ` between ${sides.join(' and ')}` : sides.length ? ` of ${sides[0]}` : ''}`;
+    return `the ${inText(OPENING_DEFS[o.o.type].label)}${sides.length > 1 ? ` between ${sides.join(' and ')}` : sides.length ? ` of ${sides[0]}` : ''}`;
   };
   const tight: OverlayPart[] = [
     ...narrow.map((n, i) => ({ id: `narrow-${i}`, levelId: n.levelId, color: RED, boxes: [box(n.rect, feet(n.levelId) + 26, feet(n.levelId) + 40)] })),

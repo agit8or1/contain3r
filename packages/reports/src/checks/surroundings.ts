@@ -4,7 +4,7 @@
  * Nothing here is an energy, moisture, drainage or HVAC calculation, and what is not designed is
  * said to be missing: it is never counted as in order.
  */
-import { CLIMATE_LABELS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, formatArea, formatLength, openingFrame, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import { inText, CLIMATE_LABELS, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, formatArea, formatLength, openingFrame, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { containerJoints, containerRect, entityRect, envelope, type Rect } from '@contain3r/geometry';
 import { SERVICE_MM, controlLayers, designSteelCuts, insulationSurvey, insulationWarnings, loadInputs, roofingWarnings, serviceZones, weatherproofingWarnings } from '@contain3r/engine';
 import type { Facts, RoomFacts } from './facts.js';
@@ -27,7 +27,7 @@ export interface Remark {
 export function serviceRemarks(d: Design, f: Facts): Remark[] {
   const room = (id: string) => f.rooms.find((r) => r.furniture.some((e) => e.id === id) || r.devices.some((e) => e.id === id));
   return serviceZones(d).filter((z) => z.by.length).map((z) => {
-    const what = z.by.map((id) => { const e = d.entities[id]!; return e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label.toLowerCase() : e.kind === 'container' ? containerLabel(e) : e.kind === 'outdoor' ? OUTDOOR_DEFS[e.type].label.toLowerCase() : 'a wall'; });
+    const what = z.by.map((id) => { const e = d.entities[id]!; return e.kind === 'furniture' ? inText(FURNITURE_DEFS[e.type].label) : e.kind === 'container' ? containerLabel(e) : e.kind === 'outdoor' ? inText(OUTDOOR_DEFS[e.type].label) : 'a wall'; });
     const at = room(z.id);
     const e = d.entities[z.id]!;
     // hung on a wall it is reached over low things, if its manual allows that
@@ -99,7 +99,7 @@ export function wetDecks(d: Design): { onRoof: { id: string; name: string; over:
     const under = boxes.filter((b) => b.n === k.n - 1 && shared(b.r, k.r) > 0.1e6);
     if (!under.length) return [];
     const doors = openings.filter((o) => o.levelId === k.e.levelId && d.entities[o.hostId!]?.kind === 'container').filter((o) => { const f = openingFrame(d, o); return f && near(k.r, f.cx, f.cy, 300); }).map((o) => o.id);
-    return [{ id: k.e.id, name: OUTDOOR_DEFS[k.e.type].label.toLowerCase(), over: under.map((b) => b.id), areaMm2: under.reduce((s, b) => s + shared(b.r, k.r), 0), doors }];
+    return [{ id: k.e.id, name: inText(OUTDOOR_DEFS[k.e.type].label), over: under.map((b) => b.id), areaMm2: under.reduce((s, b) => s + shared(b.r, k.r), 0), doors }];
   });
   const touching = (a: Rect, b: Rect) => shared({ minX: a.minX - 50, maxX: a.maxX + 50, minY: a.minY - 50, maxY: a.maxY + 50 }, b) > 50 * 500;
   return { onRoof, atWall: decks.filter((k) => boxes.some((b) => b.n === k.n && touching(k.r, b.r))).map((k) => k.e.id) };

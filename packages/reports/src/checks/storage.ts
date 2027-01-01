@@ -3,7 +3,7 @@
  * at it, how much it is for the people who live there, and where what is missing would fit. A place offered was
  * checked with the whole design: it causes no new problem. Works on copies.
  */
-import { FURNITURE_DEFS, OUTDOOR_DEFS, frontSize, levelHeightsMm, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, OUTDOOR_DEFS, frontSize, levelHeightsMm, type Design, type FurnitureEntity, type FurnitureType } from '@contain3r/model/v4';
 import { entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { resettled } from '../space/arrange.js';
 import { peopleOf } from '../space/targets.js';
@@ -161,7 +161,7 @@ export function* storing(d: Design): Generator<string, StoragePlan> {
 
   const remarks: string[] = [];
   const shut = items.filter((x) => !x.reached);
-  if (shut.length) remarks.push(`Not counted, because nobody can stand before it: ${shut.map((x) => `${x.label.toLowerCase()} in ${x.room}`).join(', ')}.`);
+  if (shut.length) remarks.push(`Not counted, because nobody can stand before it: ${shut.map((x) => `${inText(x.label)} in ${x.room}`).join(', ')}.`);
   // tools, bicycles, garden and seasonal things: a room for them that is entered from outside or from a hall
   const kept = f.rooms.filter((r) => !r.sleeps && r.kind !== 'bathroom' && /garage|workshop|shed|storage|store|utility|mudroom/i.test(`${r.room.tag.use} ${r.name}`));
   if (beds.length) {

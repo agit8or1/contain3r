@@ -1,7 +1,7 @@
 /** Will it work as drawn? (types.ts) */
 import { outsideItems } from './missing-parts.js';
 import { isStorageRoom } from './storage-room.js';
-import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, isHouseWiring, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, isHouseWiring, formatLength, type Design, type DeviceEntity, type Entity, type OpeningEntity } from '@contain3r/model/v4';
 import { inTheWay, SpatialIndex, containerRect, containsPt, entityRect, expand, furnitureRect, hostSpan, interiorHeightMm, nearestRun, wallRuns, type Rect } from '@contain3r/geometry';
 import { HVAC_PLAN, designWarnings, openingsTwice, devicePlaces, hvacPlan, equipment, openCircuits, plumbingPlan } from '@contain3r/engine';
 import { blockedRooms } from './blocked.js';
@@ -51,10 +51,10 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     if (!e) return 'item';
     const where = roomOfItem(e);
     const s =
-      e.kind === 'container' ? containerLabel(e) : e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label.toLowerCase() : e.kind === 'opening' ? openingName(e) : e.kind === 'wall' ? 'interior wall' : e.kind === 'outdoor' ? OUTDOOR_DEFS[e.type].label.toLowerCase() : e.kind === 'device' ? deviceDef(e.type).label.toLowerCase() : 'removed wall';
+      e.kind === 'container' ? containerLabel(e) : e.kind === 'furniture' ? inText(FURNITURE_DEFS[e.type].label) : e.kind === 'opening' ? openingName(e) : e.kind === 'wall' ? 'interior wall' : e.kind === 'outdoor' ? inText(OUTDOOR_DEFS[e.type].label) : e.kind === 'device' ? inText(deviceDef(e.type).label) : 'removed wall';
     return `${s}${where ? ` in ${where}` : d.levels.length > 1 ? ` on ${facts.levelName(e.levelId)}` : ''}`;
   };
-  const openingName = (o: OpeningEntity) => (o.type === 'cutout' ? 'cut-out' : OPENING_DEFS[o.type].label.toLowerCase());
+  const openingName = (o: OpeningEntity) => (o.type === 'cutout' ? 'cut-out' : inText(OPENING_DEFS[o.type].label));
 
   area('Containers and walls', 'No containers overlap, combined containers share a wall, and no door or window faces another container.', (say) => {
     const index = new SpatialIndex();
@@ -111,7 +111,7 @@ export function planCheck(d: Design, facts: Facts = designFacts(d), still = fals
     }
     for (const b of still ? [] : blockedRooms(facts)) {
       if (b.room.room.containerIds.every((id) => lost.includes(id))) continue;
-      const names = [...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))];
+      const names = [...new Set(b.items.map((e) => inText(FURNITURE_DEFS[e.type].label)))];
       const what = names.length ? `the ${list(names)} ${b.items.length > 1 ? 'stand' : 'stands'} in the way` : 'there is too little room to get through';
       const ids = b.items.map((e) => e.id);
       if (b.kind === 'in') say('fix', 'access.room', `There is no clear way into ${b.room.name}: ${what}.`, ids, b.room.room.levelId, [b.room.room.key]);

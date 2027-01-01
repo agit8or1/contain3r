@@ -6,7 +6,7 @@
  * (packages/engine/src/foundation.ts). Every edit is one undo step.
  */
 import { useMemo, useState } from 'react';
-import {
+import { counted,
   BRIDGE_LABELS,
   BRIDGE_MATERIALS,
   FLOOR_TREATMENTS,
@@ -115,7 +115,7 @@ export function FoundationSection() {
         </p>
       )}
       <p className="fine" id="fd-summary">
-        {survey.ground.length} container(s) on the ground: {survey.supports} support point(s) ({survey.corners} corner, {survey.intermediate} intermediate, {survey.extra} extra). Outline{' '}
+        {counted(survey.ground.length, 'container')} on the ground: {counted(survey.supports, 'support point')} ({survey.corners} corner, {survey.intermediate} intermediate, {survey.extra} extra). Outline{' '}
         {formatLength(survey.outlineFt * FT, u)}, footprint {formatArea(survey.footSf * SF, u)}
         {sys === 'slab' ? `, slab ${formatArea(survey.slabSf * SF, u)}` : ''}.
       </p>

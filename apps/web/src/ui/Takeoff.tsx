@@ -3,6 +3,7 @@
  * behind it with formula, inputs, waste, rounding, confidence and source geometry. Quantities
  * only: prices come from the purchase step, never from here.
  */
+import { inText } from '@contain3r/model/v4';
 import { BoardCuttingSection } from './BoardCutting';
 import { useMemo, useState } from 'react';
 import { GYPSUM_ITEM, SHEET_SIZES, boardSurfaces, cutAll, floorSheetPlan, planLinear, planSheets, sheetSavings, sheetsAtHand, type BoardSurface, type ItemTotal, type QuantityRecord, type SheetSize, type StockResult, type TakeoffV2 } from '@contain3r/engine';
@@ -227,7 +228,7 @@ export function MaterialTakeoffSection() {
       )}
       {gaps.length > 0 && (
         <div className="note" id="takeoff2-gaps">
-          <b>{gaps.length} items cannot be quantified from the design yet</b> (for example {gaps[0]!.label.toLowerCase()}: {gaps[0]!.gap})
+          <b>{gaps.length} items cannot be quantified from the design yet</b> (for example {inText(gaps[0]!.label)}: {gaps[0]!.gap})
         </div>
       )}
     </div>

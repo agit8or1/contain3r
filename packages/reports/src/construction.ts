@@ -39,7 +39,7 @@ import {
   type TakeoffV2,
   policyRegister,
 } from '@contain3r/engine';
-import {
+import { inText,
   CONNECTION_METHOD_LABELS,
   COST_CATEGORIES,
   MEMBER_ROLE_LABELS,
@@ -371,7 +371,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     if (doc.attachmentPolicy) {
       const policy = ATTACHMENT_POLICIES[doc.attachmentPolicy.kind];
       sub('What may be fixed to the containers', {
-        paragraphs: [`Policy of this project: ${policy.label.toLowerCase()}. ${policy.text}`, 'The policy is the owner’s choice. It changes nothing that is drawn, and it is no approval. Openings and holes made on purpose are listed under weatherproofing, each with its own record.'],
+        paragraphs: [`Policy of this project: ${inText(policy.label)}. ${policy.text}`, 'The policy is the owner’s choice. It changes nothing that is drawn, and it is no approval. Openings and holes made on purpose are listed under weatherproofing, each with its own record.'],
         table: {
           columns: [col('t', 'Trade', 20), col('r', 'Rule', 30), col('s', 'State', 13), col('o', 'Known to be fixed at the containers', 62)],
           rows: policyRegister(doc).map((x): Cell[] => [x.label, ATTACHMENT_RULES[x.rule], x.state === 'not-applicable' ? 'Nothing' : SUPPORT_WORDS[x.state], x.items.length ? x.items.map((i) => i.text).join(' ') : 'Nothing is drawn or entered.']),
@@ -400,7 +400,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       const c = doc.entities[p.part.containerId];
       return [c?.kind === 'container' ? containerLabel(c) : '', levelName.get(c?.levelId ?? '') ?? '', ROOF_CONFIG_LABELS[p.config], p.pitchIn12 !== undefined ? `${p.pitchIn12} in 12` : 'not entered'];
     });
-    top('roofing', { paragraphs: [s ? 'Every exposed container roof.' : 'No roofing design is entered yet.'], ...(rows.length ? { table: { columns: [col('c', 'Container', 24), col('l', 'Level', 10), col('k', 'Shape', 24), col('p', 'Slope', 12)], rows } } : {}) });
+    top('roofing', { paragraphs: [s ? 'Every exposed container roof.' : 'No roof is chosen yet: the original steel roofs can stay, with or without a coating, or a new roof can go over them.'], ...(rows.length ? { table: { columns: [col('c', 'Container', 24), col('l', 'Level', 10), col('k', 'Shape', 24), col('p', 'Slope', 12)], rows } } : {}) });
     const l = byCategory('roofing');
     if (l.length) sub('Roofing quantities', { table: itemTable(l) });
   }

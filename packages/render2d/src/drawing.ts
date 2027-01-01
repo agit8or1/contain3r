@@ -73,7 +73,9 @@ export const PAPER: Record<string, PaperSize> = {
   archE: { id: 'archE', label: 'ARCH E (48 × 36 in)', widthMm: 1219.2, heightMm: 914.4 },
   a4: { id: 'a4', label: 'A4 (297 × 210 mm)', widthMm: 297, heightMm: 210 },
   a3: { id: 'a3', label: 'A3 (420 × 297 mm)', widthMm: 420, heightMm: 297 },
+  a2: { id: 'a2', label: 'A2 (594 × 420 mm)', widthMm: 594, heightMm: 420 },
   a1: { id: 'a1', label: 'A1 (841 × 594 mm)', widthMm: 841, heightMm: 594 },
+  a0: { id: 'a0', label: 'A0 (1189 × 841 mm)', widthMm: 1189, heightMm: 841 },
 };
 
 export interface DrawingScale {
@@ -737,6 +739,16 @@ function markedDevices(devices: readonly DeviceEntity[], mark: (e: DeviceEntity)
         if (fb) move(b, axis, (-way * over[axis]) / (fa ? 2 : 1));
       }
   }
+  // a door leaf hardly longer than the letters over it cannot be broken for them: the letters slide off it
+  const leaves = under.filter((p) => p.t === 'line' && !p.dash && p.w <= W_LIGHT && Math.hypot(p.x2 - p.x1, p.y2 - p.y1) < 8 * letters);
+  for (const i of items) {
+    const words = i.prims.flatMap((p) => (p.t === 'text' ? [textBox(p, letters)] : []));
+    const struck = (dx: number, dy: number) => words.some((b) => leaves.some((l) => crosses(l, { minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy })));
+    if (!words.length || !struck(i.dx, i.dy)) continue;
+    const free = (dx: number, dy: number) => !struck(dx, dy) && !items.some((o) => o !== i && overlap(now(o), { minX: i.box.minX + dx, maxX: i.box.maxX + dx, minY: i.box.minY + dy, maxY: i.box.maxY + dy }) > 0);
+    const to = Array.from({ length: SHIFT_MM * 4 }, (_, n) => ((n >> 1) + 1) * (n % 2 ? -0.5 : 0.5)).flatMap((by) => [...(i.slide === 'y' ? [] : [[i.dx + by, i.dy] as const]), ...(i.slide === 'x' ? [] : [[i.dx, i.dy + by] as const])]).find(([x, y]) => free(x, y));
+    if (to) [i.dx, i.dy] = to;
+  }
   const out: Prim[] = items.flatMap((i) => i.prims.map((p) => shifted(p, i.dx, i.dy)));
   const taken = [...items.map(now), ...under.flatMap((p) => (p.t === 'text' ? [textBox(p, letters)] : []))];
   const size = 1.5;
@@ -752,7 +764,15 @@ function markedDevices(devices: readonly DeviceEntity[], mark: (e: DeviceEntity)
     const spots = !i.wall ? [E, SE, W, SW, S, N, NE, NW] : i.e.rot === 0 ? [N, E, W, NE, NW] : i.e.rot === 180 ? [S, E, W, SE, SW] : i.e.rot === 90 ? [E, N, S, NE, SE] : [W, N, S, NW, SW];
     const at = (p: readonly [number, number]): Rect => ({ minX: p[0] - w, maxX: p[0] + w, minY: p[1] - h, maxY: p[1] + h });
     const cost = (p: readonly [number, number]) => taken.reduce((t, q) => t + overlap(grown(at(p), -0.05), q), 0);
-    const best = spots.reduce((x, y) => (cost(y) < cost(x) - 0.01 ? y : x));
+    // beside its symbol; where all of that is taken, the nearest free place a little farther out, with a line to the symbol
+    const near = spots.reduce((x, y) => (cost(y) < cost(x) - 0.01 ? y : x));
+    const ring = cost(near) < 0.05 ? [] : [1.5, 3, 4.5, 6].flatMap((far) => Array.from({ length: 16 }, (_, n) => [c.x + Math.cos((n * Math.PI) / 8) * (far * letters + w + (r.maxX - r.minX) / 2), c.y + Math.sin((n * Math.PI) / 8) * (far * letters + h + (r.maxY - r.minY) / 2)] as const));
+    const beyond = ring.find((p) => cost(p) < 0.01);
+    const best = beyond ?? near;
+    if (beyond) {
+      const [b, e] = [at(beyond), { x: Math.max(r.minX, Math.min(r.maxX, beyond[0])), y: Math.max(r.minY, Math.min(r.maxY, beyond[1])) }];
+      out.push({ t: 'line', x1: Math.max(b.minX, Math.min(b.maxX, e.x)), y1: Math.max(b.minY, Math.min(b.maxY, e.y)), x2: e.x, y2: e.y, w: W_FINE, color: '#1d4ed8' });
+    }
     taken.push(at(best));
     out.push({ t: 'text', x: best[0], y: best[1] + size * letters * 0.27, text: s, size, anchor: 'middle', color: '#1d4ed8' });
   }

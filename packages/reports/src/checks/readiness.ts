@@ -5,7 +5,7 @@
  * moves it, and nothing here says that a design is safe, engineered or permitted.
  */
 import { constructionChecklist, designSnapshot, hvacPlan, openCircuits, plumbingPlan, projectEstimate, supportPlan, type PriceBook, type TakeoffV2 } from '@contain3r/engine';
-import { CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design, RECORD_NOTES, TRADE_RECORDS, foundationRecord, tradeRecord, tradeRecordNote, type TradeRecordId } from '@contain3r/model/v4';
+import { inText, CONDITIONS, CONDITION_IDS, conditionProblems, deviceDef, type Design, RECORD_NOTES, TRADE_RECORDS, foundationRecord, tradeRecord, tradeRecordNote, type TradeRecordId } from '@contain3r/model/v4';
 import { codeCheck, editionFor, otherState, type RuleReviews } from './code.js';
 import { conflicts, type Conflict } from './conflicts.js';
 import { designFacts } from './facts.js';
@@ -116,7 +116,7 @@ export function documentClass(r: Readiness): DocumentClass {
 }
 /** One sentence on the class, for the screen and the plans. */
 export function classText(c: DocumentClass): string {
-  return c.next ? `${c.label}. Before it is “${c.next.label}” these are open: ${c.next.open.map((o) => `${o.label.toLowerCase()} ${o.count}`).join(', ')}.` : `${c.label}. Only licensed professionals and the building department can approve it.`;
+  return c.next ? `${c.label}. Before it is “${c.next.label}” these are open: ${c.next.open.map((o) => `${inText(o.label)} ${o.count}`).join(', ')}.` : `${c.label}. Only licensed professionals and the building department can approve it.`;
 }
 /** what has to be settled before anything is built, in the words of the cover; the order is that of building */
 const BLOCKERS: readonly (readonly [ReadyAreaId, string])[] = [
@@ -185,9 +185,9 @@ export function readiness(i: ReadinessInput): Readiness {
     }
   };
   /** the open points a system's own check lists, or that nothing is entered */
-  const entered = (a: ReadyAreaId, id: string, has: boolean, what: string) => {
+  const entered = (a: ReadyAreaId, id: string, has: boolean, what: string, without = `No ${what} is entered.`) => {
     const where = task.get(id)?.where;
-    say(a, has, `A ${what} is entered.`, 'missing', `No ${what} is entered.`, where ? { where } : {});
+    say(a, has, `A ${what} is entered.`, 'missing', without, where ? { where } : {});
     if (!has) return;
     const open = task.get(id)?.issues ?? [];
     if (!open.length) needs[a].push({ state: 'met', text: `The check of the ${what} has no open point.` });
@@ -216,7 +216,7 @@ export function readiness(i: ReadinessInput): Readiness {
   checked('structure', 'What stands on what', structureCheck(d, i.takeoff));
   for (const x of snap.structural) {
     const ref = { ids: [x.id], levelId: x.levelId, where: 'structure' };
-    say('structure', x.reinforcement > 0, `${x.mark}: reinforcement entered.`, 'missing', `${x.mark}, ${x.label.toLowerCase()}: no reinforcement is entered from an engineer’s design.`, ref);
+    say('structure', x.reinforcement > 0, `${x.mark}: reinforcement entered.`, 'missing', `${x.mark}, ${inText(x.label)}: no reinforcement is entered from an engineer’s design.`, ref);
     say('structure', x.engineering === 'documented', `${x.mark}: an engineering document is on file.`, 'missing', `${x.mark}: no engineering document is on file.`, ref);
   }
   if (!snap.structural.length) needs.structure.push({ state: 'met', text: 'No container steel is cut.' });
@@ -238,7 +238,7 @@ export function readiness(i: ReadinessInput): Readiness {
   for (const text of conditionProblems(d.conditions ?? {})) needs.site.push({ state: 'warning', text, where: 'site-conditions' });
 
   /* envelope */
-  entered('roofing', 'roofing', !!d.roofing, 'roofing design');
+  entered('roofing', 'roofing', !!d.roofing, 'roofing design', 'No roof is chosen. The original steel roofs can stay, with or without a coating, or a new roof can go over them.');
   entered('weatherproofing', 'waterproofing', !!d.weatherproofing, 'weatherproofing design');
   entered('insulation', 'insulation', !!d.insulation, 'insulation design');
   for (const text of task.get('thermal-barrier')?.issues ?? []) needs.insulation.push({ state: 'warning', text, where: 'insulation' });

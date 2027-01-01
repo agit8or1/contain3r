@@ -14,7 +14,7 @@
  * specification"), never zero. A flat roof with no pitch entered is measured flat, and the warnings
  * say it may pond. Labour and equipment are priced from the quantities by the rate library.
  */
-import {
+import { counted,
   MEMBRANE_SYSTEMS,
   ROOF_CONFIG_LABELS,
   ROOF_OPENING_LABELS,
@@ -709,7 +709,7 @@ export function roofingWarnings(doc: Design): RoofingWarning[] {
   if (!rf.gutters?.enabled && s.plans.some((pl) => !(pl.factory && pl.auto) && pl.eaveSides.some((sd) => pl.part.edges.some((e) => e.side === sd && e.against === 'outside'))))
     w('no-gutters', 'info', 'No gutters: roof water sheds off the eaves onto the ground beside the walls and foundation. Grade away from the building or add gutters.');
   const drains = rf.drainage?.drains ?? 0;
-  if (drains > 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', `Missing overflow route: ${drains} roof drain(s) with no scuppers or secondary drains. A blocked drain must not pond the roof (IBC 2021 §1502.2, IPC §1108).`);
+  if (drains > 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', `Missing overflow route: ${counted(drains, 'roof drain')} with no scuppers or secondary drains. A blocked drain must not pond the roof (IBC 2021 §1502.2, IPC §1108).`);
   if (out.some((x) => x.code === 'wall-drainage' || x.code === 'valley') && drains === 0 && (rf.drainage?.overflow ?? 'none') === 'none') w('overflow', 'warning', 'Missing overflow route: water collects against a wall or in a valley and the design has no drains, scuppers or overflow.');
   const noted = RECORD_NOTES[upliftRecord(doc)];
   // an original roof is welded to its rails: there is no covering to fasten

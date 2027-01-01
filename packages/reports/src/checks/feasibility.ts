@@ -4,7 +4,7 @@
  * say. No weight, reach or method is made up, and no step is called safe.
  */
 import { plumbingPlan } from '@contain3r/engine';
-import { CONTAINER_SPECS, OUTDOOR_DEFS, conditionText, containerDims, containerLabel, formatLength, type ContainerEntity, type Design, type DeviceEntity } from '@contain3r/model/v4';
+import { inText, CONTAINER_SPECS, OUTDOOR_DEFS, conditionText, containerDims, containerLabel, formatLength, type ContainerEntity, type Design, type DeviceEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, envelope, sharedFace } from '@contain3r/geometry';
 import { conflicts } from './conflicts.js';
 import { serviceRemarks } from './surroundings.js';
@@ -91,7 +91,7 @@ export function feasibility(d: Design): FeasibilityRow[] {
 
   const yards = d.levels[0] ? envelope(d, d.levels[0].id).courtyards : [];
   const open = d.levels[0] ? es.filter((e) => e.kind === 'outdoor' && e.levelId === d.levels[0]!.id && OUTDOOR_DEFS[e.type].kind !== 'stairs' && containsPt(hull, { x: e.cx, y: e.cy }) && !all.some((r) => containsPt(r, { x: e.cx, y: e.cy }))) : [];
-  if (yards.length) say('yard', 'settle', `The courtyard is closed on all sides: a digger, concrete and large plants get in only before the last container is set, or over the roof by crane.${open.length ? ` ${n(open.length, 'thing')} drawn there: ${[...new Set(open.flatMap((e) => (e.kind === 'outdoor' ? [OUTDOOR_DEFS[e.type].label.toLowerCase()] : [])))].join(', ')}.` : ''}`, open.map((e) => e.id));
+  if (yards.length) say('yard', 'settle', `The courtyard is closed on all sides: a digger, concrete and large plants get in only before the last container is set, or over the roof by crane.${open.length ? ` ${n(open.length, 'thing')} drawn there: ${[...new Set(open.flatMap((e) => (e.kind === 'outdoor' ? [inText(OUTDOOR_DEFS[e.type].label)] : [])))].join(', ')}.` : ''}`, open.map((e) => e.id));
 
   const pairs = boxes.flatMap((b, i) => boxes.slice(i + 1).filter((q) => q.levelId === b.levelId && sharedFace(containerRect(b), containerRect(q))).map((q) => [b.id, q.id] as const));
   say('welding', pairs.length ? 'settle' : 'clear', pairs.length ? `Containers touch along ${n(pairs.length, 'wall')}. The gap between two walls is reached only from its ends, from above and through the openings cut in them: coat those faces before the containers are set, and seal the top before it rains in.` : 'No two containers touch: every outside wall can be reached.', pairs.flat());

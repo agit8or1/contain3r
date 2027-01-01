@@ -5,7 +5,7 @@
  * Every width is checked in full, and one that causes a new problem is not offered. Nothing here changes the design.
  */
 import { withContents, moveRecipe } from '@contain3r/editor-core';
-import { OPENING_DEFS, OUTDOOR_DEFS, containerLabel, formatLength, type ContainerEntity, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { inText, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, formatLength, type ContainerEntity, type Design, type OutdoorEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, envelope, intersectionArea, openingHost, openingPlacement, sharedFace, unionRect, type Rect } from '@contain3r/geometry';
 import { keepTags } from './add-container.js';
 import { costDifference } from './check.js';
@@ -94,7 +94,7 @@ function yardOf(d: Design): Yard | null {
   }
   return null;
 }
-const nameOf = (e: OutdoorEntity) => OUTDOOR_DEFS[e.type].label.toLowerCase();
+const nameOf = (e: OutdoorEntity) => inText(OUTDOOR_DEFS[e.type].label);
 const flat = (e: OutdoorEntity) => e.type === 'deck' || e.type === 'patio';
 
 /** Doors that open into the courtyard. */

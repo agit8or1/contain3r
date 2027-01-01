@@ -1,6 +1,6 @@
 /** Network and security, and solar, battery and backup power, in the plans (directive of 2027-01-01, sections 49 and 59). */
 import { NETWORK_MAX_MM, networkSurvey, powerSurvey, type CoverState } from '@contain3r/engine';
-import { SOLAR_MOUNTS, deviceDef, formatArea, formatLength, type Design } from '@contain3r/model/v4';
+import { inText, SOLAR_MOUNTS, deviceDef, formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import type { Column, Section } from './doc.js';
 
 const col = (key: string, label: string, width: number): Column => ({ key, label, kind: 'text', width });
@@ -61,7 +61,7 @@ export function powerSections(d: Design): Section[] {
   const rows: string[][] = [];
   const solar = p.mount || p.panels;
   if (solar) {
-    rows.push(['Solar panels', `${p.panels ?? 'number not entered'}${p.mount ? `, ${SOLAR_MOUNTS[p.mount].label.toLowerCase()}` : ''}`]);
+    rows.push(['Solar panels', `${p.panels ?? 'number not entered'}${p.mount ? `, ${inText(SOLAR_MOUNTS[p.mount].label)}` : ''}`]);
     rows.push(['All panels in full sun, by the data sheet', s.solarWatts === null ? 'not known' : watts(s.solarWatts)]);
     rows.push(['Area of the panels', s.solarMm2 === null ? 'not known' : `${formatArea(s.solarMm2, d.units)}${p.mount === 'roof' ? `; the open container roofs have ${formatArea(s.roofMm2, d.units)}, before ways, edges and vents are kept free` : ''}`]);
     rows.push(['Electricity in a year', 'not known: it depends on sun, shade and slope at the place']);

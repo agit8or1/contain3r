@@ -4,7 +4,7 @@
  * building code or the structure, and what stands in the way of building is listed beside it, never averaged
  * away. A part that cannot be measured is left out and named; it is never counted as good.
  */
-import { SCORE_PARTS, bedsIn, formatArea, formatLength, type Design, type FurnitureType, type ScorePart } from '@contain3r/model/v4';
+import { inText, SCORE_PARTS, bedsIn, formatArea, formatLength, type Design, type FurnitureType, type ScorePart } from '@contain3r/model/v4';
 import { furnitureRect } from '@contain3r/geometry';
 import { plumbingPlan } from '@contain3r/engine';
 import { designFacts, glassMm2, type Facts, type RoomFacts } from '../checks/facts.js';
@@ -138,7 +138,7 @@ export function roomComfort(r: RoomSpace, units: Design['units']): { met: number
     ...(area < 1 ? [`${formatArea(r.netMm2, units)}; ${formatArea(t.good[0], units)} to ${formatArea(t.good[1], units)} is ${t.own ? 'what you asked for' : 'comfortable'}`] : []),
     ...(wide < 1 ? [`${formatLength(r.narrowMm, units)} wide; ${formatLength(t.wideMm!, units)} or more is comfortable`] : []),
   ];
-  return { met: Math.min(area, wide), why: says.length ? `${r.room.name} (${t.label.toLowerCase()}): ${says.join(', and ')}.` : null };
+  return { met: Math.min(area, wide), why: says.length ? `${r.room.name} (${inText(t.label)}): ${says.join(', and ')}.` : null };
 }
 
 const mustSolve = (list: readonly Finding[]) => list.filter((x) => x.severity === 'critical').map((x) => x.text);

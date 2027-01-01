@@ -13,7 +13,7 @@
  * foundation line is preliminary engineering. Four corner supports are never assumed sufficient
  * after structural modifications: the warnings say which containers need more.
  */
-import {
+import { counted,
   BRIDGE_LABELS,
   FLOOR_TREATMENT_LABELS,
   FOUNDATION_LABELS,
@@ -94,9 +94,9 @@ export function foundationSurvey(doc: Design): FoundationSurvey | null {
   for (const c of ground) {
     const why: string[] = [];
     const joins = Object.values(doc.entities).filter((e) => e.kind === 'join' && (e.a === c.id || e.b === c.id)).length;
-    if (joins) why.push(`${joins} wall removal(s)`);
+    if (joins) why.push(`${counted(joins, 'wall removal')}`);
     const wide = Object.values(doc.entities).filter((e) => e.kind === 'opening' && e.hostId === c.id && e.widthMm / MM_FT > LARGE_OPENING_FT).length;
-    if (wide) why.push(`${wide} opening(s) wider than ${LARGE_OPENING_FT} ft`);
+    if (wide) why.push(`${counted(wide, 'opening')} wider than ${LARGE_OPENING_FT} ft`);
     if (why.length) modified.push({ id: c.id, why, intermediate: inter(c) });
   }
   let stacked = 0;
@@ -412,7 +412,7 @@ export function foundationWarnings(doc: Design): FoundationWarning[] {
   const documented = foundationRecord(doc) === 'current';
   const note = RECORD_NOTES[foundationRecord(doc)];
   if (!documented)
-    w('not-engineered', 'warning', `The foundation is not engineered yet: ${s.supports} support point(s) are an engineering allowance; sizes, depths, reinforcement and anchorage come from the engineer’s design for the site (soil, frost, wind, flood).${note ? ` ${note}` : ''}`);
+    w('not-engineered', 'warning', `The foundation is not engineered yet: ${counted(s.supports, 'support point')} ${s.supports === 1 ? 'is' : 'are'} an engineering allowance; sizes, depths, reinforcement and anchorage come from the engineer’s design for the site (soil, frost, wind, flood).${note ? ` ${note}` : ''}`);
   for (const m of s.modified) {
     if (m.intermediate > 0) continue;
     const c = doc.entities[m.id] as ContainerEntity | undefined;
@@ -426,8 +426,8 @@ export function foundationWarnings(doc: Design): FoundationWarning[] {
   const posts = Object.values(doc.structure?.members ?? {})
     .filter((mb) => (mb.role === 'column' || mb.role === 'intermediate-support') && onGround(mb.elementId))
     .reduce((t, mb) => t + mb.count, 0);
-  if (posts && !fd.extraSupports) w('concentrated-load', 'warning', `${posts} column(s) or intermediate support(s) in the structure design bring concentrated loads to the floor of ground containers: add a support under each (extra supports) per the engineer.`);
-  if (s.stacked) w('stacked', 'info', `${s.stacked} container(s) stacked above: their loads come down through the corner castings to the supports below.`);
+  if (posts && !fd.extraSupports) w('concentrated-load', 'warning', `${counted(posts, 'column or intermediate support')} in the structure design ${posts === 1 ? 'brings' : 'bring'} concentrated loads to the floor of ground containers: add a support under each (extra supports) per the engineer.`);
+  if (s.stacked) w('stacked', 'info', `${counted(s.stacked, 'container')} stacked above: their loads come down through the corner castings to the supports below.`);
   const treatments = new Set(s.ground.map((c) => floorTreatmentOf(fd, c.id)).concat(Object.values(doc.entities).filter((e): e is ContainerEntity => e.kind === 'container').map((c) => floorTreatmentOf(fd, c.id))));
   if (treatments.has('retain'))
     w('floor-treatment', 'info', 'A kept factory floor is often treated with insecticide; check the treatment on the container’s data plate before living on it, or encapsulate or replace it.');

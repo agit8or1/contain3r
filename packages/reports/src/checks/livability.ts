@@ -6,7 +6,7 @@
 import { behind, forMachines } from '../space/near.js';
 import { CABINET, LEAF_MM, reachOf, windowReach } from '../space/operate.js';
 import { peopleOf } from '../space/targets.js';
-import { FURNITURE_DEFS, OPENING_DEFS, formatArea, formatLength, frontSize, furnitureFront, useDistance, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, OPENING_DEFS, formatArea, formatLength, frontSize, furnitureFront, useDistance, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, intersectionArea, openingHost, openingPlacement, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts, RoomFacts } from './facts.js';
 import { SMALL_BATH, bathroomPlace } from './bathroom-place.js';
@@ -214,7 +214,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     return q ? ([['foot', q.footMm, q.footBy], ['head', q.topMm, q.topBy]] as const).filter(([, mm]) => mm + 0.5 < LANDING_MM).map(([end, mm, by]) => ({ s, end, mm, by: item(by) })) : [];
   });
   if (steps.length)
-    say('stair-landing', `Little floor to step onto at the stairs: ${steps.map((q) => `${len(q.mm)} at the ${q.end} of those from ${f.levelName(q.s.levelId)}${q.by ? `, up to the ${FURNITURE_DEFS[q.by.e.type].label.toLowerCase()}` : ''}`).join('; ')}. ${len(LANDING_MM)} straight ahead, as wide as the stairs, is a good measure.`, [...new Set(steps.flatMap((q) => q.by?.r ?? []))], [...new Set(steps.flatMap((q) => [q.s.id, ...(q.by ? [q.by.e.id] : [])]))]);
+    say('stair-landing', `Little floor to step onto at the stairs: ${steps.map((q) => `${len(q.mm)} at the ${q.end} of those from ${f.levelName(q.s.levelId)}${q.by ? `, up to the ${inText(FURNITURE_DEFS[q.by.e.type].label)}` : ''}`).join('; ')}. ${len(LANDING_MM)} straight ahead, as wide as the stairs, is a good measure.`, [...new Set(steps.flatMap((q) => q.by?.r ?? []))], [...new Set(steps.flatMap((q) => [q.s.id, ...(q.by ? [q.by.e.id] : [])]))]);
   const lost = f.rooms.filter((r) => r.cornersMm2 >= CORNERS_MM2);
   if (lost.length) say('corners', `Floor too narrow to stand on or to walk through: ${lost.map((r) => `${formatArea(r.cornersMm2, d.units)} in ${r.name}`).join(', ')}. Moving furniture together or against a wall gives it back.`, lost);
 
@@ -273,7 +273,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     const cooks = [stove, sink].filter((e): e is FurnitureEntity => !!e && !!stove);
     // a way through the home, wider than the edge of the cook's floor it may touch
     const crossed = cooks.filter((e) => r.halls.some((h) => h.rects.reduce((n, q) => n + intersectionArea(q, front(e, COOK_MM)), 0) > 0.35 * frontSize(e.type).acrossMm * COOK_MM));
-    if (crossed.length) say('kitchen-traffic', `${r.name}: the way through the home passes right before the ${crossed.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()).join(' and the ')}.`, [r], crossed.map((e) => e.id));
+    if (crossed.length) say('kitchen-traffic', `${r.name}: the way through the home passes right before the ${crossed.map((e) => inText(FURNITURE_DEFS[e.type].label)).join(' and the ')}.`, [r], crossed.map((e) => e.id));
     // two people at work: one floor each at different pieces of the kitchen, neither standing in the other's
     if (stove && sink && people >= TOGETHER) {
       const posts = has(/^(counter|island|stove|sink)/).flatMap((e) => {
@@ -333,7 +333,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
       const [a, b] = [box(e), box(o)];
       const [x, y] = [Math.max(a.minX - b.maxX, b.minX - a.maxX), Math.max(a.minY - b.maxY, b.minY - a.maxY)];
       const mm = Math.max(x, y);
-      return Math.min(x, y) < -150 && mm > TIGHT_MM && mm < BRUSH_MM ? [{ r, mm, ids: [e.id, o.id], name: `${FURNITURE_DEFS[e.type].label.toLowerCase()} and the ${FURNITURE_DEFS[o.type].label.toLowerCase()}` }] : [];
+      return Math.min(x, y) < -150 && mm > TIGHT_MM && mm < BRUSH_MM ? [{ r, mm, ids: [e.id, o.id], name: `${inText(FURNITURE_DEFS[e.type].label)} and the ${inText(FURNITURE_DEFS[o.type].label)}` }] : [];
     }));
   });
   if (gaps.length) say('cleaning', `Too narrow to clean, and open to dirt: ${gaps.map((g) => `${len(g.mm)} between the ${g.name} in ${g.r.name}`).join(', ')}. Close it with a filler, or set them ${len(BRUSH_MM)} apart.`, gaps.map((g) => g.r), gaps.flatMap((g) => g.ids));
@@ -344,30 +344,30 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
     const s = swings.find((x) => x.o.o.levelId === q.e.levelId && sweptMm2(x.ls, front(q.e, reachOf(d).flapMm)) > 30_000);
     return s ? [{ ...q, o: s.o.o }] : [];
   });
-  if (met.length) say('door-appliance', `A room door swings to where the open door of an appliance is: ${met.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. A door hung on its other side, or a sliding one, stays clear.`, met.map((q) => q.r), met.flatMap((q) => [q.o.id, q.e.id]));
+  if (met.length) say('door-appliance', `A room door swings to where the open door of an appliance is: ${met.map((q) => `${inText(FURNITURE_DEFS[q.e.type].label)} in ${q.r.name}`).join(', ')}. A door hung on its other side, or a sliding one, stays clear.`, met.map((q) => q.r), met.flatMap((q) => [q.o.id, q.e.id]));
 
   // the doors and drawers of what things are kept in: a pair of leaves, each half as wide as the cabinet
   const stuck = of(CABINET).flatMap((q) => {
     const open = front(q.e, /^dresser/.test(q.e.type) ? reachOf(d).drawerMm : Math.min(LEAF_MM, frontSize(q.e.type).acrossMm / 2));
     const x = q.r.furniture.find((e) => e.id !== q.e.id && !/Chair$|^barStool|^rug/.test(e.type) && intersectionArea(open, box(e)) > 20_000);
-    if (x) return [{ ...q, ids: [q.e.id, x.id], by: `the ${FURNITURE_DEFS[x.type].label.toLowerCase()}` }];
+    if (x) return [{ ...q, ids: [q.e.id, x.id], by: `the ${inText(FURNITURE_DEFS[x.type].label)}` }];
     const s = swings.find((y) => y.o.o.levelId === q.e.levelId && sweptMm2(y.ls, open) > 60_000);
     return s ? [{ ...q, ids: [q.e.id, s.o.o.id], by: 'the door of the room' }] : [];
   });
-  if (stuck.length) say('cabinet-doors', `What is kept in cannot be opened all the way: ${stuck.map((q) => `${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}, by ${q.by}`).join('; ')}.`, stuck.map((q) => q.r), stuck.flatMap((q) => q.ids));
+  if (stuck.length) say('cabinet-doors', `What is kept in cannot be opened all the way: ${stuck.map((q) => `${inText(FURNITURE_DEFS[q.e.type].label)} in ${q.r.name}, by ${q.by}`).join('; ')}.`, stuck.map((q) => q.r), stuck.flatMap((q) => q.ids));
 
   const loose = withoutBack(f);
-  if (loose.length) say('backs', `Nothing is behind it: ${loose.map((q) => (/^bed/.test(q.e.type) ? `the head of the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()}` : `the back of the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()}`) + ` in ${q.r.name}`).join(', ')}. ${loose.some((q) => /^vanity/.test(q.e.type)) ? 'A basin also needs a wall for its pipes. ' : ''}It belongs against a wall, or a cabinet for a bed or a dresser.`, loose.map((q) => q.r), loose.map((q) => q.e.id));
+  if (loose.length) say('backs', `Nothing is behind it: ${loose.map((q) => (/^bed/.test(q.e.type) ? `the head of the ${inText(FURNITURE_DEFS[q.e.type].label)}` : `the back of the ${inText(FURNITURE_DEFS[q.e.type].label)}`) + ` in ${q.r.name}`).join(', ')}. ${loose.some((q) => /^vanity/.test(q.e.type)) ? 'A basin also needs a wall for its pipes. ' : ''}It belongs against a wall, or a cabinet for a bed or a dresser.`, loose.map((q) => q.r), loose.map((q) => q.e.id));
 
   const free = standingFree(f);
-  if (free.length) say('tall-free', `Tall, and with no wall at its back or side: ${free.map((q) => `the ${FURNITURE_DEFS[q.e.type].label.toLowerCase()} in ${q.r.name}`).join(', ')}. Fasten it to the floor or the ceiling, as its maker says, so that it cannot tip.`, free.map((q) => q.r), free.map((q) => q.e.id));
+  if (free.length) say('tall-free', `Tall, and with no wall at its back or side: ${free.map((q) => `the ${inText(FURNITURE_DEFS[q.e.type].label)} in ${q.r.name}`).join(', ')}. Fasten it to the floor or the ceiling, as its maker says, so that it cannot tip.`, free.map((q) => q.r), free.map((q) => q.e.id));
 
   const glare = inGlare(f);
   if (glare.length) say('glare', `Daylight shows in the screen: ${[true, false].flatMap((desk) => [...new Set(glare.map((q) => q.r))].map((r) => glare.filter((q) => q.r === r && /^desk/.test(q.e.type) === desk))).filter((l) => l.length).map((l) => `a window or glass door is ${/^desk/.test(l[0]!.e.type) ? (l.length > 1 ? `behind whoever sits at any of ${l.length} desks` : 'behind whoever sits at the desk') : l.length > 1 ? `across from ${l.length} televisions` : 'across from the television'} in ${l[0]!.r.name}`).join('; ')}. A curtain or blind there helps, or a place with the window at its side.`, glare.map((q) => q.r), glare.map((q) => q.e.id));
 
   // a window is opened by hand: beside the bed or over a counter one reaches it, over a sofa and a table one does not
   const shutIn = windowReach(f).filter((w) => !w.stand && w.ids.length);
-  if (shutIn.length) say('window-reach', `Nobody can stand within ${len(reachOf(d).windowMm)} of a window to open it, for what stands before it: ${[...new Set(shutIn.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label.toLowerCase()))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, shutIn.map((w) => w.room), shutIn.flatMap((w) => [w.o.id, ...w.ids]));
+  if (shutIn.length) say('window-reach', `Nobody can stand within ${len(reachOf(d).windowMm)} of a window to open it, for what stands before it: ${[...new Set(shutIn.map((w) => `${w.room.name}, behind the ${[...new Set(w.ids.map((id) => inText(FURNITURE_DEFS[(d.entities[id] as FurnitureEntity).type].label)))].join(' and the ')}`))].join('; ')}. A window that does not open needs no reach.`, shutIn.map((w) => w.room), shutIn.flatMap((w) => [w.o.id, ...w.ids]));
 
   // the front door: a leaf, not the glass doors to a terrace
   const front1 = f.openings.filter((o) => o.outside && o.passage && o.o.type === 'door');
@@ -391,7 +391,7 @@ export function livabilityRemarks(d: Design, f: Facts): Remark[] {
   if (f.rooms.length > 1 && ways.length && into.every((r) => r && (r.kind === 'bedroom' || r.kind === 'bathroom'))) say('entry', 'Every door from outside leads into a bedroom or a bathroom: guests walk through it.', into.filter((r) => !!r), ways.map((o) => o.o.id));
   for (const w of windowWays(f)) {
     if (!tooNarrow(w.widthMm)) continue;
-    const names = [...new Set(w.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))];
+    const names = [...new Set(w.items.map((e) => inText(FURNITURE_DEFS[e.type].label)))];
     say('window-way', `In ${w.room.name} ${w.widthMm < STEPPING_MM ? 'there is no free way' : `the way is only ${len(w.widthMm)} wide`} from the door to a window that opens${names.length ? `. In the way: ${names.join(', ')}` : ''}. Planned for here: ${len(WINDOW_WAY_MM)}.`, [w.room], [w.window.o.id, ...w.items.map((e) => e.id)]);
   }
   return out;

@@ -4,7 +4,7 @@
  * chairs, a bed with its nightstands, a kitchen run. Only layouts are made here; whether one may be offered is for
  * the full check of the whole home to say (`redesignProposals` in correct.ts). Deterministic.
  */
-import { FURNITURE_DEFS, UNDER_WINDOW, formatLength, frontSize, furnitureFront, inFrontOf, levelElevationsMm, type Design, type FurnitureEntity, type HostedOpening, type Rotation } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, UNDER_WINDOW, formatLength, frontSize, furnitureFront, inFrontOf, levelElevationsMm, type Design, type FurnitureEntity, type HostedOpening, type Rotation } from '@contain3r/model/v4';
 import { entityRect, expand, furnitureRect, intersectionArea, joinCut, openingHost, openingPlacement, unionRect, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { buildCollisionWorld } from '@contain3r/render3d';
 import { swingRect, zonesOf } from '@contain3r/engine';
@@ -442,9 +442,9 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
     // a smaller fixture of the same use, for the owner to agree to
     for (const e of room.furniture) for (const t of e.locked ? [] : (SMALLER[e.type] ?? [])) {
       if (out.length) break;
-      yield `${names} with a ${FURNITURE_DEFS[t].label.toLowerCase()}`;
+      yield `${names} with a ${inText(FURNITURE_DEFS[t].label)}`;
       const r = { ...room, furniture: room.furniture.map((q) => (q.id === e.id ? { ...q, type: t } : q)) };
-      work(together(d, f, [r], `${names} with a ${FURNITURE_DEFS[t].label.toLowerCase()}: `, { asks: true }), KEEP);
+      work(together(d, f, [r], `${names} with a ${inText(FURNITURE_DEFS[t].label)}: `, { asks: true }), KEEP);
     }
     // then more room
     const walls = new Set<string>();

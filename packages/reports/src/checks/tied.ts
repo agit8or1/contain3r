@@ -1,13 +1,13 @@
 /** What goes along when the parts of a finding are moved, changed or taken away (directive 2026-12-27 part 2, section 1.4). */
-import { FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, type Design, type Entity } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, containerLabel, deviceDef, type Design, type Entity } from '@contain3r/model/v4';
 import { containerRect, containsPt } from '@contain3r/geometry';
 
 const said = (n: number, one: string) => (n === 1 ? one : `${n} × ${one}`);
 const nameOf = (d: Design, e: Entity): string =>
-  e.kind === 'opening' ? OPENING_DEFS[e.type].label.toLowerCase()
-  : e.kind === 'furniture' ? FURNITURE_DEFS[e.type].label.toLowerCase()
-  : e.kind === 'device' ? deviceDef(e.type).label.toLowerCase()
-  : e.kind === 'outdoor' ? OUTDOOR_DEFS[e.type].label.toLowerCase()
+  e.kind === 'opening' ? inText(OPENING_DEFS[e.type].label)
+  : e.kind === 'furniture' ? inText(FURNITURE_DEFS[e.type].label)
+  : e.kind === 'device' ? inText(deviceDef(e.type).label)
+  : e.kind === 'outdoor' ? inText(OUTDOOR_DEFS[e.type].label)
   : e.kind === 'container' ? containerLabel(e)
   : e.kind === 'join' ? 'removed wall between containers'
   : 'interior wall';

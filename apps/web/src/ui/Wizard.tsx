@@ -4,7 +4,7 @@
  * (packages/model/src/v4/wizard.ts) and opens it as a new project. In the on-demand wizard script (scripts/build-web.mjs).
  */
 import { useMemo, useRef, useState } from 'react';
-import { ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type EnergyChoices, type EnergyUse,
+import { inText, ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, type EnergyChoices, type EnergyUse,
   BATHROOM_SIZES,
   BATHROOM_TYPES,
   bathroomSizes,
@@ -358,7 +358,7 @@ export function WizardContent() {
           <label key={`bed${i}`}>
             {tiny ? 'Bed' : i === 0 ? 'Main bedroom' : `Bedroom ${i + 1}`}{' '}
             <select id={`wizard-bedroom-${i + 1}`} value={o.bedroomTypes[i] ?? 'auto'} onChange={(e) => setKind('bedroomTypes', i, e.target.value)}>
-              <option value="auto">Automatic{(o.bedroomTypes[i] ?? 'auto') === 'auto' ? `: ${BEDROOM_TYPES[now].label.toLowerCase()}` : ''}</option>
+              <option value="auto">Automatic{(o.bedroomTypes[i] ?? 'auto') === 'auto' ? `: ${inText(BEDROOM_TYPES[now].label)}` : ''}</option>
               {(Object.keys(BEDROOM_TYPES) as BedroomType[]).map((t) => (
                 <option key={t} value={t}>
                   {BEDROOM_TYPES[t].label}
@@ -372,7 +372,7 @@ export function WizardContent() {
           <label>
             Bathroom {i + 1}{' '}
             <select id={`wizard-bathroom-${i + 1}`} value={o.bathroomTypes[i] ?? 'auto'} onChange={(e) => setKind('bathroomTypes', i, e.target.value)}>
-              <option value="auto">Automatic{(o.bathroomTypes[i] ?? 'auto') === 'auto' ? `: ${BATHROOM_TYPES[now].label.toLowerCase()}` : ''}</option>
+              <option value="auto">Automatic{(o.bathroomTypes[i] ?? 'auto') === 'auto' ? `: ${inText(BATHROOM_TYPES[now].label)}` : ''}</option>
               {(Object.keys(BATHROOM_TYPES) as BathroomType[]).map((t) => (
                 <option key={t} value={t}>
                   {BATHROOM_TYPES[t].label}
@@ -793,7 +793,7 @@ export function WizardContent() {
           <span className="fine" id="wizard-decks">
             Outside, as built:{' '}
             {builtDecks(design)
-              .map((x) => `${DECK_KINDS[x.kind].label.toLowerCase()} ${size(x)}`)
+              .map((x) => `${inText(DECK_KINDS[x.kind].label)} ${size(x)}`)
               .join(', ')}
             .
           </span>

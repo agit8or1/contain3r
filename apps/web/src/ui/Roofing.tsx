@@ -6,7 +6,7 @@
  * anything not entered here is a gap there, never zero. Every edit is one undo step.
  */
 import { useEffect, useMemo, useState } from 'react';
-import {
+import { counted,
   FACTORY_CONDITIONS,
   FACTORY_CONDITION_LABELS,
   FACTORY_WATERS,
@@ -138,9 +138,9 @@ export function RoofingSection() {
         <Num label="Waste" unit="(0–1)" value={rf.waste} max={1} onSave={(v) => set({ waste: v ?? null })} width={44} />
       </div>}
       <p className="fine" id="rf-summary">
-        {survey.plans.length} roof(s) open to the sky, {formatArea(survey.planSf * SF, u)} in plan
-        {survey.courtyards.length ? `; ${survey.courtyards.length} courtyard(s) ${rf.courtyards?.covered ? `covered (${formatArea(survey.coveredYardSf * SF, u)})` : 'left open (not roof)'}` : ''}.
-        {(factory && !rf.gutters?.enabled ? [] : survey.gutters).map((g) => ` Gutters: ${formatLength(g.gutter * FT, u)} in ${g.runs} run(s), ${rf.gutters?.maxRunPerDownspoutFt ? `${g.downspouts} downspout(s)` : 'downspouts need the run per downspout'}.`).join('')}
+        {counted(survey.plans.length, 'roof')} open to the sky, {formatArea(survey.planSf * SF, u)} in plan
+        {survey.courtyards.length ? `; ${counted(survey.courtyards.length, 'courtyard')} ${rf.courtyards?.covered ? `covered (${formatArea(survey.coveredYardSf * SF, u)})` : 'left open (not roof)'}` : ''}.
+        {(factory && !rf.gutters?.enabled ? [] : survey.gutters).map((g) => ` Gutters: ${formatLength(g.gutter * FT, u)} in ${counted(g.runs, 'run')}, ${rf.gutters?.maxRunPerDownspoutFt ? `${counted(g.downspouts, 'downspout')}` : 'downspouts need the run per downspout'}.`).join('')}
       </p>
       {error}
 

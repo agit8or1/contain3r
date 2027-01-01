@@ -76,8 +76,8 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [64](#section-64) | Cross-trade clash detection | Implemented but incomplete |  |
 | [65](#section-65) | Penetration register | Implemented but incomplete | yes |
 | [66](#section-66) | Professional architectural drawing engine | Implemented but incomplete |  |
-| [67](#section-67) | Separate drawing sheets | Implemented but incomplete |  |
-| [68](#section-68) | Automatic drawing scale and sheet layout | Implemented but incomplete |  |
+| [67](#section-67) | Separate drawing sheets | Implemented but incomplete | yes |
+| [68](#section-68) | Automatic drawing scale and sheet layout | Implemented but incomplete | yes |
 | [69](#section-69) | Annotation collision prevention | Implemented but incomplete |  |
 | [70](#section-70) | Dimensioning engine | Implemented but incomplete |  |
 | [71](#section-71) | Elevations, sections and details | Implemented but incomplete |  |
@@ -86,7 +86,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [74](#section-74) | Walkthrough and inspection modes | Implemented but incomplete |  |
 | [75](#section-75) | Pdf document organization | Implemented but incomplete |  |
 | [76](#section-76) | Executive summary | Implemented but incomplete |  |
-| [77](#section-77) | Pdf navigation and typography | Implemented but incomplete |  |
+| [77](#section-77) | Pdf navigation and typography | Implemented but incomplete | yes |
 | [78](#section-78) | Cost engine restructuring | Implemented but incomplete |  |
 | [79](#section-79) | Estimate completeness and confidence | Implemented but incomplete |  |
 | [80](#section-80) | Complete cost category coverage | Implemented but incomplete |  |
@@ -296,8 +296,8 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Original factory roof support** (requirement: line 762 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 11 of the directive of 2026-12-31 (roof design)
-- Missing, and remaining limits: repairs as their own choice; joint weatherproofing offered with the roof; a different roof for each container
-- Changes: The original steel roofs are a roof choice of their own. It asks for no covering, pitch, gutter or wind fastening, and ends the message that no roof is chosen. A new home whose roof is left to the containers starts with it, without a coating nobody asked for
+- Missing, and remaining limits: repairs as their own choice; joint weatherproofing offered with the roof
+- Changes: The original steel roofs are a roof choice of their own. It asks for no covering, pitch, gutter or wind fastening, and ends the message that no roof is chosen. A new home whose roof is left to the containers starts with it, without a coating nobody asked for. Each container can keep its original roof while the rest gets a new one
 - Files changed: `packages/model/src/v4/roofing.ts`, `packages/engine/src/roofing.ts`, `packages/reports/src/roofsheet.ts`, `apps/web/src/ui/Roofing.tsx`
 - Depends on: wind uplift design, manufacturer details
 - Tests added: `packages/reports/test/factory-roof.test.ts`, `tests/e2e/factory-roof.spec.ts`
@@ -908,11 +908,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Separate drawing sheets** (requirement: line 2645 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 19 of the directive of 2026-12-31 (main floor plan improvements); see section 26 of the directive of 2026-12-31 (pdf organization)
-- Missing, and remaining limits: A2 and A0 sheets (`PAPER` has neither); circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package; design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists)
-- Changes: none yet
+- Missing, and remaining limits: circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package; design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists)
+- Changes: A2 and A0 added; every size that can be chosen is drawn for a small and for the eight-container home and checked for lettering over lettering, lines through lettering and edges
 - Files changed: none
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/plan-papers.test.ts`
 - Tests there before: reports/test/lettering.test.ts, sheet-layout.test.ts, enlarged.test.ts, render2d/test/compose.test.ts; buildplans.test.ts, export-state.test.ts, tests/e2e/build-plans.spec.ts
 
 ## Section 68
@@ -921,10 +921,10 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 - Existing: see section 20 of the directive of 2026-12-31 (architectural drawing quality)
 - Missing, and remaining limits: revision table; cross-referenced detail callouts not confirmed; own details for kitchens, bathrooms, laundry, utility, thresholds, roof edge, door and window heads/sills
-- Changes: none yet
+- Changes: All twelve sheet sizes drawn and checked; container names wrap to their container, circuit numbers and switch letters give way on small sheets
 - Files changed: none
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/plan-papers.test.ts`
 - Tests there before: reports/test/details.test.ts, sheet-keys.test.ts, symbol-key.test.ts, tests/e2e/pdf-look.spec.ts
 
 ## Section 69
@@ -944,7 +944,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Dimensioning engine** (requirement: line 2795 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 19 of the directive of 2026-12-31 (main floor plan improvements)
-- Missing, and remaining limits: A2 and A0 sheets (`PAPER` has neither); circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package
+- Missing, and remaining limits: circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package
 - Changes: none yet
 - Files changed: none
 - Depends on: none
@@ -1004,7 +1004,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Pdf document organization** (requirement: line 2981 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 26 of the directive of 2026-12-31 (pdf organization)
-- Missing, and remaining limits: design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists)
+- Missing, and remaining limits: design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists)
 - Changes: none yet
 - Files changed: none
 - Depends on: none
@@ -1028,11 +1028,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Pdf navigation and typography** (requirement: line 3046 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 26 of the directive of 2026-12-31 (pdf organization); see section 27 of the directive of 2026-12-31 (professional terminology)
-- Missing, and remaining limits: design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists); the reader setting does not reach drawings, schedules or the build plans PDF; no controlled glossary; informal terms remain in plans ("Holding the steel up while it is cut", "What the money is for"); labor/labour mixed
-- Changes: none yet
+- Missing, and remaining limits: design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists); the reader setting does not reach drawings, schedules or the build plans PDF; no controlled glossary; informal terms remain in plans ("Holding the steel up while it is cut", "What the money is for"); labor/labour mixed
+- Changes: Names and numbers in plain English everywhere (one helper for 122 places); a test reads every text of the program for file names, milestones and “thing(s)”
 - Files changed: none
 - Depends on: none
-- Tests added: none
+- Tests added: `packages/reports/test/plain-words.test.ts`, `packages/model/test/words.test.ts`
 - Tests there before: buildplans.test.ts, export-state.test.ts, tests/e2e/build-plans.spec.ts; plan-wording.test.ts, buildplans.test.ts (undefined/NaN text)
 
 ## Section 78

@@ -3,7 +3,7 @@
  * a quick look at one item among those around it, on every move of the pointer. It says less than the full
  * check, which walks through the home; it never says that a place is approved by anyone.
  */
-import { DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, UNDER_WINDOW, containerLabel, furnitureFront, inFrontOf, type Design, type DeviceEntity, type Entity, type FurnitureEntity, type HostedOpening, type OpeningEntity } from '@contain3r/model/v4';
+import { inText, DEVICE_DEFS, FURNITURE_DEFS, OPENING_DEFS, UNDER_WINDOW, containerLabel, furnitureFront, inFrontOf, type Design, type DeviceEntity, type Entity, type FurnitureEntity, type HostedOpening, type OpeningEntity } from '@contain3r/model/v4';
 import { closetDoor, containerRect, entityRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { placeTest } from './device-places.js';
 import { LIGHT, STAND_MM, standingPlaces, swingRect, zonesOf } from './standing.js';
@@ -47,8 +47,8 @@ const cut = (a: Rect, b: Rect, by = 20) => Math.min(a.maxX, b.maxX) - Math.max(a
 const areaOf = (r: Rect) => (r.maxX - r.minX) * (r.maxY - r.minY);
 const outside = (floor: readonly Rect[], r: Rect) => areaOf(r) - floor.reduce((n, p) => n + intersectionArea(p, r), 0);
 const hosted = (e: Entity): e is HostedOpening => e.kind === 'opening' && e.hostId !== null;
-const word = (e: OpeningEntity) => OPENING_DEFS[e.type].label.toLowerCase();
-const name = (e: Pick<FurnitureEntity, 'type'>) => FURNITURE_DEFS[e.type].label.toLowerCase();
+const word = (e: OpeningEntity) => inText(OPENING_DEFS[e.type].label);
+const name = (e: Pick<FurnitureEntity, 'type'>) => inText(FURNITURE_DEFS[e.type].label);
 /** has its top over what is pushed under it */
 const TOPS = /^(diningTable|desk|counter|island|coffeeTable|sinkBar|sink$)/;
 

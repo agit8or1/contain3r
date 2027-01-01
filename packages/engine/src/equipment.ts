@@ -3,7 +3,7 @@
  * of 2026-12-27, section 9). The plan check, the plans, the plumbing schedule and the costs read this one list, so
  * none of them can call an appliance connected while another says that it is not. Nothing about a product is guessed.
  */
-import { DEVICE_DEFS, ENERGIES, FURNITURE_DEFS, deviceDef, energyUse, waterHeaterDef, type Design, type DeviceEntity, type DeviceType, type Energy, type FurnitureEntity } from '@contain3r/model/v4';
+import { inText, DEVICE_DEFS, ENERGIES, FURNITURE_DEFS, deviceDef, energyUse, waterHeaterDef, type Design, type DeviceEntity, type DeviceType, type Energy, type FurnitureEntity } from '@contain3r/model/v4';
 import { circuits, roomOf } from './electrical.js';
 import { PLUMBING_NEEDS } from './plumbing.js';
 import { designSnapshot } from './snapshot.js';
@@ -83,7 +83,7 @@ export function equipment(d: Design): Equipment[] {
     ];
     return [{
       id: e.id,
-      label: `${f ? FURNITURE_DEFS[f.type].label : DEVICE_DEFS[u!.type].label}${kind ? ` (${kind.label.toLowerCase()})` : ''}`,
+      label: `${f ? FURNITURE_DEFS[f.type].label : DEVICE_DEFS[u!.type].label}${kind ? ` (${inText(kind.label)})` : ''}`,
       levelId: e.levelId,
       place: type === 'heatPump' ? 'Outdoors' : names.get(roomOf(plain, e.levelId, { x: (f ?? u)!.cx, y: (f ?? u)!.cy })?.key ?? '') ?? 'Outdoors',
       energy,

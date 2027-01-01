@@ -3,7 +3,7 @@
  * the faults of the geometry itself, rooms that are too low or too narrow, and what is tight on the ways
  * people walk. Until then the health of a design only counted them, and the plans did not list them.
  */
-import { FURNITURE_DEFS, OPENING_DEFS, formatLength, type Design } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, OPENING_DEFS, formatLength, type Design } from '@contain3r/model/v4';
 import { containsPt, type Pt } from '@contain3r/geometry';
 import { type GeometryIssue, type Snapshot } from '@contain3r/engine';
 import type { Facts } from './facts.js';
@@ -57,8 +57,8 @@ export function wayRemarks(d: Design, f: Facts): MeasuredRemark[] {
   const roomAt = (levelId: string, p: Pt) => f.rooms.find((r) => r.room.levelId === levelId && r.room.rects.some((q) => containsPt(q, p)));
   const word = (id: string): string => {
     const e = d.entities[id];
-    if (e?.kind === 'furniture') return `the ${FURNITURE_DEFS[e.type].label.toLowerCase()}`;
-    return e?.kind === 'opening' ? `the ${OPENING_DEFS[e.type].label.toLowerCase()}` : 'something';
+    if (e?.kind === 'furniture') return `the ${inText(FURNITURE_DEFS[e.type].label)}`;
+    return e?.kind === 'opening' ? `the ${inText(OPENING_DEFS[e.type].label)}` : 'something';
   };
   const beside = (id: string) => f.openings.find((o) => o.o.id === id);
   if (!quiet.has('livable.narrow-way')) {
@@ -69,7 +69,7 @@ export function wayRemarks(d: Design, f: Facts): MeasuredRemark[] {
       const rooms = o ? [o.a, o.b].flatMap((r) => (r ? [r.key] : [])) : room ? [room.room.key] : [];
       const names = rooms.map((k) => f.rooms.find((r) => r.room.key === k)?.name).filter(Boolean);
       const what = o
-        ? `The ${OPENING_DEFS[o.o.type].label.toLowerCase()}${names.length ? ` of ${names.join(' and ')}` : ''} is ${len(n.widthMm)} wide`
+        ? `The ${inText(OPENING_DEFS[o.o.type].label)}${names.length ? ` of ${names.join(' and ')}` : ''} is ${len(n.widthMm)} wide`
         : `${room ? `${room.name}: ` : ''}${len(n.widthMm)} to walk through ${n.ids.length > 1 ? `between ${n.ids.map(word).join(' and ')}` : n.ids.length ? `between ${word(n.ids[0]!)} and the wall` : 'between the walls'}`;
       // the same two things with two narrow places between them are two findings
       const base = [n.levelId, ...rooms, ...[...n.ids].sort()].join('|');
@@ -83,7 +83,7 @@ export function wayRemarks(d: Design, f: Facts): MeasuredRemark[] {
       const o = beside(s.ids[0])!;
       const rooms = [o.a, o.b].flatMap((r) => (r ? [r.key] : []));
       const names = rooms.map((k) => f.rooms.find((r) => r.room.key === k)?.name).filter(Boolean);
-      out.push({ rule: 'livable.door-swing', severity: 'info', area: 'Living in it', text: `The ${OPENING_DEFS[o.o.type].label.toLowerCase()}${names.length ? ` of ${names.join(' and ')}` : ''} swings into ${word(s.ids[1])}.`, ids: [...s.ids], rooms, levelId: s.levelId, ...(s.at[0] ? { at: s.at[0] } : {}), key: [...s.ids].sort().join('|') });
+      out.push({ rule: 'livable.door-swing', severity: 'info', area: 'Living in it', text: `The ${inText(OPENING_DEFS[o.o.type].label)}${names.length ? ` of ${names.join(' and ')}` : ''} swings into ${word(s.ids[1])}.`, ids: [...s.ids], rooms, levelId: s.levelId, ...(s.at[0] ? { at: s.at[0] } : {}), key: [...s.ids].sort().join('|') });
     }
   return out;
 }

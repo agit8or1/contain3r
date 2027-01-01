@@ -3,7 +3,7 @@
  * door through both walls or set apart from it. Only places are drawn: the opening, the foundation and the floor under
  * a heavy safe are for an engineer. The secure room is no storm shelter and has no rating against burglary or fire.
  */
-import { CONTAINER_SPECS, FURNITURE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type FurnitureType, type OpeningEntity, type Rotation, type SpecId } from '@contain3r/model/v4';
+import { inText, CONTAINER_SPECS, FURNITURE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type FurnitureType, type OpeningEntity, type Rotation, type SpecId } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, facing, furnitureRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
 import { isStorageRoom } from './storage-room.js';
@@ -344,7 +344,7 @@ export function* placingStorage(d: Design, wish: StorageWish, first = false): Ge
       }
     }
     if (places.length) return { places };
-    const names = [...new Set([...held].map((k) => d.entities[k]!).flatMap((e) => (e.kind === 'device' ? [deviceDef(e.type).label.toLowerCase()] : [])))];
+    const names = [...new Set([...held].map((k) => d.entities[k]!).flatMap((e) => (e.kind === 'device' ? [inText(deviceDef(e.type).label)] : [])))];
     const locked = names.length ? ` Something locked is in the way of a door: ${names.join(', ')}. Unlock it to have more places looked at.` : '';
     return { places, why: (wrong ? `No place beside the home works. The nearest one: ${wrong}` : 'No outside wall is free for it: windows, doors, decks, devices or furniture are in the way everywhere. It can be set apart from the home.') + locked };
   }

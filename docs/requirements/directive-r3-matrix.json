@@ -213,8 +213,8 @@
    "line": 762,
    "status": "Implemented but incomplete",
    "existing": "see section 11 of the directive of 2026-12-31 (roof design)",
-   "missing": "repairs as their own choice; joint weatherproofing offered with the roof; a different roof for each container",
-   "changes": "The original steel roofs are a roof choice of their own. It asks for no covering, pitch, gutter or wind fastening, and ends the message that no roof is chosen. A new home whose roof is left to the containers starts with it, without a coating nobody asked for",
+   "missing": "repairs as their own choice; joint weatherproofing offered with the roof",
+   "changes": "The original steel roofs are a roof choice of their own. It asks for no covering, pitch, gutter or wind fastening, and ends the message that no roof is chosen. A new home whose roof is left to the containers starts with it, without a coating nobody asked for. Each container can keep its original roof while the rest gets a new one",
    "files": [
     "packages/model/src/v4/roofing.ts",
     "packages/engine/src/roofing.ts",
@@ -991,11 +991,13 @@
    "line": 2645,
    "status": "Implemented but incomplete",
    "existing": "see section 19 of the directive of 2026-12-31 (main floor plan improvements); see section 26 of the directive of 2026-12-31 (pdf organization)",
-   "missing": "A2 and A0 sheets (`PAPER` has neither); circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package; design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists)",
-   "changes": "",
+   "missing": "circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package; design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists)",
+   "changes": "A2 and A0 added; every size that can be chosen is drawn for a small and for the eight-container home and checked for lettering over lettering, lines through lettering and edges",
    "files": [],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/plan-papers.test.ts"
+   ],
    "testsExisting": "reports/test/lettering.test.ts, sheet-layout.test.ts, enlarged.test.ts, render2d/test/compose.test.ts; buildplans.test.ts, export-state.test.ts, tests/e2e/build-plans.spec.ts"
   },
   {
@@ -1005,10 +1007,12 @@
    "status": "Implemented but incomplete",
    "existing": "see section 20 of the directive of 2026-12-31 (architectural drawing quality)",
    "missing": "revision table; cross-referenced detail callouts not confirmed; own details for kitchens, bathrooms, laundry, utility, thresholds, roof edge, door and window heads/sills",
-   "changes": "",
+   "changes": "All twelve sheet sizes drawn and checked; container names wrap to their container, circuit numbers and switch letters give way on small sheets",
    "files": [],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/plan-papers.test.ts"
+   ],
    "testsExisting": "reports/test/details.test.ts, sheet-keys.test.ts, symbol-key.test.ts, tests/e2e/pdf-look.spec.ts"
   },
   {
@@ -1030,7 +1034,7 @@
    "line": 2795,
    "status": "Implemented but incomplete",
    "existing": "see section 19 of the directive of 2026-12-31 (main floor plan improvements)",
-   "missing": "A2 and A0 sheets (`PAPER` has neither); circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package",
+   "missing": "circulation and accessibility plan sheets; the dimensioned and ceiling plans are extras outside the full package",
    "changes": "",
    "files": [],
    "dependencies": "none",
@@ -1095,7 +1099,7 @@
    "line": 2981,
    "status": "Implemented but incomplete",
    "existing": "see section 26 of the directive of 2026-12-31 (pdf organization)",
-   "missing": "design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists)",
+   "missing": "design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists)",
    "changes": "",
    "files": [],
    "dependencies": "none",
@@ -1121,11 +1125,14 @@
    "line": 3046,
    "status": "Implemented but incomplete",
    "existing": "see section 26 of the directive of 2026-12-31 (pdf organization); see section 27 of the directive of 2026-12-31 (professional terminology)",
-   "missing": "design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; clickable contents and cross-references (no link annotations in reportPdf.ts); one master issue register (conflicts, health, readiness and findings are separate lists); the reader setting does not reach drawings, schedules or the build plans PDF; no controlled glossary; informal terms remain in plans (\"Holding the steel up while it is cut\", \"What the money is for\"); labor/labour mixed",
-   "changes": "",
+   "missing": "design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists); the reader setting does not reach drawings, schedules or the build plans PDF; no controlled glossary; informal terms remain in plans (\"Holding the steel up while it is cut\", \"What the money is for\"); labor/labour mixed",
+   "changes": "Names and numbers in plain English everywhere (one helper for 122 places); a test reads every text of the program for file names, milestones and “thing(s)”",
    "files": [],
    "dependencies": "none",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/plain-words.test.ts",
+    "packages/model/test/words.test.ts"
+   ],
    "testsExisting": "buildplans.test.ts, export-state.test.ts, tests/e2e/build-plans.spec.ts; plan-wording.test.ts, buildplans.test.ts (undefined/NaN text)"
   },
   {

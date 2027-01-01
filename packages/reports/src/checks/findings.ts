@@ -5,7 +5,7 @@
  * code.ts; the corrections are in correct.ts. Pure: the same design always gives the same list.
  */
 import { intentGaps } from './intent.js';
-import { CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { inText, CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { steelLimitBreaks, designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
@@ -490,12 +490,12 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   }
   const gear = equipment(d);
   const either = gear.filter((q) => q.energy === 'undecided' && q.supply?.volts === 240 && ['Range', 'Dryer'].includes(q.supply.circuit.replace(/ \d+$/, '')));
-  if (either.length) add({ rule: 'electrical.undecided', severity: 'info', area: 'Electrical', text: `Electric or gas is not chosen for ${[...new Set(either.map((q) => q.label.toLowerCase()))].join(' and ')}: drawn as electric, with a 240 V outlet.`, ids: either.map((q) => q.id), levelId: either[0]!.levelId });
+  if (either.length) add({ rule: 'electrical.undecided', severity: 'info', area: 'Electrical', text: `Electric or gas is not chosen for ${[...new Set(either.map((q) => inText(q.label)))].join(' and ')}: drawn as electric, with a 240 V outlet.`, ids: either.map((q) => q.id), levelId: either[0]!.levelId });
   const burns = gear.filter((q) => q.energy === 'gas');
-  if (burns.length) add({ rule: 'plumbing.gas', severity: 'professional', area: 'Water and drains', text: `Gas is chosen for ${burns.map((q) => `${q.label.toLowerCase()} (${q.place})`).join(', ')}: the gas pipe, vents and air for burning are not drawn, sized or priced.`, ids: burns.map((q) => q.id), levelId: burns[0]!.levelId });
+  if (burns.length) add({ rule: 'plumbing.gas', severity: 'professional', area: 'Water and drains', text: `Gas is chosen for ${burns.map((q) => `${inText(q.label)} (${q.place})`).join(', ')}: the gas pipe, vents and air for burning are not drawn, sized or priced.`, ids: burns.map((q) => q.id), levelId: burns[0]!.levelId });
   // meant so by the owner: still said, no longer a problem
   if (d.outdoorRoutes) for (const p of outdoorsOnly(f).apart) add({ rule: 'access.outdoors-meant', severity: 'info', area: 'Getting around', text: `Reached by going outdoors, as chosen for this design: ${p.map((r) => r.name).join(', ')}.`, levelId: p[0]!.room.levelId, rooms: p.map((r) => r.room.key) });
-  for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
+  for (const r of f.rooms) for (const e of standing(f, r).foot) add({ rule: 'items.bed-foot', severity: 'info', area: 'Furniture and fixtures', text: `The ${inText(FURNITURE_DEFS[e.type].label)} in ${r.name} can be got into from its foot only: less than ${formatLength(STAND_MM, d.units)} is free on both sides.`, ids: [e.id], levelId: e.levelId, at: { x: e.cx, y: e.cy } });
   for (const g of intentGaps(f)) add({ rule: `intent.${g.key}`, severity: g.must ? 'warning' : 'info', area: 'What you asked for', text: g.text, key: g.key });
   // furniture through furniture and in front of openings is the plan check's already
   for (const c of conflicts(d)) {
@@ -512,7 +512,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const x of geometryRemarks(snap, out.values())) add(x);
   if (o.takeoff && f.rooms.length) {
     const open = FIRST_CONDITIONS.filter((id) => id !== 'facingDeg' && !d.conditions?.[id]);
-    if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => CONDITIONS[id].label.toLowerCase()).join(', ')}.` });
+    if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => inText(CONDITIONS[id].label)).join(', ')}.` });
     for (const [n, text] of conditionProblems(d.conditions ?? {}).entries()) add({ rule: 'site.heights', severity: 'warning', area: 'Building site', text, key: `${n}` });
   }
   if (o.takeoff) {

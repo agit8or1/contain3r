@@ -4,7 +4,7 @@
  * named with the reason and has no figure: a duration, for one, is never guessed.
  */
 import { atSteel, backingPlaces, circuits, crossingHoles, designSnapshot, energyOf, foundationSurvey, hvacPlan, passageRegister, plumbingPlan, roofingSurvey, servedFloor, shellSurvey } from '@contain3r/engine';
-import { FOUNDATION_LABELS, ROOF_SYSTEM_LABELS, formatArea, formatLength, type Design } from '@contain3r/model/v4';
+import { inText, FOUNDATION_LABELS, ROOF_SYSTEM_LABELS, formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { designFacts } from './checks/facts.js';
 import { livabilityRemarks } from './checks/livability.js';
 import { findings, type Finding } from './checks/findings.js';
@@ -201,7 +201,7 @@ export function rankPlans(plans: readonly PlanToCompare[], figures = plans.map(c
       v.forEach((q, i) => {
         const others = v.filter((_, k) => k !== i);
         places[i]!.push(1 + others.filter((o) => o < q - gap).length);
-        const said = `${xs[i]!.label.toLowerCase()}: ${xs[i]!.text}`;
+        const said = `${inText(xs[i]!.label)}: ${xs[i]!.text}`;
         if (others.length && others.every((o) => o > q + gap)) rows[i]!.ahead.push(said);
         if (others.length && others.every((o) => o < q - gap)) rows[i]!.behind.push(said);
       });

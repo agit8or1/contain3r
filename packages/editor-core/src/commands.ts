@@ -4,7 +4,7 @@
  * to reject a change without touching the design.
  */
 import { current, type Draft } from 'immer';
-import {
+import { inText,
   ACCESS_LEVELS,
   parseAccess,
   parseBody,
@@ -1159,7 +1159,7 @@ export function setEnergy(use: EnergyUse, energy: Energy | null): Mutation {
 export function setWaterHeater(kind: WaterHeaterKind | null): Mutation {
   const def = waterHeaterDef(kind ?? undefined);
   return {
-    label: `Water heater: ${def ? def.label.toLowerCase() : 'kind not chosen'}`,
+    label: `Water heater: ${def ? inText(def.label) : 'kind not chosen'}`,
     recipe: (d) => {
       if (!kind || !def) return void delete d.waterHeater;
       d.waterHeater = kind;

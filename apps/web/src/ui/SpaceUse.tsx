@@ -7,7 +7,7 @@ import { UseDistancesSection } from './UseDistances';
 import { RoomRelationsSection } from './RoomRelations';
 import { FLOOR_USES, FLOOR_USE_KINDS, HEAT, HEATS, HEATS_FIRST, RATINGS, STORAGE_USES, scoreBand, spaceOverlay, type Heat, type SpaceMap, type StoragePlan } from '@contain3r/reports';
 import { addEntities, setSpaceBrief } from '@contain3r/editor-core';
-import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
+import { inText, formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { envelope } from '@contain3r/geometry';
 import { inBackground } from '../background';
 import { useEditor, useStore, useUi } from './hooks';
@@ -368,7 +368,7 @@ function StorageSection({ disabled }: { disabled: boolean }) {
             <ul className="fine" id="storage-items">
               {plan.items.map((x) => (
                 <li key={x.id}>
-                  {STORAGE_USES[x.use].label}: {x.label.toLowerCase()} in {x.room}, {formatArea(x.areaMm2, u)}
+                  {STORAGE_USES[x.use].label}: {inText(x.label)} in {x.room}, {formatArea(x.areaMm2, u)}
                   {x.railMm > 0 && `, ${formatLength(x.railMm, u)} of rail`}
                   {x.shelfMm > 0 && `, ${formatLength(x.shelfMm, u)} of shelf`}
                   {x.drawers > 0 && `, ${x.drawers} drawers`}

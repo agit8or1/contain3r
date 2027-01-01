@@ -3,7 +3,7 @@
  * foot and at its head. Measured from what is drawn; the floor opening of an inside stair is taken to be as long and
  * wide as the flight, as everywhere in this program.
  */
-import { OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, stairRisers, stairUp, type Design, type OutdoorEntity } from '@contain3r/model/v4';
+import { inText, OUTDOOR_DEFS, levelElevationsMm, levelHeightsMm, stairRisers, stairUp, type Design, type OutdoorEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import { partsContext } from '@contain3r/render3d';
 import type { Facts } from './facts.js';
@@ -74,7 +74,7 @@ export function stairSpace(f: Facts, s: OutdoorEntity): StairSpace | null {
     if (!r) continue;
     // the floor of the next level is open over an inside stair, and so is the container roof under it
     if (e.kind === 'container' && (!inside || l > i + 1)) plate('a container', r, ev[l]!);
-    else if (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && (!inside || l > i + 1)) plate(`a ${OUTDOOR_DEFS[e.type].label.toLowerCase()}`, r, ev[l]! - DECK_MM);
+    else if (e.kind === 'outdoor' && OUTDOOR_DEFS[e.type].kind === 'deck' && (!inside || l > i + 1)) plate(`a ${inText(OUTDOOR_DEFS[e.type].label)}`, r, ev[l]! - DECK_MM);
     // a flight above is as high over this one as the steps are apart
     else if (isStair(e)) {
       const u = stairUp(e.rot);

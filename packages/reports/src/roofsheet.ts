@@ -107,7 +107,7 @@ export function roofPart(d: Design, marks: ReadonlyMap<string, string>, found: r
   const y = h + (spouts.length ? 12 : 8);
   if (survey) put(line(area.minX, y, area.minX + 10, y, 0.9, WATER), text(area.minX + 12, y + 0.8, 'gutter', 2, 'start'), line(area.minX + 34, y, area.minX + 44, y, 0.9, '#93c5fd', [2, 1]), text(area.minX + 46, y + 0.8, 'eave without a gutter', 2, 'start'), line(area.minX + 88, y, area.minX + 96, y, 0.35, WATER), text(area.minX + 98, y + 0.8, 'drains this way', 2, 'start'), line(area.minX + 128, y, area.minX + 136, y, 0.35, OPEN), text(area.minX + 138, y + 0.8, 'drains to a courtyard, a wall or a valley', 2, 'start'));
   if (spouts.length) put({ t: 'poly', pts: [{ x: area.minX, y: y - 6.1 }, { x: area.minX + 2.2, y: y - 6.1 }, { x: area.minX + 2.2, y: y - 3.9 }, { x: area.minX, y: y - 3.9 }], closed: true, w: 0.35, stroke: WATER, fill: '#ffffff' }, text(area.minX + 12, y - 4.2, 'downspout, place for planning', 2, 'start'));
-  if (!survey) put(text(area.minX, y + 0.8, 'No roofing design is entered: the drainage of these roofs is not known.', 2.2, 'start', true, OPEN));
+  if (!survey) put(text(area.minX, y + 0.8, 'No roof is chosen: the original steel roofs can stay. How they drain is not known.', 2.2, 'start', true, OPEN));
   return s.prims;
   }) };
 }

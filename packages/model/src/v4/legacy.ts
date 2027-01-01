@@ -108,7 +108,7 @@ export function legacyToV4(legacy: LegacyDesign, opts: { name?: string; sourceVe
   const notes = ['Converted from the legacy feet-based format; positions kept by item centre.'];
   if (nominal20)
     notes.push(
-      `Container lengths now use ISO 668 external dimensions. ${nominal20} 20-ft container(s) are 1½" shorter than the legacy nominal 20'-0", so boxes placed end to end may show small gaps.`,
+      `Container lengths now use ISO 668 external dimensions. ${nominal20 === 1 ? 'One 20-ft container is' : `${nominal20} 20-ft containers are`} 1½" shorter than the legacy nominal 20'-0", so boxes placed end to end may show small gaps.`,
     );
   return {
     schema: SCHEMA_ID,

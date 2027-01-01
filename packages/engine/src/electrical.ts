@@ -32,7 +32,7 @@ export const ELECTRICAL_PLAN = {
 
 export type RoomKind = 'bathroom' | 'bedroom' | 'kitchen' | 'laundry' | 'theater' | 'living' | 'other';
 /** nothing is placed on the wall behind these */
-const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
+const NO_OUTLET = new Set<string>(['toilet', 'shower', 'bathtub', 'showerMedium', 'showerWalkIn', 'showerLarge', 'showerExtraLarge', 'tubFreestanding', 'bathtubShower', 'sinkLaundry', 'sinkUtility', 'sinkBar', 'sauna', 'stove', 'fridge', 'closet', 'pantry', 'counter', 'counterMedium', 'counterSmall', 'sink', 'dishwasher', 'vanity', 'vanityDouble', 'vanitySmall', 'theaterScreen', 'waterHeater', 'hvac']);
 
 /** uses a person chose that settle it, whatever stands in the room */
 const SAID: Readonly<Partial<Record<string, RoomKind>>> = { bathroom: 'bathroom', bedroom: 'bedroom', guest: 'bedroom', multi: 'living', kitchen: 'kitchen', laundry: 'laundry' };

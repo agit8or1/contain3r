@@ -17,7 +17,7 @@
  * Interior container sizes are typical published figures (unverified), as in the space panel.
  */
 import { openingUnitKey, openingUnitLabel } from '@contain3r/catalog';
-import { keepsRoof,
+import { counted, inText, keepsRoof,
   CONTAINER_SPECS,
   FURNITURE_DEFS,
   OPENING_DEFS, OUTDOOR_DEFS,
@@ -581,15 +581,15 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             W: fv(ft(i.W), 'ft', `${src}: width`),
             H: fv(ft(i.H), 'ft', `${src}: height`),
             wallGross: fv(sf(gross), 'sf', `${src}: 2 × (L + W) × H`),
-            openingArea: fv(sf(openArea), 'sf', `${myOpenings.length} opening(s) in this container (width × height)`),
-            removedArea: fv(sf(removed), 'sf', `${myJoins.length} wall removal(s): shared length inside the container × H`),
+            openingArea: fv(sf(openArea), 'sf', `${counted(myOpenings.length, 'opening')} in this container (width × height)`),
+            removedArea: fv(sf(removed), 'sf', `${counted(myJoins.length, 'wall removal')}: shared length inside the container × H`),
             wallNet: fv(sf(Math.max(0, gross - openArea - removed)), 'sf', `wall area ${sf(gross).toFixed(2)} − openings ${sf(openArea).toFixed(2)} − removed walls ${sf(removed).toFixed(2)} sf`),
             ceiling: fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
             floor: taken
               ? fv(sf(Math.max(0, i.L * i.W - taken.mm2)), 'sf', `${src}: L × W ${sf(i.L * i.W).toFixed(2)} − ${sf(taken.mm2).toFixed(2)} sf with its own floor (${taken.rooms.join(', ')})`)
               : fv(sf(i.L * i.W), 'sf', `${src}: L × W`),
             perimeterNet: fv(ft(Math.max(0, 2 * (i.L + i.W) - removedLen)), 'ft', `interior perimeter ${ft(2 * (i.L + i.W)).toFixed(2)} − removed walls ${ft(removedLen).toFixed(2)} ft`),
-            doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${doors.length} door(s) in this container`),
+            doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${counted(doors.length, 'door')} in this container`),
             skinWalls: fv(
               sf(Math.max(0, (2 * (ext.lengthMm + ext.widthMm) - shared) * ext.heightMm - outerOpenings.reduce((s, o) => s + o.widthMm * o.heightMm, 0))),
               'sf',
@@ -644,14 +644,14 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         return {
           values: {
             studs: fv(frame.buy, 'ea', 'the framing drawn for this wall: full studs, those beside openings, and whole studs the short ones are cut from'),
-            pocketWidth: fv(ft(pockets.reduce((s, x) => s + x, 0)), 'ft', `${pockets.length} pocket(s) a door slides into`),
+            pocketWidth: fv(ft(pockets.reduce((s, x) => s + x, 0)), 'ft', `${counted(pockets.length, 'pocket')} a door slides into`),
             L: fv(ft(len), 'ft', 'wall length (end to end)'),
             H: fv(ft(H), 'ft', host ? `interior height of ${name(host)} (${interiorSize(host).status})` : 'defaultHeight_ft (the wall is not inside a container)'),
             nOpenings: fv(ops.length, 'ea', 'openings in this wall'),
             nWide: fv(ops.filter((o) => o.widthMm > 4 * 304.8).length, 'ea', 'openings wider than 4 ft'),
             openingWidth: fv(ft(ops.reduce((s, o) => s + o.widthMm, 0)), 'ft', 'sum of opening widths'),
             openingArea: fv(sf(ops.reduce((s, o) => s + o.widthMm * Math.min(o.heightMm, H), 0)), 'sf', 'sum of opening width × height'),
-            doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${doors.length} door(s) in this wall`),
+            doorWidth: fv(ft(doors.reduce((s, o) => s + o.widthMm, 0)), 'ft', `${counted(doors.length, 'door')} in this wall`),
           },
           sources: [{ entityId: w.id }, ...ops.map((o) => ({ entityId: o.id, facet: 'opening' }))],
           names: {},
@@ -732,8 +732,8 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
             panels: fv(nb ? 2 : 1, 'ea', nb ? `both steel walls: this container and ${name(nb)}` : 'one steel wall'),
             ...(nc
               ? {
-                  cutArea: fv(r9(sf(nc.areaMm2)), 'sf', nc.overlaps.length ? `w × h × panels less steel already removed by ${nc.overlaps.length} overlapping cut(s)` : 'w × h × panels'),
-                  cutLen: fv(r9(ft(nc.cutLenMm)), 'ft', nc.overlaps.length ? `2 × (w + h) × panels less edges already cut by ${nc.overlaps.length} overlapping cut(s)` : '2 × (w + h) × panels'),
+                  cutArea: fv(r9(sf(nc.areaMm2)), 'sf', nc.overlaps.length ? `w × h × panels less steel already removed by ${counted(nc.overlaps.length, 'overlapping cut')}` : 'w × h × panels'),
+                  cutLen: fv(r9(ft(nc.cutLenMm)), 'ft', nc.overlaps.length ? `2 × (w + h) × panels less edges already cut by ${counted(nc.overlaps.length, 'overlapping cut')}` : '2 × (w + h) × panels'),
                 }
               : {}),
             leaves: fv(leaves, 'ea', def.kind === 'door' ? `${def.label}: ${leaves} hinged leaf/leaves` : 'window'),
@@ -851,13 +851,13 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         if (!c.pieces.length)
           return { values: {}, sources, names: {}, assumptions: [], gap: removal ? 'The wall removal no longer lies on a shared wall: nothing to cut.' : 'The opening no longer lies in a container wall: nothing to cut.' };
         const walls = c.pieces.length === 2 ? 'both steel walls' : 'one steel wall';
-        const less = n.overlaps.length ? `, less what ${n.overlaps.length} earlier overlapping cut(s) already removed or cut` : '';
+        const less = n.overlaps.length ? `, less what ${counted(n.overlaps.length, 'earlier overlapping cut')} already removed or cut` : '';
         return {
           values: {
             area: fv(r9(sf(n.areaMm2)), 'sf', `steel removed, ${walls}${less}`),
             cutLen: fv(r9(ft(n.cutLenMm)), 'ft', `edges cut, ${walls}${less}`),
             openings: fv(n.areaMm2 > 1 ? 1 : 0, 'ea', n.areaMm2 > 1 ? (removal ? 'one wall removal (one logical opening)' : 'one opening') : 'every bit of this cut was already removed by an earlier cut'),
-            panels: fv(n.panels, 'ea', `${n.panels} steel wall(s) with steel removed by this cut`),
+            panels: fv(n.panels, 'ea', `${counted(n.panels, 'steel wall')} with steel removed by this cut`),
           },
           sources,
           names: {},
@@ -875,7 +875,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
     const elementLabel = (id: string | null) => {
       if (id === null) return 'project';
       const e = doc.entities[id];
-      return e?.kind === 'join' ? 'wall removal' : e?.kind === 'opening' ? OPENING_DEFS[e.type].label.toLowerCase() : 'element';
+      return e?.kind === 'join' ? 'wall removal' : e?.kind === 'opening' ? inText(OPENING_DEFS[e.type].label) : 'element';
     };
     const geomOf = (id: string | null) => (id === null ? null : cutGeometry(cutOf.get(id)));
     const cutDeps = (id: string | null) => {
@@ -939,7 +939,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         slots: rs,
         facts: (): Facts => ({
           values: {
-            len: fv(r9(ft(t.lengthMm)), 'ft', `${t.runs} run(s) on ${levelName.get(levelId) ?? levelId}, each joint once (packages/geometry/src/joints.ts)`),
+            len: fv(r9(ft(t.lengthMm)), 'ft', `${counted(t.runs, 'run')} on ${levelName.get(levelId) ?? levelId}, each joint once`),
             runs: fv(t.runs, 'ea', kind === 'exterior-corner' ? 'corners' : 'separate seams'),
             count: fv(0, 'ea', 'not a penetration'),
           },
@@ -1003,7 +1003,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         deps: [flatMm2, edgeMm, ...deps],
         slots: rs,
         facts: (): Facts => ({
-          values: { flat: fv(r9(sf(flatMm2)), 'sf', what), edgeLen: fv(r9(ft(edgeMm)), 'ft', `${net.size} cut(s) in container walls, edges net of overlaps`) },
+          values: { flat: fv(r9(sf(flatMm2)), 'sf', what), edgeLen: fv(r9(ft(edgeMm)), 'ft', `${counted(net.size, 'cut')} in container walls, edges net of overlaps`) },
           sources: [],
           names: {},
           assumptions: [],
@@ -1085,7 +1085,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
       slots: rs,
       facts: (): Facts => ({
         values: {
-          supports: fv(fs.supports, 'ea', `${fs.corners} corner, ${fs.intermediate} intermediate, ${fs.extra} extra support(s) under ${fs.ground.length} ground container(s)`),
+          supports: fv(fs.supports, 'ea', `${fs.corners} corner, ${fs.intermediate} intermediate, ${counted(fs.extra, 'extra support')} under ${counted(fs.ground.length, 'ground container')}`),
           corners: fv(fs.corners, 'ea', fd.shareCorners ? 'corner castings, once where they meet' : 'four corner castings per ground container'),
           outline: fv(r9(fs.outlineFt), 'ft', 'outer perimeter and courtyard perimeter of the ground level'),
           underWalls: fv(r9(fs.underWallsFt), 'ft', 'outline plus faces shared between containers, once'),
@@ -1177,7 +1177,7 @@ function subjects(doc: Design, overrides: ParamOverrides | undefined, rooms: rea
         values: {
           A: fv(sf(rm.areaMm2), 'sf', 'room net floor area (typical interior sizes, unverified)'),
           P: fv(ft(2 * (rm.widthMm + rm.depthMm)), 'ft', rm.rectangular ? 'room perimeter 2 × (width + depth)' : 'bounding-box perimeter (the room is not rectangular)'),
-          doorWidth: fv(ft(doors.reduce((t, o) => t + o.widthMm, 0)), 'ft', `${doors.length} door(s) in the room’s interior walls`),
+          doorWidth: fv(ft(doors.reduce((t, o) => t + o.widthMm, 0)), 'ft', `${counted(doors.length, 'door')} in the room’s interior walls`),
           tileFloor: fv(bath && !floor ? 1 : 0, 'yes = 1', bath && !floor ? 'bathroom floor tiled (no other floor chosen)' : floor ? `own floor chosen: ${floor.id}` : 'not a bathroom'),
         },
         sources: [...rm.containerIds.map((id) => ({ entityId: id, facet: 'room' })), ...rm.wallIds.map((id) => ({ entityId: id, facet: 'room boundary' }))],

@@ -15,7 +15,7 @@
  * library (per lf, sf or item), never by a built-in rate.
  */
 import { courtyardWater } from './courtyard-water.js';
-import {
+import { counted,
   COAT_LABELS,
   FLASHING_METAL_LABELS,
   IN3_PER_FL_OZ,
@@ -417,7 +417,7 @@ export function weatherproofingWarnings(doc: Design): WeatherproofingWarning[] {
   }
   if (s.roofMm2 > 0 && !wp.drainage?.roof && !doc.roofing)
     w('roof-drainage', 'warning', `Potential water accumulation: ${(s.roofMm2 / SF).toFixed(0)} sf of container roof is nearly flat and no roof drainage is recorded (choose the roof under Roofing: the original steel can stay).`);
-  if (s.courtyards > 0 && !wp.drainage?.courtyards) w('courtyard-drainage', 'warning', `Missing courtyard drainage: ${s.courtyards} courtyard(s) enclosed by containers need a drainage provision.`);
+  if (s.courtyards > 0 && !wp.drainage?.courtyards) w('courtyard-drainage', 'warning', `Missing courtyard drainage: ${counted(s.courtyards, 'courtyard')} enclosed by containers ${s.courtyards === 1 ? 'needs' : 'need'} a drainage provision.`);
   // the mark alone is no design: what is not entered stays open, and what cannot work is said
   if (wp.drainage?.courtyards)
     for (const y of courtyardWater(doc)) {
@@ -455,7 +455,7 @@ export function weatherproofingWarnings(doc: Design): WeatherproofingWarning[] {
     w('corrosion-exposure', 'warning', `${wp.exposure === 'coastal' ? 'Coastal' : 'High-humidity'} exposure and no protection system for the exterior walls: choose a coating system for the site’s corrosivity category (ISO 12944-2) with the coating maker.`);
   else if (wp.exposure === 'coastal')
     w('corrosion-exposure', 'info', 'Coastal exposure: the coating maker sets the system, coats and film thickness for the corrosivity category (ISO 12944-2); Contain3r does not choose them.');
-  if (s.cuts > 0 && !wp.protection['cut-edges']) w('cut-edges', 'warning', `Cut steel: ${s.cuts} opening(s) and wall removal(s) leave bare cut edges with no protection system.`);
+  if (s.cuts > 0 && !wp.protection['cut-edges']) w('cut-edges', 'warning', `Cut steel: ${counted(s.cuts, 'place')} where container steel is cut (openings and removed walls) ${s.cuts === 1 ? 'leaves' : 'leave'} bare cut edges with no protection system.`);
   return out;
 }
 

@@ -10,7 +10,7 @@
  *   fingerprint (the element's geometry, its host containers, its members, connections and their
  *   sections) still matches; any change invalidates the approval.
  */
-import {
+import { counted,
   PROJECT_ELEMENT,
   documentStatus,
   engineeredElements,
@@ -99,7 +99,7 @@ export function memberFacts(m: StructuralMember, s: SteelSection | undefined, g:
   }
   const plate = s.shape === 'plate';
   const n = m.count * (m.perWall && g ? g.panels : 1);
-  out.values.n = fv(n, 'ea', m.perWall && g ? `${m.count} per steel wall × ${g.panels} wall(s)` : `${m.count} as entered`);
+  out.values.n = fv(n, 'ea', m.perWall && g ? `${m.count} per steel wall × ${counted(g.panels, 'wall')}` : `${m.count} as entered`);
   out.values.bar = fv(plate ? 0 : 1, 'yes = 1', plate ? 'a plate' : 'a bar');
   out.values.plate = fv(plate ? 1 : 0, 'yes = 1', plate ? 'a plate' : 'a bar');
   if (plate) {
@@ -269,7 +269,7 @@ export function structureChecks(doc: Design, elements: readonly StructuralElemen
       const bearing = mine.filter((m) => BEARING_ROLES.has(m.role));
       if (bearing.length) {
         const ground = (levelIdx.get(el.levelId) ?? 0) === 0;
-        if (ground) out.push({ code: 'concentrated-load', elementId: el.id, message: `${el.label}: ${bearing.length} post(s) or column(s) bring concentrated loads to the floor and the foundation under it. The foundation at each post needs engineering.` });
+        if (ground) out.push({ code: 'concentrated-load', elementId: el.id, message: `${el.label}: ${counted(bearing.length, 'post or column')} ${bearing.length === 1 ? 'brings' : 'bring'} concentrated loads to the floor and the foundation under it. The foundation at each post needs engineering.` });
         else out.push({ code: 'floor-deflection', elementId: el.id, message: `${el.label}: posts or columns on an upper level bear on the container floor and the container below. Potential floor deflection: needs engineering.` });
       }
     }
@@ -277,7 +277,7 @@ export function structureChecks(doc: Design, elements: readonly StructuralElemen
   // documents
   for (const d of Object.values(st?.documents ?? {})) {
     const s = documentStatus(doc, d);
-    if (s.state === 'invalidated') out.push({ code: 'approval-invalidated', elementId: s.changed[0] ?? null, message: `“${d.title}”: the design changed after it was approved (${s.changed.length} element(s)). Have the engineer review the change and approve it again.` });
+    if (s.state === 'invalidated') out.push({ code: 'approval-invalidated', elementId: s.changed[0] ?? null, message: `“${d.title}”: the design changed after it was approved (${counted(s.changed.length, 'element')}). Have the engineer review the change and approve it again.` });
   }
   const engineered = engineeredElements(doc);
   for (const el of elements) {
@@ -291,7 +291,7 @@ export function structureChecks(doc: Design, elements: readonly StructuralElemen
     if (foamInstalled && !st?.safety?.['hot-work-before-foam'])
       out.push({ code: 'hot-work-before-foam', elementId: null, message: 'The design has foam insulation and steel cutting or welding: finish all hot work before the foam is installed (tick it in the safety checklist when planned).' });
     const open = SAFETY_ITEMS.filter((k) => !st?.safety?.[k]);
-    if (open.length) out.push({ code: 'safety-open', elementId: null, message: `Hot-work safety checklist: ${open.length} item(s) open (${open.map((k) => SAFETY_LABELS[k].split(':')[0]).join('; ')}).` });
+    if (open.length) out.push({ code: 'safety-open', elementId: null, message: `Hot-work safety checklist: ${counted(open.length, 'item')} open (${open.map((k) => SAFETY_LABELS[k].split(':')[0]).join('; ')}).` });
   }
   return out;
 }
@@ -404,7 +404,7 @@ export function compareSchemes(doc: Design, joinId: string, geom: { fullLenMm: n
       else notes.push('Retained wall sections on both sides carry part of the load (engineer).');
     } else if (s === 'intermediate-supports') {
       members.push({ role: 'Beam', count: 1, eachFt: null }, { role: 'Posts at the ends', count: 2, eachFt: r6(ft(h)) }, { role: 'Intermediate columns', count: supports, eachFt: r6(ft(h)) });
-      notes.push(`${supports} intermediate column(s) shorten the beam span; each brings a concentrated load to the floor and foundation.`);
+      notes.push(`${counted(supports, 'intermediate column')} ${supports === 1 ? 'shortens' : 'shorten'} the beam span; each brings a concentrated load to the floor and foundation.`);
     } else {
       members.push({ role: 'Frame beams (one per side)', count: 2, eachFt: null }, { role: 'Frame columns', count: 4, eachFt: r6(ft(h)) });
       notes.push('A frame independent of the container walls carries the roof and any container above; its layout comes from the engineer.');

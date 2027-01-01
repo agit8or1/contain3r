@@ -8,7 +8,7 @@
  */
 import { SteelLimitsPart } from './SteelLimits';
 import { useMemo, useState } from 'react';
-import {
+import { counted,
   CONNECTION_CATEGORIES,
   CONNECTION_CATEGORY_LABELS,
   CONNECTION_METHODS,
@@ -161,7 +161,7 @@ export function StructureSection() {
       <h3>Steel schedule and cut list</h3>
       <div id="structure-schedule">
         {!report.schedule.sections.length && <p className="fine">No member with a section yet.</p>}
-        {report.schedule.unspecified > 0 && <p className="fine warn">{report.schedule.unspecified} member(s) without a section are left out (missing specification).</p>}
+        {report.schedule.unspecified > 0 && <p className="fine warn">{counted(report.schedule.unspecified, 'member')} without a section {report.schedule.unspecified === 1 ? 'is' : 'are'} left out (missing specification).</p>}
         {report.schedule.sections.map((row) => {
           const plan = report.cutPlan.find((p) => p.sectionId === row.section.id);
           return (
@@ -180,7 +180,7 @@ export function StructureSection() {
               {plan?.noStock && <div className="fine warn">No stock lengths entered: no cut list.</div>}
               {plan?.results.map((r) => (
                 <div key={r.stock.id} className="fine" data-stock={r.stock.id}>
-                  {r.stock.label}: {r.tooLong.length ? <span className="warn">{r.tooLong.length} piece(s) longer than the stock (never spliced)</span> : `${r.sticks} bar(s), ${Math.round(r.waste * 100)} % offcut${r.proven ? ', fewest possible' : ''}`}
+                  {r.stock.label}: {r.tooLong.length ? <span className="warn">{counted(r.tooLong.length, 'piece')} longer than the stock (never spliced)</span> : `${counted(r.sticks, 'bar')}, ${Math.round(r.waste * 100)} % offcut${r.proven ? ', fewest possible' : ''}`}
                   {plan.recommended === r.stock.id && <b> ← least steel bought</b>}
                 </div>
               ))}

@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { finishSwatch } from '@contain3r/render3d';
-import { FINISHES, FINISH_CATEGORY_LABELS, FINISH_SURFACE_LABELS, finishesFor, type FinishCategory, type FinishChoice, type FinishId, type FinishSurface } from '@contain3r/model/v4';
+import { inText, FINISHES, FINISH_CATEGORY_LABELS, FINISH_SURFACE_LABELS, finishesFor, type FinishCategory, type FinishChoice, type FinishId, type FinishSurface } from '@contain3r/model/v4';
 
 /** Asset folder beside dist (apps/web/assets/), as the 3D view loads it. */
 const assetUrl = (rel: string) => new URL(`../assets/${rel}`, document.baseURI).href;
@@ -33,7 +33,7 @@ export function MaterialBrowser({ surface, current, onPick, onClose }: { surface
     const m = new Map<FinishCategory, FinishId[]>();
     for (const id of finishesFor(surface)) {
       const d = FINISHES[id];
-      if (needle && !d.label.toLowerCase().includes(needle) && !FINISH_CATEGORY_LABELS[d.category].toLowerCase().includes(needle)) continue;
+      if (needle && !inText(d.label).includes(needle) && !FINISH_CATEGORY_LABELS[d.category].toLowerCase().includes(needle)) continue;
       m.set(d.category, [...(m.get(d.category) ?? []), id]);
     }
     return [...m];

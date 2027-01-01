@@ -3,6 +3,7 @@
  * the very findings the Checks tab and the plans list, so that the three cannot disagree. What nobody has
  * entered or looked at is missing, never passed; a part the design does not have is not applicable.
  */
+import { inText } from '@contain3r/model/v4';
 import { drawingFaults, planSheet } from '@contain3r/render2d';
 import type { Design } from '@contain3r/model/v4';
 import { planCost, unpricedWork } from '../costs.js';
@@ -124,7 +125,7 @@ export function designHealth(d: Design, o: HealthInput = {}): HealthArea[] {
     const cost = planCost(d);
     // land and furniture are left out on purpose: no price is missing there
     const open = unpricedWork(cost);
-    say('cost', 'missing', open.length, `Not in the estimate: ${open.map((x) => x.label.toLowerCase()).join(', ')}.`);
+    say('cost', 'missing', open.length, `Not in the estimate: ${open.map((x) => inText(x.label)).join(', ')}.`);
     const guess = cost.rows.filter((r) => r.provisional).length;
     say('cost', 'warning', guess, `${n(guess, 'sum rests', 'sums rest')} on an assumption, not on the drawing.`);
     const faults = d.levels.flatMap((l) => (es.some((e) => e.kind === 'container' && e.levelId === l.id) ? drawingFaults(`Plan ${l.name}`, planSheet(d, l.id, { rooms: f.rooms.map((r) => r.room) })) : []));

@@ -3,7 +3,7 @@
  * problem it can): a wall that no longer meets another, a TV with no seat before it, a kitchen without one of its three
  * appliances. Only ways are made here; each is judged on the whole design in correct.ts, and nothing locked moves.
  */
-import { FURNITURE_DEFS, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity, type FurnitureType, type WallEntity } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, formatLength, frontSize, furnitureFront, type Design, type FurnitureEntity, type FurnitureType, type WallEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, furnitureRect, interiorRect, sharedFace, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { isPiped, placer } from '../space/arrange.js';
 import type { Facts, RoomFacts } from './facts.js';
@@ -98,13 +98,13 @@ export function facingSeat(f: Facts, rooms: readonly RoomFacts[]): Way[] {
         const taken = q.furniture.filter((e) => e !== tv).map(furnitureRect);
         for (const s of place.spots(tv, taken)) {
           const best = Math.min(...seats.map((e) => faces(s, e) ?? Infinity));
-          if (best < Infinity) tries.push({ next: put(d, s), label: `Move the ${FURNITURE_DEFS.tvStand.label.toLowerCase()}${q === r ? '' : ` to ${q.name},`} to where a seat looks at it`, score: best + Math.hypot(s.cx - tv.cx, s.cy - tv.cy) / 4 + (q === r ? 0 : 3000) });
+          if (best < Infinity) tries.push({ next: put(d, s), label: `Move the ${inText(FURNITURE_DEFS.tvStand.label)}${q === r ? '' : ` to ${q.name},`} to where a seat looks at it`, score: best + Math.hypot(s.cx - tv.cx, s.cy - tv.cy) / 4 + (q === r ? 0 : 3000) });
         }
         if (q !== r) continue;
         for (const e of seats.filter((x) => !x.locked))
           for (const s of place.spots(e, q.furniture.filter((x) => x !== e).map(furnitureRect))) {
             const good = faces(tv, s);
-            if (good !== null) tries.push({ next: put(d, s), label: `Move the ${FURNITURE_DEFS[e.type].label.toLowerCase()} to where it looks at the TV`, score: good + 400 + Math.hypot(s.cx - e.cx, s.cy - e.cy) / 4 });
+            if (good !== null) tries.push({ next: put(d, s), label: `Move the ${inText(FURNITURE_DEFS[e.type].label)} to where it looks at the TV`, score: good + 400 + Math.hypot(s.cx - e.cx, s.cy - e.cy) / 4 });
           }
         // a seat may also stand free in the room, right before it
         const g = furnitureFront(tv.type, tv.rot);
@@ -114,7 +114,7 @@ export function facingSeat(f: Facts, rooms: readonly RoomFacts[]): Way[] {
           for (let gap = VIEW_MM[0] + 20; gap <= VIEW_MM[1]; gap += 200) {
             const far = gap + (frontSize(tv.type).deepMm + frontSize(e.type).deepMm) / 2;
             const s: FurnitureEntity = { ...e, rot, cx: Math.round(tv.cx + g.x * far), cy: Math.round(tv.cy + g.y * far) };
-            if (place.allowed(s, others)) tries.push({ next: put(d, s), label: `Move the ${FURNITURE_DEFS[e.type].label.toLowerCase()} to where it looks at the TV`, score: Math.abs(gap - VIEW_GOOD_MM) + 300 + Math.hypot(s.cx - e.cx, s.cy - e.cy) / 4 });
+            if (place.allowed(s, others)) tries.push({ next: put(d, s), label: `Move the ${inText(FURNITURE_DEFS[e.type].label)} to where it looks at the TV`, score: Math.abs(gap - VIEW_GOOD_MM) + 300 + Math.hypot(s.cx - e.cx, s.cy - e.cy) / 4 });
           }
         }
       }
@@ -151,7 +151,7 @@ export function elsewhereInRoom(f: Facts, ids: readonly string[]): Way[] {
     const items = r.furniture.filter((e) => ids.includes(e.id) && !e.locked && !isPiped(e));
     const place = items.length ? placer(f.d, r) : null;
     if (!place) return [];
-    return items.flatMap((e) => apartFrom(place.spots(e, r.furniture.filter((x) => x !== e).map(furnitureRect)).map((s): Way => ({ next: put(f.d, s), label: `Move the ${FURNITURE_DEFS[e.type].label.toLowerCase()} to a free wall of ${r.name}`, score: Math.hypot(s.cx - e.cx, s.cy - e.cy) })), 6));
+    return items.flatMap((e) => apartFrom(place.spots(e, r.furniture.filter((x) => x !== e).map(furnitureRect)).map((s): Way => ({ next: put(f.d, s), label: `Move the ${inText(FURNITURE_DEFS[e.type].label)} to a free wall of ${r.name}`, score: Math.hypot(s.cx - e.cx, s.cy - e.cy) })), 6));
   });
 }
 /** A bed that is too large for its room, as a twin: the owner's choice, and the last one. */
@@ -159,7 +159,7 @@ export function twinInstead(f: Facts, ids: readonly string[]): Way[] {
   return f.rooms.flatMap((r) => r.furniture.filter((e) => ids.includes(e.id) && !e.locked && /^bed(King|Queen|Full)$/.test(e.type)).flatMap((e) => {
     const place = placer(f.d, r);
     const twin: FurnitureEntity = { ...e, type: 'bedTwin' };
-    return apartFrom((place?.spots(twin, r.furniture.filter((x) => x !== e).map(furnitureRect)) ?? []).map((s): Way => ({ next: put(f.d, s), label: `Use a twin bed instead of the ${FURNITURE_DEFS[e.type].label.toLowerCase()} in ${r.name}`, score: Math.hypot(s.cx - e.cx, s.cy - e.cy) })), 5);
+    return apartFrom((place?.spots(twin, r.furniture.filter((x) => x !== e).map(furnitureRect)) ?? []).map((s): Way => ({ next: put(f.d, s), label: `Use a twin bed instead of the ${inText(FURNITURE_DEFS[e.type].label)} in ${r.name}`, score: Math.hypot(s.cx - e.cx, s.cy - e.cy) })), 5);
   }));
 }
 const BELONGS: readonly [RegExp, RegExp][] = [
@@ -178,7 +178,7 @@ export function broughtIn(f: Facts, items: readonly FurnitureEntity[]): Way[] {
       const near = r.furniture.filter((x) => with_.test(x.type));
       const place = near.length ? placer(d, r) : null;
       if (!place) return [];
-      return place.spots(e, r.furniture.map(furnitureRect)).map((s): Way => ({ next: put(d, s), label: `Bring the ${FURNITURE_DEFS[e.type].label.toLowerCase()} back in, to ${r.name}`, score: Math.min(...near.map((n) => Math.hypot(n.cx - s.cx, n.cy - s.cy))) + Math.hypot(s.cx - e.cx, s.cy - e.cy) / 2 }));
+      return place.spots(e, r.furniture.map(furnitureRect)).map((s): Way => ({ next: put(d, s), label: `Bring the ${inText(FURNITURE_DEFS[e.type].label)} back in, to ${r.name}`, score: Math.min(...near.map((n) => Math.hypot(n.cx - s.cx, n.cy - s.cy))) + Math.hypot(s.cx - e.cx, s.cy - e.cy) / 2 }));
     });
     return apartFrom(ways, 6);
   });
@@ -197,7 +197,7 @@ export function missingAppliance(f: Facts, rooms: readonly RoomFacts[], type: Ex
     if (!place || !by || r.furniture.some((e) => e.type === type)) return [];
     const taken = r.furniture.map(furnitureRect);
     const e = { id: `${type}-by-${by.id}`, kind: 'furniture', levelId: r.room.levelId, type, cx: 0, cy: 0, rot: 0 } as FurnitureEntity;
-    const spots = place.spots(e, taken).map((s): Way => ({ next: put(d, s), label: `Add a ${FURNITURE_DEFS[type].label.toLowerCase()} in ${r.name}`, score: Math.min(...near.map((n) => Math.hypot(n.cx - s.cx, n.cy - s.cy))) }));
+    const spots = place.spots(e, taken).map((s): Way => ({ next: put(d, s), label: `Add a ${inText(FURNITURE_DEFS[type].label)} in ${r.name}`, score: Math.min(...near.map((n) => Math.hypot(n.cx - s.cx, n.cy - s.cy))) }));
     return apartFrom(spots, 6);
   });
 }

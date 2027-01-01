@@ -5,7 +5,7 @@
  * that a home complies.
  */
 import { RAMP, cutOffOutdoors, floorAboveGround, ramps } from './ramps.js';
-import { ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, clearOf, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type OpeningEntity, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
+import { inText, ACCESS_LEVELS, ACCESS_NUMBERS, FURNITURE_DEFS, OPENING_DEFS, accessLimits, clearOf, deviceDef, doorOperation, formatLength, furnitureFront, usedByHand, type OpeningEntity, type AccessNumber, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { containsPt, entityRect, type Pt, type Rect } from '@contain3r/geometry';
 import type { Facts, RoomFacts } from './facts.js';
 import type { Finding, FindingSource, Measurement } from './findings.js';
@@ -165,7 +165,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
       const mm = clearDoor(o.o);
       if (mm + 0.5 >= lim.doorMm) continue;
       const where = f.rooms.filter((r) => r.openings.includes(o)).map((r) => r.name);
-      say('door', `The ${OPENING_DEFS[o.o.type].label.toLowerCase()}${where.length ? ` of ${where.join(' and ')}` : ''} leaves about ${len(mm)} to pass; ${len(lim.doorMm)} is asked for.`, { ids: [o.o.id], levelId: o.o.levelId, source: source('doorMm'), measured: short('Clear width of the open door', mm, lim.doorMm, 'Its width less the leaf and stop: the product decides') });
+      say('door', `The ${inText(OPENING_DEFS[o.o.type].label)}${where.length ? ` of ${where.join(' and ')}` : ''} leaves about ${len(mm)} to pass; ${len(lim.doorMm)} is asked for.`, { ids: [o.o.id], levelId: o.o.levelId, source: source('doorMm'), measured: short('Clear width of the open door', mm, lim.doorMm, 'Its width less the leaf and stop: the product decides') });
     }
 
   /* halls */
@@ -202,7 +202,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
     const all = baths.flatMap((r) => r.furniture.filter((e) => e.type === 'toilet').map((e) => ({ r, e, t: toiletFloor(d, r, e, lim.toiletWideMm, lim.toiletDeepMm) })));
     if (!all.some((x) => x.t.ok)) {
       const x = all.sort((a, b) => a.t.by.length - b.t.by.length || b.t.wideMm - a.t.wideMm)[0]!;
-      const why = x.t.by.length ? `in the way: ${[...new Set(x.t.by.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))].join(', ')}` : `the room gives ${len(x.t.wideMm)} by ${len(x.t.deepMm)}`;
+      const why = x.t.by.length ? `in the way: ${[...new Set(x.t.by.map((e) => inText(FURNITURE_DEFS[e.type].label)))].join(', ')}` : `the room gives ${len(x.t.wideMm)} by ${len(x.t.deepMm)}`;
       say('toilet', `${x.r.name}: no free floor of ${len(lim.toiletWideMm)} from the side wall by ${len(lim.toiletDeepMm)} from the wall behind the toilet, to get onto it from a wheelchair; ${why}.`, { ...at(x.r), ids: [x.e.id, ...x.t.by.map((e) => e.id)], key: x.r.room.key, source: source('toiletWideMm') });
     }
   }
@@ -217,7 +217,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
       const built = r.furniture.filter((e) => BUILT_IN.test(e.type));
       const walls = edges(r.finished?.rects ?? []);
       const tight = base.map((e) => ({ e, mm: freeBefore(entityRect(d, e)!, furnitureFront(e.type, e.rot), [...walls, ...built.filter((x) => x !== e).map((x) => entityRect(d, x)!)]) })).filter((q) => q.mm + 0.5 < need).sort((a, b) => a.mm - b.mm);
-      if (tight.length) say('aisle', `${r.name}: ${len(tight[0]!.mm)} free in front of the ${FURNITURE_DEFS[tight[0]!.e.type].label.toLowerCase()}; ${len(need)} is asked for between counters${u ? ' on three sides' : ''}.`, { ...at(r), ids: tight.map((q) => q.e.id), key: r.room.key, source: source(u ? 'aisleUMm' : 'aisleMm'), measured: short('Free in front', tight[0]!.mm, need, 'To the next wall, cabinet or appliance') });
+      if (tight.length) say('aisle', `${r.name}: ${len(tight[0]!.mm)} free in front of the ${inText(FURNITURE_DEFS[tight[0]!.e.type].label)}; ${len(need)} is asked for between counters${u ? ' on three sides' : ''}.`, { ...at(r), ids: tight.map((q) => q.e.id), key: r.room.key, source: source(u ? 'aisleUMm' : 'aisleMm'), measured: short('Free in front', tight[0]!.mm, need, 'To the next wall, cabinet or appliance') });
     }
 
   /* beside a bed */
@@ -246,7 +246,7 @@ export function accessRemarks(d: Design, f: Facts): AccessRemark[] {
   const low = lim.lowMm ? plates.filter((e) => e.heightMm > 0 && e.heightMm + 0.5 < lim.lowMm) : [];
   const high = lim.highMm ? plates.filter((e) => e.heightMm - 0.5 > lim.highMm).reverse() : [];
   for (const [xs, k, word] of [[low, 'lowMm', 'lower'], [high, 'highMm', 'higher']] as const)
-    if (xs.length) say(k === 'lowMm' ? 'reach-low' : 'reach-high', `${xs.length} ${xs.length === 1 ? 'outlet or switch is' : 'outlets and switches are'} ${word} than ${len(lim[k])} above the floor, out of easy reach from a wheelchair (the ${word === 'lower' ? 'lowest' : 'highest'}: ${deviceDef(xs[0]!.type).label.toLowerCase()}, ${len(xs[0]!.heightMm)}).`, { ids: xs.map((e) => e.id), source: source(k) });
+    if (xs.length) say(k === 'lowMm' ? 'reach-low' : 'reach-high', `${xs.length} ${xs.length === 1 ? 'outlet or switch is' : 'outlets and switches are'} ${word} than ${len(lim[k])} above the floor, out of easy reach from a wheelchair (the ${word === 'lower' ? 'lowest' : 'highest'}: ${inText(deviceDef(xs[0]!.type).label)}, ${len(xs[0]!.heightMm)}).`, { ids: xs.map((e) => e.id), source: source(k) });
 
   /* what the drawing does not have */
   const info = (rule: string, severity: Remark['severity'], text: string, more: Partial<AccessRemark> = {}) => say(rule, text, { severity, ...more });

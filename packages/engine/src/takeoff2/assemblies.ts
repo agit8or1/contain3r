@@ -19,7 +19,7 @@
  * - Anything a licensed professional must size is `preliminary-engineering`, with the reason and
  *   the checklist item that clears it. Nothing engineering-dependent is given a size here.
  */
-import { FACE_SIDES } from '@contain3r/model/v4';
+import { inText, FACE_SIDES } from '@contain3r/model/v4';
 import type { Assembly, AssemblyLine, Engineering, ParamDef, SubjectKind } from '@contain3r/model/v4';
 
 export type { Assembly, AssemblyLine, Confidence, Engineering, ParamDef, SubjectKind } from '@contain3r/model/v4';
@@ -157,7 +157,7 @@ const containerFloor = A(
   [
     L('flooring.underlayment', 'Floor underlayment', 'sf', 'floor', 'flooring', '09 60 00', {
       waste: 'waste_underlayment',
-      assumptions: ['The factory plywood floor is kept and sealed. Replacing it is a separate decision (MATERIAL-ESTIMATING §4.8).'],
+      assumptions: ['The factory plywood floor is kept and sealed. Replacing it is a separate decision.'],
     }),
     L('flooring.finish', 'Finish flooring', 'sf', 'floor', 'flooring', '09 60 00', { waste: 'waste_flooring', assumptions: ['Cartons come from the chosen flooring’s coverage per carton at purchase.'] }),
     L('adhesive.flooring', 'Flooring adhesive (glued area)', 'sf', 'floor', 'flooring', '09 60 00', { when: 'adhesive' }),
@@ -285,7 +285,7 @@ function floorSystemLines(sys: string, area: string, perim: string, doors: strin
     case 'sealed-plywood':
       return {
         params: {},
-        lines: [L('coating.floor-sealer', 'Floor sealer on the plywood (coverage area)', 'sf', `${area}*coats`, 'flooring', '09 67 00', { assumptions: ['The factory floor is kept; its treatment must be sealed or covered (MATERIAL-ESTIMATING §4.8). Gallons from the sealer’s coverage at purchase.'] })],
+        lines: [L('coating.floor-sealer', 'Floor sealer on the plywood (coverage area)', 'sf', `${area}*coats`, 'flooring', '09 67 00', { assumptions: ['The factory floor is kept; its treatment must be sealed or covered. Gallons from the sealer’s coverage at purchase.'] })],
       };
     default:
       throw new Error(`unknown floor system ${sys}`);
@@ -296,7 +296,7 @@ const floorAssembly = (subject: 'container' | 'room', sys: FloorSystem): Assembl
   const [slot, area, perim, doors] = subject === 'container' ? ['container.floor', 'floor', 'perimeterNet', 'doorWidth'] : ['room.floor', 'A', 'P', 'doorWidth'];
   const { params, lines } = floorSystemLines(sys.id, area, perim, doors);
   const coats: Record<string, ParamDef> = lines.some((l) => l.formula?.includes('coats')) ? { coats: p(2, 'coats', 'Coats of sealer') } : {};
-  return A(`${slot}.${sys.id}`, slot, subject, `${subject === 'container' ? 'Container' : 'Room'} floor: ${sys.label.toLowerCase()}`, { ...params, ...coats }, lines);
+  return A(`${slot}.${sys.id}`, slot, subject, `${subject === 'container' ? 'Container' : 'Room'} floor: ${inText(sys.label)}`, { ...params, ...coats }, lines);
 };
 const FLOOR_ASSEMBLIES: Assembly[] = FLOOR_SYSTEMS.flatMap((sys) => [floorAssembly('container', sys), floorAssembly('room', sys)]);
 
@@ -1205,7 +1205,7 @@ export const WEATHERPROOFING_DEFAULTS: Assembly[] = [
 ];
 
 /* ------------------------------------------------------------------ roofing and foundation (milestone 8): compiled from the design */
-const NO_ROOFING = 'No roofing design: start one in Quantities → Roofing and drainage.';
+const NO_ROOFING = 'No roof is chosen: keep the original steel roofs or choose another in Quantities → Roofing and drainage.';
 const NO_FOUNDATION = 'No foundation design: start one in Quantities → Foundation and floors.';
 export const DESIGN8_DEFAULTS: Assembly[] = [
   A('roof.not-designed', 'roof.surface', 'roof', 'Roof: not designed', {}, [G('roof.not-designed', 'Roof covering', 'ea', NO_ROOFING, 'roofing', '07 50 00')]),

@@ -6,7 +6,7 @@
  * unverified: its fittings, slope, insulation and fixings take room that is not drawn. A box is unverified until its
  * real depth is entered. No wall is taken to be deep enough because walls usually are.
  */
-import { FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide, type FaceSide } from '@contain3r/model/v4';
+import { inText, FURNITURE_DEFS, deviceDef, formatLength, frontSize, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type InsulationSystem, type WallEntity, systemForSide, type FaceSide } from '@contain3r/model/v4';
 import { containerRect, containsPt, sideNames, wallObstacle, type Pt, type Rect } from '@contain3r/geometry';
 import { atSteel, DRAIN_OD_MM, circuits, applicableLayers, insulationSurvey, plumbingPlan, shellOthers, shellSurvey, soundSurvey } from '@contain3r/engine';
 import type { Remark } from './surroundings.js';
@@ -125,7 +125,7 @@ export function serviceFits(d: Design, facts: ServiceFacts = entered(d)): Servic
     if (def.mount !== 'wall' || !['outlet', 'switch'].includes(def.group)) continue;
     const at = placeAt(d, e.levelId, { x: e.cx, y: e.cy });
     const need = facts.boxDepthMm ?? null;
-    const name = def.label.toLowerCase();
+    const name = inText(def.label);
     const base = { id: e.id, what: 'box' as const, hostId: at?.id ?? null, clearMm: at?.clearMm ?? null, needMm: need };
     if (!at) out.push({ ...base, status: 'unverified', text: `The ${name} is at no wall whose depth is known.`, missing: ['the wall it is in'] });
     else if (at.side && d.insulation?.raceways?.[at.id]?.includes(at.side)) out.push({ ...base, status: 'unverified', text: `The ${name} sits on the lining and is fed by a raceway. It stands out into the room, and no product, route or fixing is entered.`, missing: ['the raceway with its boxes, its route, and what it is fixed to'] });
@@ -151,7 +151,7 @@ export function serviceFits(d: Design, facts: ServiceFacts = entered(d)): Servic
     // an inner wall in an opening cut between two containers stands before the line of the steel: it is the one the drain is in
     const at = behind.find((x) => !x.steel) ?? behind[0] ?? null;
     const need = DRAIN_OD_MM[String(w.drainIn)] ?? null;
-    const name = FURNITURE_DEFS[f.type].label.toLowerCase();
+    const name = inText(FURNITURE_DEFS[f.type].label);
     const base = { id: f.id, what: 'drain' as const, hostId: at?.id ?? null, clearMm: at?.clearMm ?? null, needMm: need };
     // in an island or away from the walls it goes down through the floor
     if (!at) out.push({ ...base, status: 'not-applicable', text: `The ${name} stands at no wall: its drain goes down through the floor.`, missing: [] });

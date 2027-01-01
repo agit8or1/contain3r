@@ -3,7 +3,7 @@
  * openings to clean the drain, the valve at the water heater and the filters. They follow from the runs and the
  * equipment that are drawn. PLANNING only: each place is a proposal, and a code or a product may ask for more.
  */
-import { deviceDef, FURNITURE_DEFS, type Design } from '@contain3r/model/v4';
+import { inText, deviceDef, FURNITURE_DEFS, type Design } from '@contain3r/model/v4';
 import type { Pt } from '@contain3r/geometry';
 import type { PlumbingPlan } from './plumbing.js';
 
@@ -31,7 +31,7 @@ export function servicePoints(d: Design, w: Pick<PlumbingPlan, 'fixtures' | 'run
   const base = w.fixtures[0]?.levelId;
   if (w.service && base) {
     add('shutoff', base, w.service, 'Main shut-off, where water comes in', 'A door or panel to it, reached without tools; everyone in the home knows where it is');
-    for (const f of w.fixtures) if (f.type === 'waterHeater' || f.type === 'tanklessHeater') add('shutoff', f.levelId, f.at, `Cold water to the ${f.label.toLowerCase()}`, 'A hand reaches the valve with the heater in place');
+    for (const f of w.fixtures) if (f.type === 'waterHeater' || f.type === 'tanklessHeater') add('shutoff', f.levelId, f.at, `Cold water to the ${inText(f.label)}`, 'A hand reaches the valve with the heater in place');
     const drains = w.runs.filter((r) => r.system === 'drain' && r.levelId === base && r.belowMm);
     const cleaned: Pt[] = [];
     const cleanout = (at: Pt, what: string, keep: string) => {

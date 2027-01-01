@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react';
 import { FIVE_GOALS, GOALS, GOALS_NOT_MEASURED, GOAL_IDS, MEASURES, MEASURE_IDS, MOST_GOALS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type GoalId, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
 import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget, setNeed } from '@contain3r/editor-core';
-import { ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
+import { inText, ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { parseDollars } from '../format';
 import { inBackground } from '../background';
 import { useEditor, useStore } from './hooks';
@@ -240,7 +240,7 @@ export function OptimizeContent() {
                         ))}
                         {i > 0 && result.plans[i - 1]!.nextBest && (
                           <div className="fine" data-next-best={result.plans[i - 1]!.nextBest}>
-                            Next best: {GOALS[result.plans[i - 1]!.nextBest!].label.toLowerCase()}
+                            Next best: {inText(GOALS[result.plans[i - 1]!.nextBest!].label)}
                           </div>
                         )}
                       </th>
@@ -332,7 +332,7 @@ export function OptimizeContent() {
           )}
           {!result.fewer && !!result.goalsKept?.length && (
             <p className="note" id="optimize-goals-kept">
-              No plan that was made is better than your design for: {result.goalsKept.map((g) => GOALS[g].label.toLowerCase()).join('; ')}.
+              No plan that was made is better than your design for: {result.goalsKept.map((g) => inText(GOALS[g].label)).join('; ')}.
             </p>
           )}
           {full && <p className="note">At most {ESTIMATE_LIMITS.maxAlternatives} alternatives are kept: remove one in the Quantities tab to keep another.</p>}

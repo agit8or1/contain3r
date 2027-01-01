@@ -22,7 +22,7 @@ import { offTheWalls } from './off-walls.js';
 import { closedGaps, broughtIn, closingLines, elsewhereInRoom, facingSeat, missingAppliance, twinInstead, type Way } from './missing-parts.js';
 import { steelImpact } from './steel.js';
 import { wallCuts } from './structure.js';
-import {
+import { inText,
   UNDER_WINDOW,
   frontSize,
   placementProblems,
@@ -479,7 +479,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
         if (c.trims && parts.length) {
           const entities = { ...c.next.entities };
           for (const e of parts) delete entities[e.id];
-          const without = [...new Set([...(c.without ?? []), ...parts.map((e) => deviceDef(e.type).label.toLowerCase())])];
+          const without = [...new Set([...(c.without ?? []), ...parts.map((e) => inText(deviceDef(e.type).label))])];
           queue.push({ ...c, next: { ...c.next, entities }, label: `${c.label.split(', without')[0]}, without the ${without.join(' and the ')}`, without, trims: c.trims - 1 });
         }
         worst ??= bad[0]?.text ?? crowded!;
@@ -525,7 +525,7 @@ export function judging(c0: Pick<Ctx, 'd' | 'f' | 'o' | 'x' | 'stays'>, list0: r
 export function crowding(before: Facts, next: Design): string | null {
   const had = new Set(before.rooms.flatMap((r) => noStanding(before, r).map((e) => e.id)));
   const f = designFacts(next);
-  for (const r of f.rooms) for (const e of noStanding(f, r)) if (!had.has(e.id)) return `${r.name}: nowhere to stand at the ${FURNITURE_DEFS[e.type].label.toLowerCase()}.`;
+  for (const r of f.rooms) for (const e of noStanding(f, r)) if (!had.has(e.id)) return `${r.name}: nowhere to stand at the ${inText(FURNITURE_DEFS[e.type].label)}.`;
   return null;
 }
 
@@ -915,7 +915,7 @@ function outOfTheWall(c: Ctx): Solved {
   for (const [k, only] of [undefined, new Set(room?.furniture.map((e) => e.id)), new Set(c.x.ids)].entries()) {
     const o = offTheWalls(c.d, only);
     if (!o || !o.moved.some((e) => c.x.ids.includes(e.id))) continue;
-    const what = o.moved.length === 1 ? `the ${FURNITURE_DEFS[o.moved[0]!.type].label.toLowerCase()}` : `${o.moved.length} items`;
+    const what = o.moved.length === 1 ? `the ${inText(FURNITURE_DEFS[o.moved[0]!.type].label)}` : `${o.moved.length} items`;
     const label = `Move ${what}${k === 1 && room ? ` in ${room.name}` : ''} out to the finished walls, ${formatLength(o.mostMm, c.d.units)} at most`;
     out.push({ next: o.next, label, score: k });
     // moved out, an item may reach past the edge of a window: the window goes along
@@ -934,7 +934,7 @@ function moveItems(c: Ctx): Solved {
   const free = items.filter((e) => !e.locked);
   if (!free.length) return { found, ...(items.length ? { why: 'The items it is about are locked. Unlock them, or change the layout yourself.' } : {}) };
   const roomOf = (e: FurnitureEntity) => c.f.rooms.find((r) => r.furniture.some((x) => x.id === e.id));
-  const name = (t: FurnitureEntity['type']) => FURNITURE_DEFS[t].label.toLowerCase();
+  const name = (t: FurnitureEntity['type']) => inText(FURNITURE_DEFS[t].label);
   const tried = new Set<string>();
   const attempt = (r: RoomFacts, set: readonly { e: FurnitureEntity; type: FurnitureEntity['type'] }[]) => {
     const key = set.map((s) => `${s.e.id}:${s.type}`).sort().join('|');
@@ -1073,7 +1073,7 @@ function clearWay(c: Ctx): Solved {
     const next = put(c.d, ...t.set);
     const n = roomParts(next, blocked);
     if (n === 0 || (was > 0 && n >= was)) continue;
-    const names = [...new Set(t.set.map((x) => FURNITURE_DEFS[x.type].label.toLowerCase()))];
+    const names = [...new Set(t.set.map((x) => inText(FURNITURE_DEFS[x.type].label)))];
     found.push({ next, label: `Move the ${t.set.length > 1 ? `${names[0]} and its chairs` : names[0]} ${formatLength(t.mm, c.d.units)} aside`, score: t.mm + (t.set.length - 1) * 50 });
   }
   // it stands in the doorway itself, and beside it there is no room, as in a hall: into a room the doorway joins
@@ -1084,7 +1084,7 @@ function clearWay(c: Ctx): Solved {
       if (!a) break;
       not.push(a.poses);
     }
-    return not.flatMap(([p]): Candidate[] => (p!.cx === e.cx && p!.cy === e.cy ? [] : [{ next: put(c.d, { ...e, cx: p!.cx, cy: p!.cy, rot: p!.rot }), label: `Move the ${FURNITURE_DEFS[e.type].label.toLowerCase()} out of the doorway, into ${r.name}`, score: OTHER_ROOM + Math.hypot(p!.cx - e.cx, p!.cy - e.cy) }]));
+    return not.flatMap(([p]): Candidate[] => (p!.cx === e.cx && p!.cy === e.cy ? [] : [{ next: put(c.d, { ...e, cx: p!.cx, cy: p!.cy, rot: p!.rot }), label: `Move the ${inText(FURNITURE_DEFS[e.type].label)} out of the doorway, into ${r.name}`, score: OTHER_ROOM + Math.hypot(p!.cx - e.cx, p!.cy - e.cy) }]));
   }));
   found.push(...into(1, false));
   // moved out of one way it must not stand in another: what is out of reach with it, and would not be without it
@@ -1259,7 +1259,7 @@ function connect(c: Ctx): { found: Candidate[]; why?: string } {
   // a room more only where no way to the one that is there can be made
   if (!found.length && c.x.rule.startsWith('rooms.')) found.push(...anotherBath(c, mine, 30_000));
   // the furniture was stood another way for it above: when that gave nothing, moving it by hand gives nothing either
-  if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase()))])} ${b.items.length > 1 ? 'stand' : 'stands'} there, and no other way to stand the furniture of that room leaves space to walk through. ${other()}` };
+  if (!found.length && b) return { found, why: `${b.between[0].name} and ${b.between[1].name} share a wall where a doorway could go, but the ${list([...new Set(b.items.map((e) => inText(FURNITURE_DEFS[e.type].label)))])} ${b.items.length > 1 ? 'stand' : 'stands'} there, and no other way to stand the furniture of that room leaves space to walk through. ${other()}` };
   return { found, ...(found.length ? {} : { why: `The rooms do not share a wall with free floor on both sides. ${other()}` }) };
 }
 
@@ -1276,7 +1276,7 @@ function slide(c: Ctx, o: HostedOpening, clear: boolean, most = 5): Candidate[] 
   const stoves = furniture.filter((x) => x.type === 'stove');
   const joined = Object.values(c.d.entities).filter((x) => x.kind === 'container' && x.id !== o.hostId && x.levelId === o.levelId) as ContainerEntity[];
   const out: Candidate[] = [];
-  const what = OPENING_DEFS[o.type].label.toLowerCase();
+  const what = inText(OPENING_DEFS[o.type].label);
   const steel = host.kind === 'container';
   const crossWalls = Object.values(c.d.entities).flatMap((x) => (x.kind === 'wall' && x.levelId === o.levelId && x.id !== o.hostId ? [expand(wallObstacle(x, 0), 20)] : []));
   const was = openingPlacement(o, host);
@@ -1308,7 +1308,7 @@ function takenOut(c: Ctx, o: HostedOpening): Candidate[] {
   if (o.locked) return [];
   const entities = { ...c.d.entities };
   delete entities[o.id];
-  return [{ next: { ...c.d, entities }, label: `Take the ${OPENING_DEFS[o.type].label.toLowerCase()} out: the steel it was in is removed`, score: 1e6, affects: ['Nothing takes its place. A window or door elsewhere is yours to add.'] }];
+  return [{ next: { ...c.d, entities }, label: `Take the ${inText(OPENING_DEFS[o.type].label)} out: the steel it was in is removed`, score: 1e6, affects: ['Nothing takes its place. A window or door elsewhere is yours to add.'] }];
 }
 /** Of two openings in one place of a shared wall, one goes: the plain cut-out; between two doors or windows the owner says. */
 function onceOnly(c: Ctx): { found: Candidate[] } {
@@ -1319,7 +1319,7 @@ function onceOnly(c: Ctx): { found: Candidate[] } {
       if (o.locked || !stays) return [];
       const entities = { ...c.d.entities };
       delete entities[o.id];
-      const [gone, left] = [o, stays].map((q) => OPENING_DEFS[q.type].label.toLowerCase());
+      const [gone, left] = [o, stays].map((q) => inText(OPENING_DEFS[q.type].label));
       const plain = o.type === 'cutout';
       return [{ next: { ...c.d, entities }, label: `Take the ${gone} out: the ${left} in the same place goes through both walls`, score: plain ? 0 : c.w.swap, asks: !plain && stays.type !== o.type }];
     }),
@@ -1345,7 +1345,7 @@ function tooHigh(c: Ctx): { found: Candidate[] } {
     const host = c.d.entities[o.hostId]!;
     const H = Math.min(...c.f.rooms.filter((r) => r.openings.some((x) => x.o.id === o.id) || (host.kind === 'container' && r.room.containerIds.includes(host.id))).map((r) => r.ceilingMm));
     if (!Number.isFinite(H)) continue;
-    const what = OPENING_DEFS[o.type].label.toLowerCase();
+    const what = inText(OPENING_DEFS[o.type].label);
     const sill = Math.floor(H - o.heightMm - 60);
     if (OPENING_DEFS[o.type].kind === 'window' && sill >= 300) found.push({ next: put(c.d, { ...o, sillMm: sill }), label: `Lower the ${what}`, score: o.sillMm - sill });
     const h = Math.floor(H - o.sillMm - 60);
@@ -1445,7 +1445,7 @@ function missingDevices(c: Ctx): Candidate[] {
   });
   if (!add.length) return [];
   const n = add.length;
-  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? deviceDef(add[0]!.type).label.toLowerCase() : `${n} missing devices`}`, score: 0, affects: [c.x.rule === 'plumbing.no-heater' ? 'Electric or gas is not decided, so its circuit or gas pipe, its vent and its size stay open.' : air ? 'Sizes stay open: a contractor calculates them.' : 'Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
+  return [{ next: put(c.d, ...add), label: `Add the ${n === 1 ? inText(deviceDef(add[0]!.type).label) : `${n} missing devices`}`, score: 0, affects: [c.x.rule === 'plumbing.no-heater' ? 'Electric or gas is not decided, so its circuit or gas pipe, its vent and its size stay open.' : air ? 'Sizes stay open: a contractor calculates them.' : 'Placed by planning habit: an electrician confirms places, circuits and sizes.'] }];
 }
 /** A device in a door, behind a cupboard or off its wall: along the walls near it to where it can be used. */
 function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
@@ -1473,7 +1473,7 @@ function moveDevice(c: Ctx): { found: Candidate[]; why?: string } {
     });
     const best = spots.sort((a, b) => a.far - b.far)[0];
     // what a person placed is moved only when they say so
-    if (best) found.push({ next: put(c.d, best.next), label: `Move the ${deviceDef(e.type).label.toLowerCase()} ${formatLength(Math.hypot(best.next.cx - e.cx, best.next.cy - e.cy), c.d.units)}`, score: 0, asks: !e.auto });
+    if (best) found.push({ next: put(c.d, best.next), label: `Move the ${inText(deviceDef(e.type).label)} ${formatLength(Math.hypot(best.next.cx - e.cx, best.next.cy - e.cy), c.d.units)}`, score: 0, asks: !e.auto });
   }
   return { found, why: 'No free piece of wall was found near it in the same room. Move it yourself, or lay out electrical again.' };
 }
@@ -1510,7 +1510,7 @@ function elsewhere(c: Ctx): { found: Candidate[]; why?: string } {
     // near ones first, and none beside another that was tried
     const kept: typeof spots = [];
     for (const s of spots.sort((p, q) => p.far - q.far)) if (kept.length < 10 && kept.every((k) => Math.hypot(k.next.cx - s.next.cx, k.next.cy - s.next.cy) > 700)) kept.push(s);
-    for (const s of kept) found.push({ next: put(c.d, s.next), label: `Move the ${def.label.toLowerCase()} ${formatLength(s.far, c.d.units)} within ${room.name}`, score: s.far, asks: !e.auto });
+    for (const s of kept) found.push({ next: put(c.d, s.next), label: `Move the ${inText(def.label)} ${formatLength(s.far, c.d.units)} within ${room.name}`, score: s.far, asks: !e.auto });
   }
   const onWall = moveDevice(c);
   return { found: [...found, ...onWall.found], why: 'No other place in the same room avoids it. The run drawn is a scheme: the trades settle where it really goes.' };
@@ -1535,7 +1535,7 @@ function widerDoor(c: Ctx): { found: Candidate[]; why?: string } {
         const widthMm = Math.ceil(inch * 25.4);
         if (widthMm <= o.widthMm || clearThrough(o.type, widthMm) + 0.5 < need) continue;
         const wide = { ...o, widthMm };
-        const what = `Use a ${formatLength(widthMm, c.d.units)} ${OPENING_DEFS[o.type].label.toLowerCase()}`;
+        const what = `Use a ${formatLength(widthMm, c.d.units)} ${inText(OPENING_DEFS[o.type].label)}`;
         return slide({ ...c, d: put(c.d, wide), spots: new Map() }, wide, true).map((q) => ({ ...q, label: q.score < 1 || /^Slide the .* 0/.test(q.label) ? what : `${what}, and ${q.label[0]!.toLowerCase()}${q.label.slice(1)}`, asks: true }));
       }
       return [];
@@ -1554,7 +1554,7 @@ function addRamp(c: Ctx): { found: Candidate[]; why?: string } {
     const how = !b ? `a ramp ${say(a!.depthMm)} long` : `a ramp of two runs, ${say(b.depthMm)} and ${say(a!.depthMm)} long, ${a!.rot === b.rot ? 'one after the other,' : (a!.rot + 180) % 360 === b.rot ? 'side by side,' : 'with a turn,'}`;
     return {
       next: put(c.d, ...p.runs, ...p.landings),
-      label: `Put ${how} up to ${p.newLanding ? 'a new landing before' : 'the deck or porch before'} the ${OPENING_DEFS[p.door.o.type].label.toLowerCase()}${roomBehind(c, p.door.o.id)}`,
+      label: `Put ${how} up to ${p.newLanding ? 'a new landing before' : 'the deck or porch before'} the ${inText(OPENING_DEFS[p.door.o.type].label)}${roomBehind(c, p.door.o.id)}`,
       score: p.score,
       asks: true,
       affects: ['The ramp is not in the material list or the estimate; a new landing counts as a deck.', 'Its structure, handrails and surface are for its designer.'],
@@ -1575,7 +1575,7 @@ function longerRamp(c: Ctx): { found: Candidate[]; why?: string } {
 function lowered(c: Ctx): { found: Candidate[]; why?: string } {
   const es = c.x.ids.map((id) => c.d.entities[id]).filter((e): e is DeviceEntity => e?.kind === 'device' && !e.locked);
   if (!es.length) return { found: [] };
-  return { found: [{ next: put(c.d, ...es.map((e) => withinReach(c.d.access, e))), label: `Set ${es.length === 1 ? `the ${deviceDef(es[0]!.type).label.toLowerCase()}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
+  return { found: [{ next: put(c.d, ...es.map((e) => withinReach(c.d.access, e))), label: `Set ${es.length === 1 ? `the ${inText(deviceDef(es[0]!.type).label)}` : `${es.length} outlets and switches`} at a height within reach`, score: 0 }] };
 }
 
 const solvers = (): readonly (readonly [string, (c: Ctx) => Solved])[] => [
@@ -1655,7 +1655,7 @@ function meetingWalls(c: Ctx): { found: Candidate[]; why?: string } {
 }
 const appliance = (type: 'stove' | 'fridge' | 'sink') => (c: Ctx): { found: Candidate[]; why?: string } => ({
   found: chosen(missingAppliance(c.f, roomsOf(c), type).map((w) => ({ ...w, next: Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && e.circuit) ? laidOut(w.next, false) : w.next })), [type === 'sink' ? 'It needs water and a drain: the plumbing plan and the cost follow.' : 'It needs its outlet or connection: the electrical plan and the cost follow.']),
-  why: `No free wall of this kitchen has room for a ${FURNITURE_DEFS[type].label.toLowerCase()} and someone to stand at it.`,
+  why: `No free wall of this kitchen has room for a ${inText(FURNITURE_DEFS[type].label)} and someone to stand at it.`,
 });
 /** Out of reach on foot: a room without any way in gets a door; in one that has a way in, things are moved. */
 function reached(c: Ctx): Solved {
@@ -1694,7 +1694,7 @@ function closeOff(c: Ctx): { found: Candidate[]; why?: string } {
   const rooms = c.f.rooms.filter((r) => c.x.rooms.some((q) => q.key === r.room.key));
   const found = rooms.flatMap((r) => closedOff(c.f, r).map((w): Candidate => ({
     next: w.next,
-    label: `Put ${w.walls.length === 1 ? 'a wall with a door' : `${w.walls.length} walls with doors`} across ${r.name}: ${w.walls.map((q) => `a bedroom ${formatLength(q.depthMm - q.wall.thicknessMm / 2, c.d.units)} long for the ${FURNITURE_DEFS[q.bed.type].label.toLowerCase()}`).join(' and ')}`,
+    label: `Put ${w.walls.length === 1 ? 'a wall with a door' : `${w.walls.length} walls with doors`} across ${r.name}: ${w.walls.map((q) => `a bedroom ${formatLength(q.depthMm - q.wall.thicknessMm / 2, c.d.units)} long for the ${inText(FURNITURE_DEFS[q.bed.type].label)}`).join(' and ')}`,
     score: w.score,
     asks: true,
     affects: ['A bedroom needs a second way out in a fire: whether its window is large enough and opens far enough depends on the product.', 'The wall is an inner partition: no steel is cut and it carries nothing.'],
@@ -1741,7 +1741,7 @@ function addBasin(c: Ctx): { found: Candidate[]; why?: string } {
       for (const [i, s] of kept.entries()) {
         const auto = Object.values(c.d.entities).some((e) => e.kind === 'device' && e.auto && (HOLDS.has(e.type) || e.circuit));
         const next = put(c.d, s.e);
-        found.push({ next: auto ? laidOut(next, false) : next, label: `Add a ${FURNITURE_DEFS[type].label.toLowerCase()} in ${r.name}${i ? `, place ${i + 1}` : ''}`, score: n * 1e5 + s.far, asks: true, affects: ['It needs water and a drain: the plumbing plan and the cost follow.'] });
+        found.push({ next: auto ? laidOut(next, false) : next, label: `Add a ${inText(FURNITURE_DEFS[type].label)} in ${r.name}${i ? `, place ${i + 1}` : ''}`, score: n * 1e5 + s.far, asks: true, affects: ['It needs water and a drain: the plumbing plan and the cost follow.'] });
       }
     }
   }
@@ -1819,9 +1819,9 @@ function moreCounter(c: Ctx): { found: Candidate[]; why?: string } {
           const others = r.furniture.filter((e) => !moved.some((m) => m.id === e.id));
           const taken = others.map(furnitureRect);
           if (!whole(top) || !items.every((e) => place.allowed(e, taken)) || !works(items, others)) continue;
-          const names = moved.map((e) => FURNITURE_DEFS[e.type].label.toLowerCase());
+          const names = moved.map((e) => inText(FURNITURE_DEFS[e.type].label));
           const piped = moved.filter((e) => /^(sink|dishwasher|fridge)/.test(e.type)).length;
-          offer(items, `Add ${len} of counter beside the ${FURNITURE_DEFS[w.type].label.toLowerCase()} in ${r.name}`, n * 300 + moved.length * 50 + (w.type === 'stove' ? 0 : 20), [
+          offer(items, `Add ${len} of counter beside the ${inText(FURNITURE_DEFS[w.type].label)} in ${r.name}`, n * 300 + moved.length * 50 + (w.type === 'stove' ? 0 : 20), [
             ...(names.length ? [`Along the wall by as much: ${names.join(', ')}.`] : []),
             ...(piped ? ['Water, drains and outlets go where the appliances stand then.'] : []),
           ]);
@@ -1840,7 +1840,7 @@ function moreCounter(c: Ctx): { found: Candidate[]; why?: string } {
         if (kept.some((k) => Math.hypot(k.cx - e.cx, k.cy - e.cy) < 700)) continue;
         kept.push(e);
         const by = work.find((w) => dist(furnitureRect(w), furnitureRect(e)) === far)!;
-        offer([e], `Add ${len} of counter in ${r.name}, ${formatLength(far, c.d.units)} from the ${FURNITURE_DEFS[by.type].label.toLowerCase()}`, n * 300 + far, []);
+        offer([e], `Add ${len} of counter in ${r.name}, ${formatLength(far, c.d.units)} from the ${inText(FURNITURE_DEFS[by.type].label)}`, n * 300 + far, []);
       }
     }
   }

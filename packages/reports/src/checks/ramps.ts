@@ -4,7 +4,7 @@
  * measures from the 2010 ADA Standards, which a private house does not have to follow. The structure of a ramp,
  * its handrails, its surface and the fall of the ground along it are not looked at.
  */
-import { OUTDOOR_DEFS, type Design, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
+import { inText, OUTDOOR_DEFS, type Design, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
 import { across, ahead, back, edgeOf, entityRect, envelope, meet, midOf, rampRuns, type Dir, type RampRun, type Rect } from '@contain3r/geometry';
 import type { Facts, OpeningFacts } from './facts.js';
 
@@ -137,12 +137,12 @@ export function cutOffOutdoors(d: Design, f: Facts): OutdoorPlace[] {
     }
     for (const q of here) {
       level.push({ rect: q.rect, levelId: l.id, reached: reached.has(q) });
-      if (!reached.has(q)) out.push({ name: OUTDOOR_DEFS[q.e.type].label.toLowerCase(), levelId: l.id, ids: [q.e.id], why: 'no-door' });
+      if (!reached.has(q)) out.push({ name: inText(OUTDOOR_DEFS[q.e.type].label), levelId: l.id, ids: [q.e.id], why: 'no-door' });
     }
   }
   const rise = floorAboveGround(d);
   if (!base || rise === null || Math.abs(rise) <= RAMP.sillMm) return out;
-  if (!down.length) for (const e of Object.values(d.entities)) if (e.kind === 'outdoor' && e.type === 'patio' && e.levelId === base) out.push({ name: OUTDOOR_DEFS.patio.label.toLowerCase(), levelId: base, ids: [e.id], why: 'down' });
+  if (!down.length) for (const e of Object.values(d.entities)) if (e.kind === 'outdoor' && e.type === 'patio' && e.levelId === base) out.push({ name: inText(OUTDOOR_DEFS.patio.label), levelId: base, ids: [e.id], why: 'down' });
   for (const y of envelope(d, base).courtyards) {
     // a deck level with the floor and large enough to turn on is a way out into it
     const deck = level.some((q) => q.reached && q.levelId === base && y.rects.some((r) => Math.min(r.maxX, q.rect.maxX) - Math.max(r.minX, q.rect.minX) >= RAMP.landingMm && Math.min(r.maxY, q.rect.maxY) - Math.max(r.minY, q.rect.minY) >= RAMP.landingMm));

@@ -71,9 +71,9 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_STATE_NOTES,
   servedFloor,
 } from '@contain3r/engine';
-import { ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { inText, counted, ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
-import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
+import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, wrapMm, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
 import { designFacts } from './checks/facts.js';
 import { designHealth, healthSection } from './checks/health.js';
@@ -475,16 +475,16 @@ function summary(s: Snapshot, d: Design, state: ExportState, cost: PlanCost | nu
     const r = rooms(...uses);
     return r.length ? `${r.length}: ${r.map((x) => x.name).join(', ')}` : 'None found in the drawing';
   };
-  const left = cost ? cost.excluded.map((x) => x.label.toLowerCase()) : [];
+  const left = cost ? cost.excluded.map((x) => inText(x.label)) : [];
   return {
     heading: 'Summary',
     pageBreak: true,
     table: {
       columns: [col('a', 'Subject', 22), col('t', 'In this design', 100)],
       rows: [
-        ['Design', `${d.name}: ${s.containers.length} container${s.containers.length === 1 ? '' : 's'}, ${s.levels.filter((l) => l.grossMm2 > 0).length} floor(s)`],
+        ['Design', `${d.name}: ${s.containers.length} container${s.containers.length === 1 ? '' : 's'}, ${counted(s.levels.filter((l) => l.grossMm2 > 0).length, 'floor')}`],
         ['Kind of document', kind],
-        ...blockers.map((b) => [`Open: ${b.label.toLowerCase()}`, b.count > 1 ? `${b.count} points. First: ${b.first}` : b.first]),
+        ...blockers.map((b) => [`Open: ${inText(b.label)}`, b.count > 1 ? `${b.count} points. First: ${b.first}` : b.first]),
         ['Bedrooms', count('bedroom', 'guest')],
         ['Bathrooms', bathrooms(s)],
         ['Finished floor', area(s.total.finishedMm2)],
@@ -891,7 +891,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Conflicts between trades',
       pageBreak: true,
-      paragraphs: [CONFLICT_NOTICE, found.length ? `Found: ${byNature(found).map((x) => `${x.label.toLowerCase()} ${x.count}`).join(', ')}. An unverified route is a sketch to settle, not a clash of built parts.` : 'None of the tests found a conflict. What is not tested is listed below.'],
+      paragraphs: [CONFLICT_NOTICE, found.length ? `Found: ${byNature(found).map((x) => `${inText(x.label)} ${x.count}`).join(', ')}. An unverified route is a sketch to settle, not a clash of built parts.` : 'None of the tests found a conflict. What is not tested is listed below.'],
       ...(found.length ? { table: { columns: [col('i', 'No.', 11), col('k', 'Kind', 16), col('s', 'Weight', 12), col('l', 'Floor', 11), col('t', 'Found', 48), col('n', 'To find out', 28), col('f', 'Way out', 34), col('d', 'Sheets', 11)], rows: found.map((c) => [c.id, CLASH_NATURES[natureOf(c)], CONFLICT_SEVERITY[c.severity], levelName.get(c.levelId) ?? '', c.text, c.need, c.fix, c.sheets.join(', ')]) } } : {}),
     }, {
       heading: 'What was tested for conflicts',
@@ -956,7 +956,10 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       containers.filter((c) => c.levelId === levelId).flatMap((c) => {
         const r = containerRect(c);
         const m = P((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2);
-        return [text(m.x, m.y - 0.4, cNo.get(c.id)!, 3.2, 'middle', true), text(m.x, m.y + 3.6, containerLabel(c), 1.6)];
+        // a name wider than its container is written in more lines: the next container has its own
+        const [p, q] = [P(r.minX, r.minY), P(r.maxX, r.maxY)];
+        const lines = wrapMm(containerLabel(c), (Math.abs(q.x - p.x) - 1) / LETTERS, 1.6);
+        return [text(m.x, m.y - 0.4, cNo.get(c.id)!, 3.2, 'middle', true), ...lines.map((s, n) => text(m.x, m.y + 3.6 + n * 2.2, s, 1.6))];
       });
     // the container layout: the boxes and the walls removed between them, without the rooms
     const bare: Design = { ...d, entities: Object.fromEntries(Object.entries(d.entities).filter(([, e]) => e.kind === 'container' || e.kind === 'join')) };
@@ -1197,7 +1200,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         heading: 'Rooms heated and cooled',
         level: 2,
         paragraphs: ['A unit or grille serves the room it is in. A room with only a door between it and a served room is listed as not served: with the door closed it is neither heated nor cooled. A closed closet stays damp in a humid climate: a door that lets air through, or a grille, is for the contractor to choose.'],
-        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('s', 'State', 24), col('u', 'Served by', 24), col('a', 'Finished floor', 14)], rows: servedFloor(d).rooms.map(({ room, state }) => [at(room.room), room.name, AIR_STATE_LABELS[state], h.zones.find((z) => z.room.key === room.key)?.marks.join(', ') ?? (room.room.tag.air ? `No unit; decided: ${ROOM_AIR[room.room.tag.air].label.toLowerCase()}` : 'No unit of its own'), formatArea(room.usableMm2, d.units)]) },
+        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('s', 'State', 24), col('u', 'Served by', 24), col('a', 'Finished floor', 14)], rows: servedFloor(d).rooms.map(({ room, state }) => [at(room.room), room.name, AIR_STATE_LABELS[state], h.zones.find((z) => z.room.key === room.key)?.marks.join(', ') ?? (room.room.tag.air ? `No unit; decided: ${inText(ROOM_AIR[room.room.tag.air].label)}` : 'No unit of its own'), formatArea(room.usableMm2, d.units)]) },
       });
     if (h.ends.length)
       sections.push({
@@ -1429,7 +1432,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         rows: c.rooms.map((r) => {
           const n = new Map<string, number>();
           for (const x of r.things) n.set(x.label, (n.get(x.label) ?? 0) + 1);
-          return [`${r.room.mark} ${r.room.name}`, levelName.get(r.room.levelId) ?? '', len(r.heightMm), r.finish ?? 'Not chosen', [...n].map(([k, q]) => `${q} ${k.charAt(0).toLowerCase()}${k.slice(1)}`).join(', ') || '—'];
+          return [`${r.room.mark} ${r.room.name}`, levelName.get(r.room.levelId) ?? '', len(r.heightMm), r.finish ?? 'Not chosen', [...n].map(([k, q]) => counted(q, k)).join(', ') || '—'];
         }),
       },
     });
@@ -1480,7 +1483,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           const g = guard.get(c.name)!;
           const by = new Map<string, number>();
           for (const e of c.devices) by.set(deviceDef(e.type).label, (by.get(deviceDef(e.type).label) ?? 0) + 1);
-          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => `${q} ${k.toLowerCase()}`).join(', '), [...(g.ground.length ? [`ground fault: ${g.ground.map((p) => PROTECTION_PLACES[p]).join(', ')}`] : []), ...(g.arc ? ['arc fault: rooms'] : [])].join('; ') || '-', `about ${len(Math.round(c.cableMm / 304.8) * 304.8)}`];
+          return [n + 1, c.name, `${c.amps} A, ${c.poles === 2 ? '240 V' : '120 V'}`, c.cable, [...by].map(([k, q]) => counted(q, k)).join(', '), [...(g.ground.length ? [`ground fault: ${g.ground.map((p) => PROTECTION_PLACES[p]).join(', ')}`] : []), ...(g.arc ? ['arc fault: rooms'] : [])].join('; ') || '-', `about ${len(Math.round(c.cableMm / 304.8) * 304.8)}`];
         }),
       },
     });

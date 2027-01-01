@@ -6,7 +6,7 @@
  * measurements, and says beside them how they look against the unverified limit: a provisional screening that
  * shows where to look, never a result. Missing data is never a pass.
  */
-import { clearOf, isFixedUnit, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
+import { inText, clearOf, isFixedUnit, ENERGY_USES, energyUse, OPENING_DEFS, OUTDOOR_DEFS, formatArea, formatLength, FURNITURE_DEFS, levelHeightsMm, stairRisers, type Design, type OpeningEntity } from '@contain3r/model/v4';
 import { HABITABLE, designSnapshot } from '@contain3r/engine';
 import { containsPt } from '@contain3r/geometry';
 import fl8 from '../../../../data/rules/us-fl/fbc-residential/8th-2023.json';
@@ -162,7 +162,7 @@ function measures(f: Facts): Record<string, () => Measure[]> {
   const bedrooms = rooms.filter((r) => r.sleeps);
   const outside = (r: RoomFacts) => r.openings.filter((o) => o.outside && o.o.type !== 'cutout').map((o) => o.o);
   const all = Object.values(d.entities);
-  const name = (o: OpeningEntity) => OPENING_DEFS[o.type].label.toLowerCase();
+  const name = (o: OpeningEntity) => inText(OPENING_DEFS[o.type].label);
   const windows = (r: RoomFacts) => outside(r).filter((o) => OPENING_DEFS[o.type].kind === 'window' || o.sillMm < 50);
   const furniture = (type: RegExp) => rooms.flatMap((r) => r.furniture.filter((e) => type.test(e.type)).map((e) => ({ r, e })));
   const heights = levelHeightsMm(d);

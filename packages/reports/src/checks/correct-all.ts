@@ -5,7 +5,7 @@
  * The caller shows the steps, leaves out the ones not wanted, and applies the result as one edit.
  */
 import { CommandError, type Mutation } from '@contain3r/editor-core';
-import { MAX_CORRECTIONS, type CorrectionRecord, type Design, type Entity } from '@contain3r/model/v4';
+import { inText, MAX_CORRECTIONS, type CorrectionRecord, type Design, type Entity } from '@contain3r/model/v4';
 import { changesBetween, corrections, crowding, newProblems, type CorrectionOptions, type Miss, type Proposal } from './correct.js';
 import { countChanges, homeCounts, lockedChanges, stateOf } from './counts.js';
 import { designFacts } from './facts.js';
@@ -212,7 +212,7 @@ export function* correcting(d: Design, o: CorrectAllOptions = {}): Generator<str
     if (!p) {
       const asks = r.proposals.find((q) => q.asks && !excluded.some((e) => q.resolves.includes(e.id)));
       if (asks) offers.set(next.id, { finding: next, proposal: asks });
-      failed.set(next.id, r.reason ?? (r.proposals.some((q) => q.asks) ? `Needs your choice: ${r.proposals.find((q) => q.asks)!.label.toLowerCase()}.` : 'Correcting it would also change something you left out.'));
+      failed.set(next.id, r.reason ?? (r.proposals.some((q) => q.asks) ? `Needs your choice: ${inText(r.proposals.find((q) => q.asks)!.label)}.` : 'Correcting it would also change something you left out.'));
       if (WALLS_FIRST.has(next.rule)) yield* together(next);
       continue;
     }

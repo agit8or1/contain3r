@@ -14,7 +14,7 @@
  * Memoised on the design object: the store replaces the object on every change, so a changed design
  * is always measured again and an unchanged one never twice.
  */
-import {
+import { inText,
   CONTAINER_SPECS,
   OPENING_DEFS,
   OUTDOOR_DEFS,
@@ -681,7 +681,7 @@ function measure(d: Design): Snapshot {
     const whole = a?.kind === 'container' && b?.kind === 'container' ? sharedFace(containerRect(a), containerRect(b)) : null;
     const drawn = e.kind === 'opening' ? { widthMm: e.widthMm, heightMm: e.heightMm } : e.kind === 'join' && e.removal ? { widthMm: e.removal.widthMm, heightMm: e.removal.headMm - e.removal.sillMm } : { widthMm: whole ? whole.to - whole.from : main.to - main.from, heightMm: main.h1 - main.h0 };
     const both = { widthMm: Math.min(...c.pieces.map((p) => p.rect.to)) - Math.max(...c.pieces.map((p) => p.rect.from)), heightMm: Math.min(...c.pieces.map((p) => p.rect.h1)) - Math.max(...c.pieces.map((p) => p.rect.h0)) };
-    const label = e.kind === 'join' ? `Wall removed between ${cMark.get(e.a)} and ${cMark.get(e.b)}` : `${oMark.get(c.ownerId)}, ${OPENING_DEFS[(e as OpeningEntity).type].label.toLowerCase()} in ${cMark.get((e as { hostId: string }).hostId)}`;
+    const label = e.kind === 'join' ? `Wall removed between ${cMark.get(e.a)} and ${cMark.get(e.b)}` : `${oMark.get(c.ownerId)}, ${inText(OPENING_DEFS[(e as OpeningEntity).type].label)} in ${cMark.get((e as { hostId: string }).hostId)}`;
     return {
       id: c.ownerId,
       mark: sMark.get(c.ownerId)!,

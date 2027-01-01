@@ -1,7 +1,7 @@
 /** The kinds of foundation side by side for this home and site (directive R1 2026-12-27, phase 13). */
 import { useMemo } from 'react';
 import { chooseFoundation } from '@contain3r/editor-core';
-import { CONDITIONS, type FoundationSystem } from '@contain3r/model/v4';
+import { inText, CONDITIONS, type FoundationSystem } from '@contain3r/model/v4';
 import { FOUNDATION_OPTIONS_NOTICE, foundationOptions, type FoundationPoint } from '@contain3r/reports';
 import { goToSection } from './goto';
 import { useEditor, useStore } from './hooks';
@@ -20,7 +20,7 @@ export function FoundationsContent() {
       <p className="note">{FOUNDATION_OPTIONS_NOTICE}</p>
       {all.missing.length > 0 && (
         <p id="foundations-missing">
-          Not entered yet, and it decides: {all.missing.map((id) => CONDITIONS[id].label.toLowerCase()).join(', ')}.{' '}
+          Not entered yet, and it decides: {all.missing.map((id) => inText(CONDITIONS[id].label)).join(', ')}.{' '}
           <button className="btn small" id="foundations-site" onClick={() => goToSection(ed, 'qty', 'site-conditions')}>
             Enter site conditions
           </button>

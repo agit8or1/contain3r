@@ -7,7 +7,7 @@
  * undo step.
  */
 import { useMemo, useState } from 'react';
-import {
+import { counted,
   COAT_LABELS,
   COAT_PRODUCTS,
   EXPOSURES,
@@ -186,11 +186,11 @@ export function WeatherproofingSection() {
     );
 
   const measured = (k: JointKind): string => {
-    if (k === 'window') return `${survey.windows.length} window(s)`;
-    if (k === 'door') return `${survey.doors.length} door(s)`;
+    if (k === 'window') return `${counted(survey.windows.length, 'window')}`;
+    if (k === 'door') return `${counted(survey.doors.length, 'door')}`;
     if (k === 'movement') return wp.joints.movement?.lengthFt ? `${wp.joints.movement.lengthFt} ft entered` : 'entered';
     const t = survey.joints.total[k];
-    return k === 'exterior-corner' ? `${t.runs} corner(s)` : `${formatLength(t.lengthMm, u)}${t.runs ? ` · ${t.runs} run(s)` : ''}`;
+    return k === 'exterior-corner' ? `${counted(t.runs, 'corner')}` : `${formatLength(t.lengthMm, u)}${t.runs ? ` · ${counted(t.runs, 'run')}` : ''}`;
   };
 
   return (
@@ -508,7 +508,7 @@ function ProtectionSection({ wp, survey, run, units }: { wp: WeatherproofingDesi
     'exterior-walls': formatArea(survey.wallsMm2, units),
     roof: formatArea(survey.roofMm2, units),
     underbody: formatArea(survey.underbodyMm2, units),
-    'cut-edges': `${survey.cuts} cut(s)`,
+    'cut-edges': `${counted(survey.cuts, 'cut')}`,
   };
   return (
     <>

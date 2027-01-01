@@ -1,4 +1,5 @@
 /** From idea to build plans (directive R2 2026-12-27, phase 35): the steps, where the design stands, and the way to each. */
+import { inText } from '@contain3r/model/v4';
 import { lastPlansOf } from '../lastPlans';
 import { READERS, STEPS, STEP_STATES, isReader, nextStep, stepsOf, type Reader, type StepId, type StepState } from '../steps';
 import { checkState, openDesignCheck } from './DesignCheckContent';
@@ -48,7 +49,7 @@ export function StepsContent() {
       </label>
       {s.trialBase !== null && <p className="note">You are trying changes: this is about the design without them.</p>}
       <p role="status" id="steps-status">
-        {done} of {steps.length} done. {next ? `Next: ${STEPS[next.id].label.toLowerCase()}.` : 'Nothing is open on this list.'}
+        {done} of {steps.length} done. {next ? `Next: ${inText(STEPS[next.id].label)}.` : 'Nothing is open on this list.'}
       </p>
       <ol className="steps">
         {steps.map((x) => (
