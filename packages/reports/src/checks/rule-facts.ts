@@ -70,6 +70,7 @@ const OF_RULE: Readonly<Record<string, Partial<RuleFacts>>> = {
   'weather.deck-at-wall': { applies: 'Open decks beside a container on the same floor.', needs: 'The decks, the roofs over them and the containers.' },
   'weather.courtyard-drainage': { applies: 'Designs that enclose a courtyard.' },
   'weather.courtyard-details': { applies: 'Designs that enclose a courtyard whose drainage is planned.', needs: 'The surface, step, fall, drains, overflow and cleaning opening entered under Weatherproofing, and where the water goes.' },
+  'plumbing.hot-wait': { applies: 'Designs with a water heater.', needs: 'The heater and the fixtures as placed.' },
   'site.lot': { applies: 'Designs with a lot entered.', needs: 'The corners of the lot and its limits, as entered.' },
   'site.open': { needs: 'Nothing: it lists what was not entered.' },
 };

@@ -65,6 +65,10 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   type StockResult,
   SERVICE_POINT_LABELS,
   servicePoints,
+  hotWaits,
+  ventGroups,
+  FLOW_GPM,
+  WAIT_GAL,
   wiringRuns,
   AIR_STATES,
   AIR_STATE_LABELS,
@@ -1627,6 +1631,28 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         table: {
           columns: [col('f', 'Drain', 18), col('c', 'Also takes the water of', 20), col('l', 'Floor', 14), col('z', 'Usual size', 12), col('s', 'Length', 14), col('a', 'Below the frame at the fixture', 22), col('b', 'Below the frame where it joins', 22)],
           rows: [...falls].sort((a, b) => (a.fixture ?? '').localeCompare(b.fixture ?? '', 'en', { numeric: true })).map((r) => [drainName(r), r.carries?.join(', ') ?? 'none', levelName.get(r.levelId) ?? '', inches(r.sizeIn), len(r.pts.slice(1).reduce((u, q, n) => u + Math.abs(q.x - r.pts[n]!.x) + Math.abs(q.y - r.pts[n]!.y), 0)), len(r.belowMm!.to), len(r.belowMm!.from)]),
+        },
+      });
+    const waits = hotWaits(w);
+    if (waits.length)
+      sections.push({
+        heading: 'How long hot water takes',
+        level: 2,
+        paragraphs: [`What stands in the pipe runs off cold first. From the heater along the hot runs as drawn, in plastic tube of the usual size, at the largest flow a new faucet or shower head may have by federal law (${FLOW_GPM.faucet} and ${FLOW_GPM.shower} gallons a minute): with a smaller one it takes longer. Homes with the WaterSense label keep it to ${WAIT_GAL} gallon. ${waits.some((x) => x.gallons > WAIT_GAL) ? 'For those above it: a heater nearer to them, a second small one, or a pump that moves the water round when asked, which needs power.' : 'All of them keep to that.'}`],
+        table: {
+          columns: [col('m', 'Mark', 7), col('f', 'Fixture', 28), col('l', 'Pipe from the heater', 18), col('g', 'Cold water first', 16), col('s', 'At least', 14), col('k', 'Within WaterSense', 16)],
+          rows: waits.map((x) => [x.fixture.mark, x.fixture.label, len(x.lengthMm), `${x.gallons.toFixed(2)} gal`, `${Math.round(x.seconds)} seconds`, x.gallons > WAIT_GAL ? 'No' : 'Yes']),
+        },
+      });
+    const vents = ventGroups(d, w);
+    if (vents.length)
+      sections.push({
+        heading: 'How the traps could share vents',
+        level: 2,
+        paragraphs: [`Every trap needs air behind it. Grouped by the distance from a trap to its vent in the International Plumbing Code (5 ft for a 1 1/4 in trap, 6 for 1 1/2, 8 for 2, 12 for 3; the Uniform Plumbing Code allows much less, and then there are more groups), one vent in each of these ${vents.length === 1 ? 'places' : `${vents.length} places`} could serve them. Each goes up through the roof unless they are joined below it: a hole in a steel roof needs its own flashing. Sizes, heights of the joints and what else the code allows are the plumber’s; nothing of this is in the pipe lengths or the estimate.`],
+        table: {
+          columns: [col('m', 'Vent', 7), col('l', 'Floor', 14), col('a', 'Near', 10), col('f', 'Serves', 44), col('h', 'Up to above the roof', 18)],
+          rows: vents.map((v) => [v.mark, levelName.get(v.levelId) ?? '', v.fixtures.find((f) => f.at === v.at)?.mark ?? '', v.fixtures.map((f) => `${f.mark} ${f.label}`).join(', '), len(v.riseMm)]),
         },
       });
     const crossings = pipeCrossings(w);

@@ -68,7 +68,7 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Places that need backing, without a design for it | 36 | 36 | 36 | 36 | 36 |
 | Conflicts found between trades | 3 | 2 (−1) | 2 (−1) | 2 (−1) | 2 (−1) |
 | Heating and cooling units indoors | 7 | 7 | 7 | 7 | 7 |
-| Pipe, as drawn | 436 ft | 436 ft | 436 ft | 436 ft | 436 ft |
+| Pipe, as drawn | 436 ft | 435 ft (−0 ft) | 435 ft (−0 ft) | 435 ft (−0 ft) | 435 ft (−0 ft) |
 | Cable, as drawn | 3,700 ft | 3,757 ft (+57 ft) | 3,788 ft (+89 ft) | 3,788 ft (+89 ft) | 3,683 ft (−17 ft) |
 
 ## Estimated cost

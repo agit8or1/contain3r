@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 55 | 29 |
-| verification | 56 | 3 | 26 |
+| testing | 1 | 54 | 30 |
+| verification | 55 | 3 | 27 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -53,7 +53,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 38 | Delivery and crane planning | partial | done | partial |
 | 39 | Foundation intelligence | partial | done | done |
 | 40 | Foundation and plumbing coordination | partial | done | done |
-| 41 | Plumbing system overhaul | partial | partial | open |
+| 41 | Plumbing system overhaul | partial | done | done |
 | 42 | Electrical system overhaul | partial | partial | open |
 | 43 | Low-voltage and smart home options | partial | partial | open |
 | 44 | HVAC system optimization | partial | partial | open |
@@ -381,10 +381,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 41 Plumbing system overhaul
 
-- There: see section 51 of the R3 checklist: see section 13 of the directive of 2026-12-31 (plumbing generation)
-- Missing, and remaining limits: vent routing, supply-pipe elevations, crossmember geometry, reserved access panels (needed ones listed, "None is drawn"), resolution of the three access problems not evidenced
-- Files: none yet
-- Tests: none yet
+- There: cold, hot and drain runs with lengths, sizes, fittings and valves, routes that stay inside and pass the supports, riser diagrams, cleanouts, shut-offs, main inlet; hot water waiting time for each basin and shower against the WaterSense limit; traps grouped for shared vents by the distances of the International Plumbing Code; sewer or septic heights; notices that it is schematic
+- Missing, and remaining limits: vent pipes drawn and priced; hose bibs, filtration, recirculation and rainwater as choices; heights of supply pipes; access panels drawn
+- Files: `packages/engine/src/plumbing.ts`, `packages/engine/src/plumbing-more.ts`, `packages/engine/src/service-points.ts`, `packages/reports/src/buildplans.ts`
+- Tests: `packages/engine/test/plumbing-more.test.ts`
 
 ## 42 Electrical system overhaul
 

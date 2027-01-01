@@ -150,7 +150,8 @@ export function plumbingPlan(d: Design): PlumbingPlan {
  * one way first would otherwise give a home that was turned other lengths and other heights under its drains.
  */
 function facingAny(d: Design, parts: readonly Entity[]): PlumbingPlan {
-  const first = parts.find((e) => e.kind === 'container' && e.levelId === d.levels[0]?.id);
+  // by its name, not by its place in the file: the same home gives the same pipes
+  const first = parts.filter((e) => e.kind === 'container' && e.levelId === d.levels[0]?.id).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))[0];
   const quarters = first?.kind === 'container' ? first.rot / 90 : 0;
   if (!quarters) return planned(d);
   const spin = (p: Pt, n: number): Pt => { for (let i = 0; i < n; i++) p = { x: 0 - p.y, y: p.x }; return p; };
