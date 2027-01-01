@@ -45,6 +45,7 @@ import { parseRoomRelations } from './room-relations.js';
 import { parseSteelLimits } from './steel-limits.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
+import { parseProperty } from './property.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
 import { ROOM_SORTS, SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, isRoomSort, type Design, type Entity, type Level } from './types.js';
@@ -748,6 +749,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (roofing) design.roofing = roofing;
   if (foundation) design.foundation = foundation;
   if (Object.keys(conditions).length) design.conditions = conditions;
+  if (root.property !== undefined) {
+    const p = parseProperty(root.property);
+    if (p.ok) design.property = p.value;
+    else warn('property', `removed: ${p.error}`);
+  }
   if (root.corrections !== undefined) {
     const kept = Array.isArray(root.corrections) ? root.corrections.flatMap((c) => parseCorrection(c) ?? []) : [];
     if (!Array.isArray(root.corrections) || kept.length !== root.corrections.length) warn('corrections', 'entries that could not be read were removed');

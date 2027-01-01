@@ -63,7 +63,7 @@ export const SCOPE_RULES: Readonly<Record<CostScope, ScopeRule>> = {
   containers: { stage: 'delivered', group: 'containers', rows: /^container\./, gaps: /^(Containers without a rate|Price of the kind of container chosen)$/, otherwise: ['no', 'there is no container in the design'] },
   readying: { stage: 'delivered', group: 'containers', rows: /^prep\./, gaps: /^(Checking, cleaning and rust|Making the containers ready)/, otherwise: ['no', 'nothing is left to do on them by the figures entered'] },
   delivery: { stage: 'placed', group: 'base', rows: /^plan\.delivery$/, otherwise: ['no', 'in the price of the containers by the figures entered'] },
-  crane: { stage: 'placed', group: 'base', rows: /^plan\.crane$/, otherwise: ['open', 'a crane firm offers it'] },
+  crane: { stage: 'placed', group: 'base', rows: /^plan\.crane$/, gaps: /^Setting the containers without a crane$/, otherwise: ['open', 'a crane firm offers it'] },
   fabrication: { stage: 'structure', group: 'steel', rows: /^(plan\.(cut\w+|wallRemoved)|steel\.(?!join|coat|inspect)\w+)$/, gaps: /^(Holding the steel up|Steel worked out|Steel work without)/, otherwise: ['no', 'nothing is cut'] },
   reinforcement: { stage: 'structure', group: 'steel', rows: /^plan\.sumSteel$/, gaps: /^Extra steel/, otherwise: ['ask', 'the engineer says'] },
   connections: { stage: 'structure', group: 'steel', rows: /^steel\.join$/, gaps: /^Joining and sealing/, otherwise: ['no', 'no containers touch'] },

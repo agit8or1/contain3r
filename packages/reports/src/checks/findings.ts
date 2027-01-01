@@ -7,7 +7,7 @@
 import { intentGaps } from './intent.js';
 import { inText, CONDITIONS, FIRST_CONDITIONS, FURNITURE_DEFS, conditionProblems, containerLabel, formatLength, type Design, type FurnitureEntity } from '@contain3r/model/v4';
 import { entityRect, type Pt, type Rect } from '@contain3r/geometry';
-import { steelLimitBreaks, designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
+import { propertyCheck, steelLimitBreaks, designSnapshot, equipment, plumbingPlan, type TakeoffV2 } from '@contain3r/engine';
 import { READ_LABELS, editionFor, reviewOf, type CodeRule, type RulePack, type RuleReviews } from './code.js';
 import { conflicts, type RunPath } from './conflicts.js';
 import { rootCauses } from './rule-facts.js';
@@ -343,6 +343,7 @@ export const FINDING_RULES: Readonly<Record<string, RuleInfo>> = {
   'trades.pocket-door-and-crossing-wall': { category: 'trades', correction: 'redesign', why: 'A screw that reaches the leaf scratches it or stops the door.' },
   'trades.panel-and-furniture': { category: 'trades', correction: 'auto', why: 'An electrician has to be able to stand at the panel.' },
   'site.open': { category: 'foundation', correction: 'information', action: SITE, why: 'The foundation, the tie-downs and the connections for water, drains and power are designed from these. Until they are known, everything drawn for them is an assumption.' },
+  'site.lot': { category: 'foundation', correction: 'redesign', action: SITE, why: 'A home that stands outside its limits gets no permit there, and moving it later costs the foundation.' },
   'site.heights': { category: 'foundation', correction: 'information', action: SITE, why: 'A floor below the ground or below flood water gets wet, and drains may not leave by their own fall.' },
   'structure.foundation.none': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation decides heights, tie-downs and a large part of the cost.' },
   'structure.foundation.warning': { category: 'foundation', correction: 'information', action: FOUNDATION, why: 'The foundation entered does not fit the containers.' },
@@ -510,6 +511,7 @@ export function findings(d: Design, o: FindingOptions = {}): Finding[] {
   for (const x of steelLimitBreaks(d)) add({ rule: 'structure.limits', severity: 'warning', area: 'Steel cut away', text: `${x.text} The limit is from: ${d.steelLimits!.source}.`, ids: [x.containerId, ...x.ids], key: `${x.limit}-${x.text}` });
   // what the measuring itself finds, after the checks that may have named it already
   for (const x of geometryRemarks(snap, out.values())) add(x);
+  for (const [n, text] of (propertyCheck(d)?.problems ?? []).entries()) add({ rule: 'site.lot', severity: 'warning', area: 'Building site', text, key: `${n}` });
   if (o.takeoff && f.rooms.length) {
     const open = FIRST_CONDITIONS.filter((id) => id !== 'facingDeg' && !d.conditions?.[id]);
     if (open.length) add({ rule: 'site.open', severity: 'missing', area: 'Building site', text: `Not entered for the building site: ${open.map((id) => inText(CONDITIONS[id].label)).join(', ')}.` });

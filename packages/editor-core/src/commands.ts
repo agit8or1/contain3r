@@ -47,6 +47,8 @@ import { inText,
   foundationDesignSchema,
   foundationProblem,
   parseCondition,
+  parseProperty,
+  type Property,
   MAX_NEED, NEEDS, isNumberNeed, type Need, type NeedKey,
   CONDITIONS, ENERGIES, ENERGY_FIGURES, ENERGY_USES, energyFigureOk, type Energy, type EnergyFigure, type EnergyUse,
   weatherproofingDesignSchema,
@@ -2709,6 +2711,18 @@ export function setCondition(id: ConditionId, c: Condition | null): Mutation {
       const p = parseCondition(id, c);
       if (!p.ok) throw new CommandError(`${CONDITIONS[id]?.label ?? id}: ${p.error}`);
       (d.conditions ??= {})[id] = p.value;
+    },
+  };
+}
+/** The lot as a whole: drawn, read from a survey, or taken out with null. */
+export function setProperty(p: Property | null): Mutation {
+  return {
+    label: p ? 'Lot and site plan' : 'Lot removed',
+    recipe: (d) => {
+      if (!p) return void delete d.property;
+      const r = parseProperty(p);
+      if (!r.ok) throw new CommandError(`The lot: ${r.error}`);
+      d.property = r.value;
     },
   };
 }

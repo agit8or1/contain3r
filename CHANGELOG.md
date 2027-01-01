@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Lot and site plan: the lot drawn or read from a survey, setbacks, what stands there, the ground inside every limit, places where the home fits, a site plan sheet, and the reach from a place for the crane.
+- Setting the containers: crane or another way, visits and loads as offered, in the place of one visit and one load for each container.
 - Courtyard: parts with another surface, outlet height and pipe length, pump, rainfall with its source and the gallons a minute it brings, and published prices for surfaces, drains and pipe.
 - One supplier or several: the approved products bought in other ways, with delivery and tax, and approved together in one step.
 - Containers or a framed shell of the same size: both by published averages, and container by container where little of the steel is left.

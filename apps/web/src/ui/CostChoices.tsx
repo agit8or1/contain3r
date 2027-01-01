@@ -1,11 +1,29 @@
 /** How the estimate is made, and the prices that may have the same work in them: chosen here, kept with the design, undone like any other change. */
 import { useMemo } from 'react';
-import { BUILD_WAYS, FINISH_LEVELS, SHOP_FIELDS, SHOP_FIELD_IDS, STEEL_METHODS, INTERIOR_METHODS, WORK_TRADES, WORK_TRADE_IDS, type BuildWay, type FinishLevel, type InteriorMethod, type LaborTrade, type SteelMethod } from '@contain3r/model/v4';
+import { PLACING_WAYS, type Placing, type PlacingWay, BUILD_WAYS, FINISH_LEVELS, SHOP_FIELDS, SHOP_FIELD_IDS, STEEL_METHODS, INTERIOR_METHODS, WORK_TRADES, WORK_TRADE_IDS, type BuildWay, type FinishLevel, type InteriorMethod, type LaborTrade, type SteelMethod } from '@contain3r/model/v4';
 import { PACE, SHOP_PUBLISHED, WAGES, laborOf, planCost, steelWork } from '@contain3r/reports';
 import { setCosting } from '@contain3r/editor-core';
 import { useEditor, useStore } from './hooks';
 
 const usd = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
+
+/** how the containers are set down, in how many visits and loads */
+function PlacingChoice() {
+  const ed = useEditor();
+  const doc = useStore().doc;
+  const p = doc.costing?.placing ?? {};
+  const boxes = Object.values(doc.entities).filter((e) => e.kind === 'container').length;
+  const save = (o: Placing) => { const x = { ...p, ...o }; for (const k of Object.keys(x) as (keyof Placing)[]) if (x[k] === undefined) delete x[k]; ed.run(setCosting({ placing: x }, 'Change how the containers are set')); };
+  const whole = (v: string) => (Number(v) >= 1 ? Math.round(Number(v)) : undefined);
+  return (
+    <div id="cost-placing">
+      <label>Setting the containers <select aria-label="Setting the containers" value={p.way ?? 'crane'} onChange={(e) => save({ way: e.target.value as PlacingWay })}>{Object.entries(PLACING_WAYS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>{' '}
+      <label>Visits <input type="number" aria-label="Visits of the crane" min={1} max={100} style={{ width: 60 }} key={`v${p.visits ?? ''}`} defaultValue={p.visits ?? ''} placeholder="1" onBlur={(e) => whole(e.target.value) !== p.visits && save({ visits: whole(e.target.value) })} /></label>{' '}
+      <label>Loads charged <input type="number" aria-label="Loads charged" min={1} max={500} style={{ width: 60 }} key={`l${p.loads ?? ''}`} defaultValue={p.loads ?? ''} placeholder={String(boxes)} onBlur={(e) => whole(e.target.value) !== p.loads && save({ loads: whole(e.target.value) })} /></label>
+      <p className="fine">Without an entry one visit of the crane and one load for every container are counted. {boxes > 1 ? `Whether one visit is enough for ${boxes} containers, and whether the hauler takes less for several, is for them to say: enter what they offer.` : ''}</p>
+    </div>
+  );
+}
 
 export function CostChoices() {
   const ed = useEditor();
@@ -68,6 +86,7 @@ export function CostChoices() {
         </p>
       )}
       <LaborHours />
+      <PlacingChoice />
       <label style={{ display: 'block', margin: '6px 0' }}>
         Steel{' '}
         <select id="cost-steel" value={now.steel ?? 'opening'} onChange={(e) => ed.run(setCosting({ steel: e.target.value as SteelMethod }, 'Change how the steel is counted'))}>

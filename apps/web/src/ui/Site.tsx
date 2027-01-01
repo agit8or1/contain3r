@@ -81,6 +81,7 @@ export function SiteSection() {
           {err}
         </div>
       )}
+      <button className="btn small" id="btn-property" onClick={() => ed.setUi({ modal: 'property' })}>{doc.property ? 'Lot and site plan' : 'Draw the lot'}</button>
       {problems.map((p) => (
         <div className="note warn" key={p}>
           {p}

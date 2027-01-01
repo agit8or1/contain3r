@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 59 | 25 |
-| verification | 60 | 2 | 23 |
+| testing | 1 | 57 | 27 |
+| verification | 58 | 3 | 24 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -49,8 +49,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 34 | Roof geometry and quantity corrections | partial | done | done |
 | 35 | Roof cost and lifecycle comparison | partial | partial | open |
 | 36 | Courtyard design and drainage | partial | done | partial |
-| 37 | Site and property model | partial | partial | open |
-| 38 | Delivery and crane planning | partial | partial | open |
+| 37 | Site and property model | partial | done | done |
+| 38 | Delivery and crane planning | partial | done | partial |
 | 39 | Foundation intelligence | partial | partial | open |
 | 40 | Foundation and plumbing coordination | partial | partial | open |
 | 41 | Plumbing system overhaul | partial | partial | open |
@@ -353,17 +353,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 37 Site and property model
 
-- There: see section 12 of the R3 checklist: see section 47 of the directive of 2026-12-31 (property and site designer); see section 48 of the directive of 2026-12-31 (site orientation)
-- Missing, and remaining limits: address/parcel, boundary polygon, drawn setbacks, existing structures, trees, wells, elevation points; buildable-area polygon; placement evaluation (readiness.ts itself lists the site plan as missing); side-by-side orientation comparison with figures; heat gain; views, noise, driveway, utility distance, trees, solar and expansion scoring
-- Files: none yet
-- Tests: none yet
+- There: lot of any shape drawn by clicks or read from points or the calls of a deed with its closing error, kinds of sides, setbacks, cover and height, buildings, trees, easements, septic, well, protected ground, flood area, driveway, utilities, crane, truck and staging places and ground heights, each with its source; ground inside every limit; places where the home fits in four directions; a site plan sheet; what nobody has confirmed
+- Missing, and remaining limits: curved sides; import of a survey drawing (DXF, GeoJSON); areas other than boxes that lie north and south; contours; views, noise and sun as a score of each place
+- Files: `packages/model/src/v4/property.ts`, `packages/engine/src/property.ts`, `packages/reports/src/propertysheet.ts`, `apps/web/src/ui/PropertyContent.tsx`
+- Tests: `packages/engine/test/property.test.ts`, `packages/reports/test/property.test.ts`, `tests/e2e/property.spec.ts`
 
 ## 38 Delivery and crane planning
 
-- There: see section 13 of the R3 checklist: see section 42 of the directive of 2026-12-31 (transportation feasibility); see section 43 of the directive of 2026-12-31 (crane and placement planning)
-- Missing, and remaining limits: vehicle model, distance, driveway geometry, turning space, slope/ground/tree/utility checks, staging, delivery order, route drawing, permit and escort costs; modelled placement order, setup areas, obstacles, restricted zones, reach drawing, sequence conflict evaluation, separate mobilization in the plan estimate, visits other than one
-- Files: none yet
-- Tests: none yet
+- There: ways to set the containers, visits and loads as offered, distance from the depot, widths and heights on the way in, places for crane, truck and staging on the site plan, reach to every container with an order, farthest first and floor by floor, and what it passes over; courtyard work before it is closed
+- Missing, and remaining limits: route of the truck with its turning space; prices for a tilt-bed, side-loader, forklift, standby and escorts; time of the set-up
+- Files: `packages/engine/src/property.ts`, `packages/model/src/v4/costing.ts`, `packages/reports/src/costs.ts`, `packages/reports/src/checks/feasibility.ts`, `apps/web/src/ui/CostChoices.tsx`
+- Tests: `packages/engine/test/property.test.ts`, `packages/reports/test/property.test.ts`
 
 ## 39 Foundation intelligence
 

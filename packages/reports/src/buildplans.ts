@@ -71,7 +71,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_STATE_NOTES,
   servedFloor,
 } from '@contain3r/engine';
-import { inText, counted, ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { lotArea, inText, counted, ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, wrapMm, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -84,6 +84,7 @@ import { lightSection } from './checks/surroundings.js';
 import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
+import { PROPERTY_NOTICE, propertyPart, propertySections } from './propertysheet.js';
 import { ROOF_NOTICE, roofPart, roofSection, roofJointSection, courtyardSection } from './roofsheet.js';
 import { CUT, INK, STEEL, box, floorOf, line, text } from './sheetparts.js';
 import { checkSections, type PlanChecks } from './checks/sections.js';
@@ -513,7 +514,7 @@ function airRows(d: Design, levels: readonly string[], area: (mm2: number) => st
 }
 /** How much of the lot the building covers: only with the size of the lot entered. */
 function coverageRow(s: Snapshot, d: Design, floors: number): string[] {
-  const lot = Number(d.conditions?.lotSf?.value ?? 0) * 92903.04;
+  const lot = d.property ? lotArea(d.property.corners) : Number(d.conditions?.lotSf?.value ?? 0) * 92903.04;
   return ['Site coverage', lot ? `Ground the building covers, of the ${formatArea(lot, d.units)} of the lot as entered; what else counts is a local rule` : 'The lot size is not entered (Site and ground)', ...(floors > 1 ? Array.from({ length: floors }, () => '') : []), lot ? `${((100 * s.total.groundMm2) / lot).toFixed(1)} %` : 'Not known'];
 }
 /** Areas, container sizes and what the consistency check of the geometry found. */
@@ -923,6 +924,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       figures: views.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
     });
   if (parts.has('plans')) {
+    const lotPart = propertyPart(d);
     // fixtures have the marks of the plumbing plan behind their names, where that plan is in the set
     const fixtureMarks = parts.has('plumbing') ? new Map((water ??= plumbingPlan(d)).fixtures.map((f) => [f.id, f.mark])) : null;
     /** what the lines and marks of the floor plan are, those that are on it */
@@ -986,10 +988,12 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       figures: [
         // what stands round the home is on a sheet of its own, so that it does not make the plans smaller
         ...(es.some(isSite) ? [figure('site', compose({ parts: [planOf(d.levels[0]!.id, { site: true, openingDims: false, extents: designExtents(onFloor(d.levels[0]!.id)), furniture: 'none' })], readable: Infinity, papers: [wide], number: () => 'A-001', title: () => `Site plan, conceptual — ${d.levels[0]!.name}`, foot: northFoot() }).sheets[0]!)] : []),
+        ...(lotPart ? [figure('property', compose({ parts: [lotPart], readable: Infinity, papers: [wide], notice: PROPERTY_NOTICE, number: () => 'A-002', title: () => 'Site plan' }).sheets[0]!)] : []),
         ...floors('plan', 'A', levels, 'Floor plan', (l) => ({ key: planKey(l), labels: labels, clear: 4, overlay: tags(l.id), ...(fixtureMarks ? { pieceMark: (id: string) => fixtureMarks.get(id) } : {}), ...(parts.has('elevations') ? { outside: (P: (x: number, y: number) => Pt, b: Rect) => sectionLines(onFloor(l.id), P, b, sectionCuts(d)) } : {}) }), { enlarged: 'Enlarged floor plan' }),
         ...figuresOf('layout', layouts),
       ],
     });
+    sections.push(...propertySections(d, len));
     sections.push(...measured(snap, d, len));
   }
   if (parts.has('foundation') && containers.length) foundation();

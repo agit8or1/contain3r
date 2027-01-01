@@ -281,7 +281,7 @@ export function readiness(i: ReadinessInput): Readiness {
   /* drawings: what a full set holds, and whether this design can fill it */
   const draw = (label: string, ok: boolean, open: string, more: Partial<Need> = {}) => say('drawings', ok, `${label}: drawn.`, 'missing', `${label}: ${open}`, more);
   draw('Floor plans, elevations, sections and schedules', true, '');
-  draw('Site plan', false, 'the shape of the lot is not in the design.');
+  draw('Site plan', !!d.property, 'the shape of the lot is not in the design.', { where: 'site-conditions' });
   draw('Foundation plan', sp.basis !== 'assumed', 'drawn from assumed supports only.', { where: 'foundation' });
   draw('Structural details', snap.structural.every((x) => x.engineering === 'documented'), 'they come from the engineer.', { where: 'structure' });
   draw('Roof plan', !!d.roofing, 'drawn from the factory roofs only: no slope or drainage is entered.', { where: 'roofing' });

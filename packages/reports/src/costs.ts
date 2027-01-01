@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { courtyardWater, shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
-import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { PLACING_WAYS, FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { deliveryRate, OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
 import { formatMoney, type Cell, type Column, type Section } from './doc.js';
@@ -389,8 +389,14 @@ export function planCost(d: Design): PlanCost {
     else if (system === 'slab') put('plan.slab', f?.slabSf ?? 0);
     else no('Foundation', `${FOUNDATION_LABELS[system]}: no rate is on record`);
     const miles = d.conditions?.depotMi?.value;
-    put('plan.delivery', boxes, typeof miles === 'number' ? `Delivery of a container, ${miles} mi` : undefined, typeof miles === 'number' ? deliveryRate(miles) : undefined);
-    put('plan.crane', 1, 'Crane, one visit (assumed)');
+    const placing = costing?.placing;
+    const loads = placing?.loads ?? boxes;
+    put('plan.delivery', loads, loads !== boxes ? `Delivery of ${count(boxes, 'container')} in ${count(loads, 'load')}${typeof miles === 'number' ? `, ${miles} mi` : ''}` : typeof miles === 'number' ? `Delivery of a container, ${miles} mi` : undefined, typeof miles === 'number' ? deliveryRate(miles) : undefined);
+    if ((placing?.way ?? 'crane') === 'crane') put('plan.crane', placing?.visits ?? 1, placing?.visits ? `Crane, ${count(placing.visits, 'visit')}` : 'Crane, one visit (assumed)');
+    else {
+      const up = es.some((e) => e.kind === 'container' && e.levelId !== d.levels[0]?.id);
+      no('Setting the containers without a crane', `${PLACING_WAYS[placing!.way!].toLowerCase()}: ask the hauler what that costs here and how much straight, firm ground it needs${up ? '. Containers on an upper floor still need a crane, and it is not counted' : ''}; no rate is on record`);
+    }
     if (d.foundation?.moisture?.groundCover) put('plan.groundCover', areaSfGround);
     if (!d.allowances['plan.sumSite']?.rateCents) put('plan.soilReport', 1, 'Soil test and report (assumed)');
     put('plan.survey', 1, 'Survey of the lot (assumed)');

@@ -35,6 +35,7 @@ export * from './weatherproofing.js';
 export * from './roofing.js';
 export * from './foundation.js';
 export * from './conditions.js';
+export * from './property.js';
 export * from './energy.js';
 export * from './room-air.js';
 export * from './systems.js';

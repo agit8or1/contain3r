@@ -197,7 +197,18 @@ export interface BudgetTerms {
   finishBy?: string;
 }
 
+/** how the containers come off the truck and onto the foundation */
+export const PLACING_WAYS = { crane: 'Set by a crane', tilt: 'Slid off a tilt-bed truck', side: 'Set down by a side-loader', forklift: 'Carried by a large forklift' } as const;
+export type PlacingWay = keyof typeof PLACING_WAYS;
+export interface Placing {
+  way?: PlacingWay;
+  /** visits of the crane, or of the machine in its place */
+  visits?: number;
+  /** loads the hauler charges for; without it one for every container */
+  loads?: number;
+}
 export interface Costing {
+  placing?: Placing;
   interior?: InteriorMethod;
   level?: FinishLevel;
   steel?: SteelMethod;
@@ -243,6 +254,7 @@ const alone = <T extends { id: string }>(x: readonly T[]) => new Set(x.map((y) =
 /** two chosen quotes never pay for the same part */
 const apart = (x: readonly Bid[]) => { const s = x.filter((b) => b.chosen).flatMap((b) => b.scopes); return new Set(s).size === s.length; };
 export const costingSchema = z.object({
+  placing: z.optional(z.object({ way: z.optional(keysOf(PLACING_WAYS)), visits: z.optional(z.int().check(z.minimum(1), z.maximum(100))), loads: z.optional(z.int().check(z.minimum(1), z.maximum(500))) })),
   interior: z.optional(keysOf(INTERIOR_METHODS)),
   level: z.optional(keysOf(FINISH_LEVELS)),
   steel: z.optional(keysOf(STEEL_METHODS)),

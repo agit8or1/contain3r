@@ -368,6 +368,8 @@ export interface Design {
   foundation?: import('./foundation.js').FoundationDesign;
   /** Conditions at the building site, as entered (conditions.ts); never change quantities. */
   conditions?: import('./conditions.js').SiteConditions;
+  /** The lot, its limits and what stands there (property.ts); never changes quantities. */
+  property?: import('./property.js').Property;
   /** Corrections applied to the design, oldest first (corrections.ts); never change quantities. */
   corrections?: import('./corrections.js').CorrectionRecord[];
   /** The frozen estimate of approved products (pricing update controls). */
