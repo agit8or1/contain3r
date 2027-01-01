@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, V4_LIMITS, ROOM_SORTS, isRoomSort, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceTag, type SpaceUse } from '@contain3r/model/v4';
+import { ALLOWANCE_DISCLAIMER, FINISHES, SPACE_USES, V4_LIMITS, ROOM_AIR, ROOM_SORTS, isRoomAir, isRoomSort, type RoomAir, spaceUseWord, finishesFor, formatArea, formatLength, isFinishId, type SpaceTag, type SpaceUse } from '@contain3r/model/v4';
 import { addLevel, deleteLevel, keepRoomTypes, lockRoom, moveLevel, renameLevel, setSpaceTag } from '@contain3r/editor-core';
-import { openingSchedule, printed, renamedCircuits, roomSize, type SnapRoom } from '@contain3r/engine';
+import { AIR_STATE_LABELS, openingSchedule, printed, servedFloor, renamedCircuits, roomSize, type SnapRoom } from '@contain3r/engine';
 import { focusItem } from '../actions';
 import { money } from '../export';
 import { Icon } from './Icons';
@@ -185,7 +185,7 @@ export function SpacesPanel() {
                   value={r.tag.floor?.id ?? ''}
                   onChange={(e) => {
                     const v = e.target.value;
-                    const rest = { use: r.tag.use, ...(r.tag.sort ? { sort: r.tag.sort } : {}), ...(r.tag.name ? { name: r.tag.name } : {}), ...(r.tag.locked ? { locked: true } : {}) };
+                    const rest = { use: r.tag.use, ...(r.tag.sort ? { sort: r.tag.sort } : {}), ...(r.tag.name ? { name: r.tag.name } : {}), ...(r.tag.locked ? { locked: true } : {}), ...(r.tag.air ? { air: r.tag.air } : {}) };
                     ed.run(setSpaceTag(r.key, isFinishId(v) ? { ...rest, floor: { id: v } } : rest));
                   }}
                   className="input room-floor"
@@ -234,6 +234,7 @@ export function SpacesPanel() {
           {diagonal} diagonal wall{diagonal > 1 ? 's do' : ' does'} not split rooms yet. Draw walls horizontal or vertical to split rooms.
         </p>
       )}
+      <RoomAirList />
       <h3 className="sub">Spaces (gross)</h3>
       <table className="qty" id="spaces-table">
         <tbody>
@@ -432,6 +433,47 @@ function ScheduleSection() {
         </tbody>
       </table>
       {rows.length > SCHEDULE_ROWS && <p className="fine">Showing the first {SCHEDULE_ROWS} of {rows.length}. Click a row to select the opening.</p>}
+    </div>
+  );
+}
+
+/** the rooms without a unit or a grille of their own, and how each is meant to get its heating and cooling */
+function RoomAirList() {
+  const ed = useEditor();
+  const doc = useStore().doc;
+  const served = useMemo(() => servedFloor(doc), [doc]);
+  const rooms = served.rooms.filter((r) => r.room.conditioned && r.state !== 'direct' && r.state !== 'undecided');
+  if (!rooms.length) return null;
+  return (
+    <div id="room-air">
+      <h3 className="sub">Rooms without a unit of their own</h3>
+      <p className="fine">A door that stands open is not counted. Enter what you or the HVAC contractor have decided; nothing is drawn by it.</p>
+      {rooms.map(({ room, state }) => (
+        <div className="site-row" key={room.room.key} data-air={state}>
+          <label>
+            <span>
+              {room.name}: {AIR_STATE_LABELS[state].toLowerCase()}
+            </span>
+            <select
+              aria-label={`Heating and cooling of ${room.name}`}
+              value={room.room.tag.air ?? ''}
+              onChange={(e) => {
+                const { air: _old, ...rest } = room.room.tag;
+                void _old;
+                ed.run(setSpaceTag(room.room.key, isRoomAir(e.target.value) ? { ...rest, air: e.target.value } : rest));
+              }}
+            >
+              <option value="">Not decided</option>
+              {(Object.keys(ROOM_AIR) as RoomAir[]).map((k) => (
+                <option key={k} value={k} title={ROOM_AIR[k].text}>
+                  {ROOM_AIR[k].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {room.room.tag.air === 'exhaust' && state !== 'exhaust' && state !== 'indirect' && <p className="fine warn-text">No exhaust fan is drawn in this room.</p>}
+        </div>
+      ))}
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { structureDesignSchema, structureProblem, type StructureDesign } from '.
 import { acousticsDesignSchema, type AcousticsDesign } from './acoustics.js';
 import { weatherproofingDesignSchema, weatherproofingProblem, type WeatherproofingDesign } from './weatherproofing.js';
 import { roofingDesignSchema, roofingProblem, type RoofingDesign } from './roofing.js';
+import { isRoomAir } from './room-air.js';
 import { energyFigureOk, isEnergy, isEnergyUse, isWaterHeater, WATER_HEATERS, type EnergyChoices, type EnergyFigure, type EnergyFigures, type WaterHeaterKind } from './energy.js';
 import { parseIntent } from './intent.js';
 import { parseAccess } from './access.js';
@@ -461,6 +462,7 @@ export function validateDesign(input: unknown): ValidateResult {
       if (typeof vo.name === 'string' && vo.name.trim()) spaces[k].name = vo.name.trim().slice(0, V4_LIMITS.maxNameLength);
       if (isRoomSort(vo.sort) && ROOM_SORTS[vo.sort].use === vo.use) spaces[k].sort = vo.sort;
       if (vo.locked === true) spaces[k].locked = true;
+      if (isRoomAir(vo.air)) spaces[k].air = vo.air;
       if (vo.floor !== undefined) {
         const f = finishChoice.safeParse(vo.floor);
         if (f.success && (FINISHES[f.data.id as keyof typeof FINISHES].surfaces as readonly string[]).includes('floor')) spaces[k].floor = f.data as FinishChoice;

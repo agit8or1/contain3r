@@ -71,7 +71,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_STATE_NOTES,
   servedFloor,
 } from '@contain3r/engine';
-import { bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -1193,7 +1193,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         heading: 'Rooms heated and cooled',
         level: 2,
         paragraphs: ['A unit or grille serves the room it is in. A room with only a door between it and a served room is listed as not served: with the door closed it is neither heated nor cooled. A closed closet stays damp in a humid climate: a door that lets air through, or a grille, is for the contractor to choose.'],
-        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('s', 'State', 24), col('u', 'Served by', 24), col('a', 'Finished floor', 14)], rows: servedFloor(d).rooms.map(({ room, state }) => [at(room.room), room.name, AIR_STATE_LABELS[state], h.zones.find((z) => z.room.key === room.key)?.marks.join(', ') ?? 'No unit of its own', formatArea(room.usableMm2, d.units)]) },
+        table: { columns: [col('l', 'Floor', 14), col('r', 'Room', 34), col('s', 'State', 24), col('u', 'Served by', 24), col('a', 'Finished floor', 14)], rows: servedFloor(d).rooms.map(({ room, state }) => [at(room.room), room.name, AIR_STATE_LABELS[state], h.zones.find((z) => z.room.key === room.key)?.marks.join(', ') ?? (room.room.tag.air ? `No unit; decided: ${ROOM_AIR[room.room.tag.air].label.toLowerCase()}` : 'No unit of its own'), formatArea(room.usableMm2, d.units)]) },
       });
     if (h.ends.length)
       sections.push({

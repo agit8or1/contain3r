@@ -3,9 +3,10 @@
  * area table, both takeoffs and the estimate, and floor is only called served where something serves it.
  */
 import { describe, expect, it } from 'vitest';
-import { AIR_STATES, computeTakeoff, computeTakeoffV2, designSnapshot, servedFloor, withHvac } from '@contain3r/engine';
+import { AIR_STATES, computeTakeoff, computeTakeoffV2, designSnapshot, hvacPlan, servedFloor, withElectrical, withHvac } from '@contain3r/engine';
+import { EditorStore, setSpaceTag } from '@contain3r/editor-core';
 import { outdoorFloor } from '@contain3r/geometry';
-import { OUTDOOR_DEFS, SAMPLE_DESIGNS, sampleDesign, type Design, type DeviceEntity, type OutdoorEntity } from '@contain3r/model/v4';
+import { validateDesign, type RoomAir, OUTDOOR_DEFS, SAMPLE_DESIGNS, sampleDesign, type Design, type DeviceEntity, type OutdoorEntity } from '@contain3r/model/v4';
 import { planCost } from '../src/costs.js';
 
 const homes = SAMPLE_DESIGNS.map((x) => [x.id, x.build()] as const);
@@ -77,6 +78,32 @@ describe('floor that is served, and floor that is only inside the shell', () => 
     expect(f.total.unserved).toBeGreaterThan(20 * 1e6);
     expect(f.total.direct).toBeLessThan(designSnapshot(d).total.finishedMm2);
     expect(planCost(d).servedSf).toBeCloseTo(f.total.direct / SF, 6);
+  });
+  it('a room without a unit: what was decided is said, never concluded, and a fan has to be drawn for exhaust', () => {
+    const s = new EditorStore(withElectrical(withHvac(sampleDesign('pinwheel-eight-b', new Date(0))!)));
+    const room = (name: string) => servedFloor(s.doc).rooms.find((r) => r.room.name === name)!;
+    const say = (name: string, air: RoomAir) => s.execute(setSpaceTag(room(name).room.room.key, { ...room(name).room.room.tag, air }));
+    const shell = servedFloor(s.doc).thermalMm2;
+    say('Bathroom 1', 'exhaust');
+    say('Laundry', 'transfer');
+    say('Storage', 'none');
+    expect(['Bathroom 1', 'Laundry', 'Storage', 'Half bathroom'].map((n) => room(n).state)).toEqual(['exhaust', 'transfer', 'unheated', 'unserved']);
+    // a decision moves no wall of the insulated shell
+    expect(servedFloor(s.doc).thermalMm2).toBeCloseTo(shell, 0);
+    const fans = Object.values(s.doc.entities).filter((e) => e.kind === 'device' && e.type === 'exhaustFan').map((e) => e.id);
+    const fanless = { ...s.doc, entities: Object.fromEntries(Object.entries(s.doc.entities).filter(([id]) => !fans.includes(id))) };
+    expect(servedFloor(fanless).rooms.find((r) => r.room.name === 'Bathroom 1')!.state).toBe('unserved');
+    const r = validateDesign(JSON.parse(JSON.stringify(s.doc)));
+    expect(r.ok && r.design.spaces).toEqual(s.doc.spaces);
+  });
+  it('a room meant to get its air from the next one gets no unit laid out, and is no open point', () => {
+    const s = new EditorStore(sampleDesign('pinwheel-eight-b', new Date(0))!);
+    const study = designSnapshot(s.doc).rooms.find((r) => r.name === 'Study')!.room;
+    const units = () => hvacPlan(withHvac(s.doc));
+    expect(units().zones.some((z) => z.name === 'Study')).toBe(true);
+    s.execute(setSpaceTag(study.key, { ...study.tag, air: 'transfer' }));
+    expect(units().zones.some((z) => z.name === 'Study')).toBe(false);
+    expect(units().unserved).toEqual([]);
   });
   it('a return grille serves a room indirectly; a container marked unheated stays apart', () => {
     const d = withHvac(sampleDesign('pinwheel-eight-b', new Date(0))!);

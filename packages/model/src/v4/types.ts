@@ -222,6 +222,8 @@ export interface SpaceTag {
   floor?: FinishChoice;
   /** the owner wants this room as it is: no correction, saving or better use of the floor changes it */
   locked?: boolean;
+  /** how a room without a unit of its own is meant to be heated and cooled (room-air.ts) */
+  air?: import('./room-air.js').RoomAir;
 }
 
 /**

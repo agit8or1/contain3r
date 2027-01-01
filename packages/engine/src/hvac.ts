@@ -48,6 +48,8 @@ const STORE_MM2 = 10e6;
 const onlyKeeps = (r: Room, furniture: readonly FurnitureEntity[]) => r.areaMm2 <= STORE_MM2 && furniture.length > 0 && furniture.every((e) => /^(closet|dresser|storageShelves|gunSafe)$/.test(e.type));
 /** rooms where people spend time: heated and cooled directly */
 export function needsConditioning(r: Room, furniture: readonly FurnitureEntity[]): boolean {
+  // left without on purpose, or to get its air from the next room: decided, and said in the table of rooms
+  if (r.tag.air === 'none' || r.tag.air === 'transfer') return false;
   const k = roomKind(r, furniture);
   return k !== 'bathroom' && k !== 'laundry' && r.areaMm2 >= HVAC_PLAN.smallestRoomMm2 && !onlyKeeps(r, furniture) && !['storage', 'utility', 'circulation', 'mudroom'].includes(r.tag.use);
 }
@@ -133,7 +135,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
   const floors = d.levels.map(({ id: L }) => {
     const here = rooms.filter((r) => r.levelId === L);
     const furniture = all.filter((e): e is FurnitureEntity => e.kind === 'furniture' && e.levelId === L);
-    const runs = here.length ? runsClearOfPockets(d, L) : [];
+    const runs = here.length ? runsClearOfPockets(d, L, false) : [];
     const inRoom = new Map<Room, FurnitureEntity[]>(here.map((r) => [r, []]));
     for (const f of furniture) {
       const r = roomOf(here, L, { x: f.cx, y: f.cy });

@@ -64,7 +64,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [51](#section-51) | Plumbing design and routing | Implemented but incomplete | yes |
 | [52](#section-52) | Plumbing profile and riser diagrams | Implemented but incomplete |  |
 | [53](#section-53) | Water heating and appliance selection | Implemented but incomplete | yes |
-| [54](#section-54) | Hvac coverage and distribution | Implemented but incomplete |  |
+| [54](#section-54) | Hvac coverage and distribution | Implemented but incomplete | yes |
 | [55](#section-55) | Hvac load calculation inputs | Implemented but incomplete |  |
 | [56](#section-56) | Humidity, condensation and corrosion | Implemented but incomplete |  |
 | [57](#section-57) | Insulation and wall assembly designer | Implemented but incomplete |  |
@@ -753,11 +753,11 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 **Hvac coverage and distribution** (requirement: line 2183 of the directive). Status: **Implemented but incomplete**.
 
 - Existing: see section 12 of the directive of 2026-12-31 (hvac and conditioned area)
-- Missing, and remaining limits: comparison of system types or of the seven units with alternatives; dehumidification; per-unit noise, service access, condensate fall
-- Changes: none yet
-- Files changed: none
+- Missing, and remaining limits: a transfer grille as a drawn device; comparison of system types; dehumidifier, heat and energy recovery units as equipment of their own; per-unit noise, service access, condensate fall
+- Changes: Each room without a unit can be given the way it is meant to be served: air from the next room, exhaust only, or left unheated on purpose. Only what is entered counts; exhaust only with a fan drawn. The states stand in the plans and under Spaces, add up to the finished floor, and the layout puts no unit where none is wanted
+- Files changed: `packages/model/src/v4/room-air.ts`, `packages/engine/src/served.ts`, `packages/engine/src/hvac.ts`, `apps/web/src/ui/Panels.tsx`
 - Depends on: Manual J/S/D calculation, equipment data
-- Tests added: none
+- Tests added: `packages/reports/test/one-measure.test.ts`, `tests/e2e/room-air.spec.ts`
 - Tests there before: reports/test/one-measure.test.ts, line-sets.test.ts, engine/test/hvac.test.ts
 
 ## Section 55

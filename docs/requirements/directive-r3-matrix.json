@@ -775,11 +775,19 @@
    "line": 2183,
    "status": "Implemented but incomplete",
    "existing": "see section 12 of the directive of 2026-12-31 (hvac and conditioned area)",
-   "missing": "comparison of system types or of the seven units with alternatives; dehumidification; per-unit noise, service access, condensate fall",
-   "changes": "",
-   "files": [],
+   "missing": "a transfer grille as a drawn device; comparison of system types; dehumidifier, heat and energy recovery units as equipment of their own; per-unit noise, service access, condensate fall",
+   "changes": "Each room without a unit can be given the way it is meant to be served: air from the next room, exhaust only, or left unheated on purpose. Only what is entered counts; exhaust only with a fan drawn. The states stand in the plans and under Spaces, add up to the finished floor, and the layout puts no unit where none is wanted",
+   "files": [
+    "packages/model/src/v4/room-air.ts",
+    "packages/engine/src/served.ts",
+    "packages/engine/src/hvac.ts",
+    "apps/web/src/ui/Panels.tsx"
+   ],
    "dependencies": "Manual J/S/D calculation, equipment data",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/one-measure.test.ts",
+    "tests/e2e/room-air.spec.ts"
+   ],
    "testsExisting": "reports/test/one-measure.test.ts, line-sets.test.ts, engine/test/hvac.test.ts"
   },
   {

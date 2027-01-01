@@ -65,6 +65,7 @@ import {
   type WeatherproofingDesign,
   type YardDrainage,
   type WaterHeaterKind,
+  isRoomAir,
   waterHeaterDef,
   yardPlanOf,
   yardRecordOf,
@@ -1086,7 +1087,7 @@ export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after
       if (key.length > 4096) throw new CommandError('invalid space');
       if (tag?.floor && (!isFinishId(tag.floor.id) || !(FINISHES[tag.floor.id].surfaces as readonly string[]).includes('floor'))) throw new CommandError('not a floor finish');
       if (tag?.floor?.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(tag.floor.color)) throw new CommandError('invalid colour');
-      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor && !tag.locked)) delete d.spaces[key];
+      if (!tag || (tag.use === 'unassigned' && !tag.name && !tag.floor && !tag.locked && !tag.air)) delete d.spaces[key];
       else
         d.spaces[key] = {
           use: tag.use,
@@ -1094,6 +1095,7 @@ export function setSpaceTag(key: string, tag: SpaceTag | null, circuits?: (after
           ...(tag.name?.trim() ? { name: tag.name.trim().slice(0, V4_LIMITS.maxNameLength) } : {}),
           ...(tag.floor ? { floor: { id: tag.floor.id, ...(tag.floor.color ? { color: tag.floor.color } : {}) } } : {}),
           ...(tag.locked ? { locked: true } : {}),
+          ...(tag.air && isRoomAir(tag.air) ? { air: tag.air } : {}),
         };
       for (const [id, name] of circuits?.(current(d) as Design) ?? []) {
         const e = d.entities[id];

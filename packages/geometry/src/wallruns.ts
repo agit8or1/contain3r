@@ -161,12 +161,13 @@ export const cornerPosts = (r: Rect): Rect[] => [r.minX, r.maxX - CORNER_POST_MM
 /** room for a box beside a corner post, mm */
 const BOX_BESIDE_POST_MM = 50;
 /** The runs less the pockets of pocket doors and the corner posts, for what needs a box or pipes in the wall: a post is not drilled. What is left beyond a pocket still counts as beside its door. */
-export function runsClearOfPockets(d: Pick<Design, 'entities'>, levelId: string): WallRunPiece[] {
+export function runsClearOfPockets(d: Pick<Design, 'entities'>, levelId: string, boxes = true): WallRunPiece[] {
   const pockets = Object.values(d.entities).flatMap((o) => {
     const c = o.kind === 'opening' && o.levelId === levelId && o.hostId !== null ? pocketCavity(d, o) : null;
     return c ? [{ id: o.id, hostId: (o as OpeningEntity).hostId, rect: c.rect }] : [];
   });
-  const posts = Object.values(d.entities).flatMap((c) => (c.kind === 'container' && c.levelId === levelId ? cornerPosts(containerRect(c)) : []));
+  // what hangs on the lining is wide, and its middle stands clear of a post by itself (`boxes` false)
+  const posts = Object.values(d.entities).flatMap((c) => (boxes && c.kind === 'container' && c.levelId === levelId ? cornerPosts(containerRect(c)) : []));
   return wallRuns(d, levelId).flatMap((run) => {
     let left = [run];
     for (const p of pockets) {
