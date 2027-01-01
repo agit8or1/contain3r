@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Quotes side by side: what the lower one leaves out is named, what it does not say is asked, and a chosen quote takes the place of the estimate for its parts once.
+- Orders, bills and payments against the estimate, with estimates kept as they were on a day, what it will have cost and what is left of the budget.
+- Cost by room, in the app and in the plans.
 - New sample, pinwheel courtyard home F: an entry hall, a gallery to the theater so that nobody walks through the study, and more storage.
 - Where money can be saved: proposals worked out on the whole home, with what each gives up, several together, tried before you keep them. None takes a room away or brings a new problem.
 - Your budget: for the building or for everything, with a reserve and the money at hand. A budget is never called enough while work has no price.
@@ -389,6 +392,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 - “What do I need to finish?” counts what is settled, as “16 of 38”, and no longer shows a percentage. It says what kind of document the design is (from concept design to construction documentation pending professional approval) and what is open before the next kind. The build plans have the same table and name the kind on the summary page.
 
 ### Fixed
+- Optimize Design says that its plans are out of date when a price changes, not only when the drawing does.
 - The estimate and the takeoff take the roof covering and the gutters from one calculation, corners and ends of the overhang included. Before, the estimate had a few feet of gutter less than the material list.
 - Where no roof is chosen, the plans say so and that the original steel roofs can stay, in place of “No roofing design is entered”.
 - Schedules and findings count and name things in plain English: “10 outlets”, “3 smoke and CO alarms”, “TV stand”, “240 V”.

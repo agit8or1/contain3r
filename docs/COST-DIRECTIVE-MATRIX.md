@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 0 | 82 | 3 |
-| testing | 1 | 67 | 17 |
-| verification | 68 | 1 | 16 |
+| implementation | 0 | 79 | 6 |
+| testing | 1 | 64 | 20 |
+| verification | 65 | 1 | 19 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 11 | DIY and owner-builder modes | partial | done | done |
 | 12 | Materials and purchasing optimization | partial | partial | open |
 | 13 | Complete project cost categories | done | done | done |
-| 14 | Estimate presentation and accuracy | partial | done | done |
+| 14 | Estimate presentation and accuracy | done | done | done |
 | 15 | Pricing confidence and uncertainty | partial | done | partial |
 | 16 | Cost layers and construction milestones | done | done | done |
 | 17 | Automatic value engineering | partial | done | done |
@@ -77,8 +77,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 62 | Project dashboard | partial | partial | open |
 | 63 | Design comparison dashboard | partial | partial | open |
 | 64 | Interactive cost explorer | partial | partial | open |
-| 65 | Bid and quote management | partial | partial | open |
-| 66 | Actual versus estimated costs | partial | partial | open |
+| 65 | Bid and quote management | partial | done | done |
+| 66 | Actual versus estimated costs | done | done | done |
 | 67 | Professional 2D drawings | partial | partial | open |
 | 68 | 3D visualization | partial | partial | open |
 | 69 | PDF report redesign | partial | partial | open |
@@ -92,7 +92,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 77 | Performance and reliability | partial | partial | open |
 | 78 | Security and data protection | partial | partial | open |
 | 79 | Automated testing | partial | partial | open |
-| 80 | Required cost regression tests | partial | partial | open |
+| 80 | Required cost regression tests | done | done | done |
 | 81 | Reference design acceptance test | partial | done | done |
 | 82 | Additional sample projects | partial | partial | open |
 | 83 | Documentation and GitHub | partial | partial | open |
@@ -192,10 +192,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 14 Estimate presentation and accuracy
 
-- There: the totals apart, adding up to the cent in every sample; incomplete while a part has no price; for each square foot of four floor areas, bedroom and container, with what it is divided by; by part, by stage and by kind of work
-- Missing, and remaining limits: cost by room
-- Files: `packages/reports/src/costing/scopes.ts`, `apps/web/src/ui/CostScopesPanel.tsx`, `packages/reports/src/costs.ts`
-- Tests: `packages/reports/test/cost-scopes.test.ts`, `tests/e2e/cost-scopes.spec.ts`
+- There: every total apart, incomplete where work has no price, for each square foot of four kinds, bedroom and container, by trade, part, stage and room; rooms and the rest come to the total to the cent
+- Missing, and remaining limits: none known
+- Files: `packages/reports/src/costing/scopes.ts`, `packages/reports/src/costing/rooms.ts`
+- Tests: `packages/reports/test/cost-scopes.test.ts`, `packages/reports/test/job-money.test.ts`, `tests/e2e/job-money.spec.ts`
 
 ## 15 Pricing confidence and uncertainty
 
@@ -549,17 +549,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 65 Bid and quote management
 
-- There: see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
-- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
-- Files: none yet
-- Tests: none yet
+- There: several quotes for a part compared on the same parts, what one leaves out with the estimate for it, what it does not state asked, validity, warranty, terms, lead time; a chosen one takes the place of the estimate once; request lists by trade under Reports
+- Missing, and remaining limits: the paper itself is not kept in the design, only where it is; the request list does not carry the drawings with it
+- Files: `packages/model/src/v4/job-money.ts`, `packages/reports/src/costing/job.ts`, `apps/web/src/ui/JobMoneyPanel.tsx`
+- Tests: `packages/reports/test/job-money.test.ts`, `tests/e2e/job-money.spec.ts`
 
 ## 66 Actual versus estimated costs
 
-- There: see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)
-- Missing, and remaining limits: order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)
-- Files: none yet
-- Tests: none yet
+- There: orders, changes, bills, receipts, deposits, payments, hours, quantities and days finished; first, present, ordered, paid, forecast and what is left of the budget; a unit price paid becomes the owner’s own price only when taken over, and stays in the design
+- Missing, and remaining limits: none known
+- Files: `packages/model/src/v4/job-money.ts`, `packages/reports/src/costing/job.ts`, `apps/web/src/ui/JobMoneyPanel.tsx`
+- Tests: `packages/reports/test/job-money.test.ts`, `tests/e2e/job-money.spec.ts`
 
 ## 67 Professional 2D drawings
 
@@ -654,10 +654,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 80 Required cost regression tests
 
-- There: tests 1 to 19 and 22 in cost-directive.test.ts (5 by its amounts)
-- Missing, and remaining limits: 20: rankings; 21: kept estimates
-- Files: none yet
-- Tests: `packages/reports/test/cost-directive.test.ts`
+- There: all 22, in cost-directive.test.ts and job-money.test.ts; 20 found that Optimize Design did not notice a change of prices: put right
+- Missing, and remaining limits: none known
+- Files: `packages/reports/src/costing/job.ts`
+- Tests: `packages/reports/test/cost-directive.test.ts`, `packages/reports/test/job-money.test.ts`, `tests/e2e/job-money.spec.ts`
 
 ## 81 Reference design acceptance test
 

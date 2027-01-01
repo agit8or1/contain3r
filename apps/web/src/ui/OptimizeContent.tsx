@@ -4,7 +4,7 @@
  * or cancelled in the bar under the drawing.
  */
 import { useRef, useState } from 'react';
-import { FIVE_GOALS, GOALS, GOALS_NOT_MEASURED, GOAL_IDS, MEASURES, MEASURE_IDS, MOST_GOALS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, measureText, type GoalId, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
+import { FIVE_GOALS, GOALS, GOALS_NOT_MEASURED, GOAL_IDS, MEASURES, MEASURE_IDS, MOST_GOALS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, costInputsChanged, measureText, type GoalId, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
 import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget, setNeed } from '@contain3r/editor-core';
 import { inText, ESTIMATE_LIMITS, type Design } from '@contain3r/model/v4';
 import { parseDollars } from '../format';
@@ -33,8 +33,8 @@ export function OptimizeContent() {
   const stop = useRef(false);
   const doc = s.doc;
   const { weights, each, counts, five, goals, result } = last;
-  // keeping a plan changes only the list of alternatives, so the drawing itself is compared
-  const stale = !!last.of && (last.of.entities !== doc.entities || last.of.id !== doc.id || last.of.levels !== doc.levels);
+  // keeping a plan changes only the list of alternatives, so what a plan and its price are made from is compared
+  const stale = !!last.of && costInputsChanged(last.of, doc);
   const full = alternativesFull(doc);
   const weigh = (k: OptimizePriority, v: number) => put({ weights: { ...weights, [k]: v } });
   const budget = doc.budget?.totalCents;
@@ -213,7 +213,7 @@ export function OptimizeContent() {
       )}
       {result && !busy && (
         <>
-          {stale && <p className="note warn">The design changed after this: look again to compare with it as it is now.</p>}
+          {stale && <p className="note warn">The design or its prices changed after this: look again to compare with it as it is now.</p>}
           {result.advice && (
             <p className="note" id="optimize-advice">
               {result.advice}

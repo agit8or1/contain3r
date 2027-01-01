@@ -42,6 +42,7 @@ export * from './words.js';
 export * from './issues.js';
 export * from './price-notes.js';
 export * from './costing.js';
+export * from './job-money.js';
 export * from './intent.js';
 export * from './access.js';
 export * from './body.js';

@@ -4,6 +4,7 @@
  * Prices are not here: published averages are in the reports package, the owner's own rates in `allowances`.
  */
 import * as z from 'zod/mini';
+import { JOB_LIMITS, jobSchemas, type Bid, type KeptEstimate, type MoneyEntry } from './job-money.js';
 import { PRICE_KEY, PRICE_NOTE_LIMIT, priceNoteSchema, type PriceNote } from './price-notes.js';
 
 /** one of the two counts the interior; never both */
@@ -219,6 +220,14 @@ export interface Costing {
   /** hours for one unit of a line of the estimate, in the place of the published ones */
   paces?: Record<string, number>;
   budget?: BudgetTerms;
+  /** quotes for parts of the project; the chosen ones are in the estimate */
+  bids?: Bid[];
+  /** orders, invoices and payments */
+  ledger?: MoneyEntry[];
+  /** estimates kept as they were, the first one the original */
+  kept?: KeptEstimate[];
+  /** parts that are finished and paid, with the day */
+  done?: Partial<Record<CostScope, string>>;
 }
 
 const keysOf = <T extends object>(x: T) => z.enum(Object.keys(x) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]]);
@@ -229,6 +238,10 @@ const scopeSchema = z.object({
   cents: z.optional(z.int().check(z.minimum(1), z.maximum(100_000_000_000))),
   note: z.optional(z.string().check(z.minLength(1), z.maxLength(200))),
 }).check(z.refine((x) => (x.say === 'quote' || x.say === 'sum') === (x.cents !== undefined)));
+const job = jobSchemas(keysOf(COST_SCOPES));
+const alone = <T extends { id: string }>(x: readonly T[]) => new Set(x.map((y) => y.id)).size === x.length;
+/** two chosen quotes never pay for the same part */
+const apart = (x: readonly Bid[]) => { const s = x.filter((b) => b.chosen).flatMap((b) => b.scopes); return new Set(s).size === s.length; };
 export const costingSchema = z.object({
   interior: z.optional(keysOf(INTERIOR_METHODS)),
   level: z.optional(keysOf(FINISH_LEVELS)),
@@ -249,6 +262,10 @@ export const costingSchema = z.object({
     cashCents: z.optional(z.int().check(z.minimum(0), z.maximum(100_000_000_000))),
     finishBy: z.optional(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))),
   })),
+  bids: z.optional(z.array(job.bid).check(z.maxLength(JOB_LIMITS.bids), z.refine((x) => alone(x) && apart(x as Bid[])))),
+  ledger: z.optional(z.array(job.entry).check(z.maxLength(JOB_LIMITS.entries), z.refine(alone))),
+  kept: z.optional(z.array(job.kept).check(z.maxLength(JOB_LIMITS.kept), z.refine(alone))),
+  done: z.optional(z.partialRecord(keysOf(COST_SCOPES), job.day)),
   paces: z.optional(z.record(z.string().check(z.regex(PRICE_KEY)), z.number().check(z.gt(0), z.lte(10_000)))),
 });
 

@@ -3,7 +3,7 @@
  * total, left out, not needed, already there, inside another sum, provisional, without a price, or waiting for someone.
  * A part without a price is never one of nothing.
  */
-import { COST_SCOPES, COST_SCOPE_IDS, FIXED_SCOPES, type Costing, type CostScope } from '@contain3r/model/v4';
+import { BID_PARTS, BID_PART_IDS, COST_SCOPES, COST_SCOPE_IDS, FIXED_SCOPES, type Costing, type CostScope, type ScopeChoice } from '@contain3r/model/v4';
 import type { CostRow, PlanCost } from '../costs.js';
 import { PLAN_GROUPS } from '../cost-averages.js';
 
@@ -116,22 +116,42 @@ export const scopeOfRow = (key: string): CostScope =>
   key.startsWith('scope.') ? (key.slice(6) as CostScope) : (COST_SCOPE_IDS.find((id) => SCOPE_RULES[id].rows?.test(key)) ?? 'other');
 /** named beside what has no price, without being a gap: the owner decided it, or it is in the total */
 export const NO_GAP = /: left out on your word$|^Work you do yourself/;
+/** named at the part the quote is for, not a second time among other work */
+const QUOTE_GAP = /^Quote of /;
 export const scopeOfGap = (label: string): CostScope => COST_SCOPE_IDS.find((id) => SCOPE_RULES[id].gaps?.test(label)) ?? 'other';
+
+/** what was said about a part, or the quote whose sum has it in it */
+export type Said = ScopeChoice & { within?: string; /** what the chosen quote says it leaves out */ gaps?: string[] };
+/** The choices for each part, the chosen quotes among them: the sum stands at the first part of a quote, the others are inside it. */
+export function withBids(costing: Costing | undefined): Partial<Record<CostScope, Said>> {
+  const out: Partial<Record<CostScope, Said>> = { ...costing?.scopes };
+  for (const b of costing?.bids ?? []) {
+    if (!b.chosen) continue;
+    const parts = b.scopes.filter((x) => !FIXED_SCOPES.has(x));
+    // what is not stated is not known to be in it
+    const named = (f: (x: 'in' | 'out' | undefined) => boolean) => BID_PART_IDS.filter((p) => f(b.has[p])).map((p) => BID_PARTS[p].toLowerCase()).join(', ');
+    const [left, unsaid] = [named((x) => x === 'out'), named((x) => !x)];
+    const gaps = [...(left ? [`Quote of ${b.from}, without: ${left}`] : []), ...(unsaid ? [`Quote of ${b.from}, does not say whether it has: ${unsaid}`] : []), ...(b.without ? [`Quote of ${b.from}, leaves out: ${b.without}`] : [])];
+    parts.forEach((x, i) => { out[x] = i ? { say: 'quote', within: COST_SCOPES[parts[0]!], note: `in the quote of ${b.from}` } : { say: 'quote', cents: b.cents, note: `${b.from}${b.date ? `, ${b.date}` : ''}`, ...(gaps.length ? { gaps } : {}) }; });
+  }
+  return out;
+}
 
 /** What the owner said about parts of the project, put in the place of what the estimate had for them. Changes both lists. */
 export function applyScopes<R extends { key: string; group: string; cents: number }>(
-  costing: Costing | undefined,
+  said: Partial<Record<CostScope, Said>>,
   raw: R[],
   excluded: { label: string; what: string }[],
   row: (r: { key: string; group: string; label: string; cents: number; quote: boolean; note?: string }) => R,
 ): void {
   for (const id of COST_SCOPE_IDS) {
-    const choice = costing?.scopes?.[id];
+    const choice = said[id];
     if (!choice || FIXED_SCOPES.has(id)) continue;
     const gone = raw.filter((r) => scopeOfRow(r.key) === id);
     raw.splice(0, raw.length, ...raw.filter((r) => scopeOfRow(r.key) !== id));
     excluded.splice(0, excluded.length, ...excluded.filter((x) => scopeOfGap(x.label) !== id));
     const label = COST_SCOPES[id];
+    for (const g of choice.gaps ?? []) excluded.push({ label: g, what: `${label}: ask, or count it beside the quote` });
     if (choice.say === 'excluded') excluded.push({ label: `${label}: left out on your word`, what: choice.note ?? 'somebody has to pay for it if this home needs it' });
     if (choice.cents !== undefined && !APART.has(id)) {
       const g = SCOPE_RULES[id].group;
@@ -173,10 +193,11 @@ export function scopeLines(c: Cost): ScopeLine[] {
     const choice = c.scopes[id];
     const rows = c.rows.filter((r) => scopeOfRow(r.key) === id);
     const added = c.added.filter((a) => ADDED[a.category] === id);
-    const gaps = c.excluded.filter((x) => !NO_GAP.test(x.label) && (id === 'profit' || scopeOfGap(x.label) === id) && (id !== 'profit' || rule.gaps!.test(x.label)));
+    const gaps = c.excluded.filter((x) => !NO_GAP.test(x.label) && !QUOTE_GAP.test(x.label) && (id === 'profit' || scopeOfGap(x.label) === id) && (id !== 'profit' || rule.gaps!.test(x.label)));
     const said = (state: ScopeState, cents: number | null, why: string): ScopeLine => ({ ...at, state, cents, gaps: [], why: choice?.note ?? why, said: true });
     if (choice && !FIXED_SCOPES.has(id)) {
-      if (choice.cents !== undefined) return said(choice.say === 'quote' ? 'included' : 'provisional', choice.cents, choice.say === 'quote' ? 'a quote you have' : 'your own allowance');
+      if (choice.within) return said('within', null, `in “${choice.within}”`);
+      if (choice.cents !== undefined) return { ...said(choice.say === 'quote' ? 'included' : 'provisional', choice.cents, choice.say === 'quote' ? 'a quote you have' : 'your own allowance'), gaps: choice.gaps ?? [] };
       return said(choice.say === 'owned' ? 'owned' : choice.say === 'excluded' ? 'excluded' : 'none', null, 'you said so');
     }
     const names = gaps.map((x) => x.label);

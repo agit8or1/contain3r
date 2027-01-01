@@ -1,7 +1,7 @@
 /** Every part of the project with its state, the totals apart, and what each stage costs. Here the owner enters quotes and says what is not needed. */
 import { useMemo, useState } from 'react';
 import { COST_SCOPES, FIXED_SCOPES, SCOPE_SAYS, type CostScope, type ScopeSay } from '@contain3r/model/v4';
-import { SCOPE_STATES, costPer, costStages, costTotals, openScopes, planCost, scopeLines, scopeTrust } from '@contain3r/reports';
+import { SCOPE_STATES, costPer, costStages, costTotals, openScopes, planCost, roomCosts, scopeLines, scopeTrust } from '@contain3r/reports';
 import { setCosting } from '@contain3r/editor-core';
 import { useEditor, useStore } from './hooks';
 
@@ -12,6 +12,7 @@ export function CostScopesPanel() {
   const doc = useStore().doc;
   const c = useMemo(() => planCost(doc), [doc]);
   const lines = useMemo(() => scopeLines(c), [c]);
+  const byRoom = useMemo(() => roomCosts(doc, c), [doc, c]);
   const [only, setOnly] = useState(false);
   const [edit, setEdit] = useState<CostScope | null>(null);
   if (!c.containers) return null;
@@ -42,6 +43,17 @@ export function CostScopesPanel() {
       <details>
         <summary>For each square foot, bedroom and container</summary>
         <ul>{costPer(c).map((x) => <li key={x.label}>{usd(x.cents)} for each {x.unit ? 'square foot of ' : ''}{x.label} ({Math.round(x.of).toLocaleString('en-US')}{x.unit ? ` ${x.unit}` : ''})</li>)}</ul>
+      </details>
+      <details id="cost-rooms">
+        <summary>Cost by room</summary>
+        <table className="qty">
+          <thead><tr><th>Room</th><th>In the room</th><th>Finishes and wiring, by floor</th><th>Together</th></tr></thead>
+          <tbody>
+            {byRoom.rooms.map((r) => <tr key={r.key}><th scope="row">{r.name}</th><td className="n">{usd(r.ownCents)}</td><td className="n">{usd(r.sharedCents)}</td><td className="n">{usd(r.cents)}</td></tr>)}
+            <tr><th scope="row">The whole home, in no room</th><td /><td /><td className="n">{usd(byRoom.restCents)}</td></tr>
+          </tbody>
+        </table>
+        <p className="fine">A smaller room saves only a part of its figure. Shell, steel, foundation, machines and papers belong to the whole home.</p>
       </details>
       <details id="cost-stages">
         <summary>Cost to reach each stage</summary>

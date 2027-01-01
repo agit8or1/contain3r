@@ -6,13 +6,15 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
-import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type Costing, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { deliveryRate, OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
-import type { Cell, Column, Section } from './doc.js';
+import { formatMoney, type Cell, type Column, type Section } from './doc.js';
 import { FINISH_AVERAGES, type FinishAverage } from './costing/finish-averages.js';
 import { interiorCount } from './costing/interior.js';
-import { NO_GAP, SCOPE_STATES, applyScopes, costPer, costStages, costTotals, openScopes, scopeLines, scopeTrust } from './costing/scopes.js';
+import type { RoomCosts } from './costing/rooms.js';
+import type { JobMoney } from './costing/job.js';
+import { NO_GAP, SCOPE_STATES, withBids, type Said, applyScopes, costPer, costStages, costTotals, openScopes, scopeLines, scopeTrust } from './costing/scopes.js';
 import type { Labor } from './costing/labor.js';
 import { steelWork } from './costing/steel.js';
 import { overlapsOf, type Overlap } from './costing/overlaps.js';
@@ -84,7 +86,7 @@ export interface PlanCost {
   /** percentages the owner entered under Rates, on the total; not in totalCents */
   added: { label: string; percent: number; cents: number; category: 'overhead' | 'markup' | 'contingency' }[];
   /** what the owner said about parts of the project */
-  scopes: NonNullable<Costing['scopes']>;
+  scopes: Partial<Record<CostScope, Said>>;
   way: BuildWay;
   bedrooms: number;
   containers: number;
@@ -533,7 +535,8 @@ no('Site inspections', 'the building department says which there are and what th
     raw[i] = { ...rest, rateCents: n.cents, cents, lowCents: cents, highCents: cents, own: true, ...(n.quote ? { quoted: true } : provisional ? { provisional } : {}), ...(x.self ? {} : { method: 'quote' as const }),
       source: `${n.quote ? 'quote' : 'price'} of ${n.supplier}, ${n.date}, ${PRICE_REACH[reachOf(n.place, home)]}${n.product ? `: ${n.product}` : ''}${n.taxBp === undefined ? '; tax not stated' : n.taxBp ? `; with ${n.taxBp / 100}% tax` : '; no tax'}${n.deliveryCents ? `; with ${about(n.deliveryCents)} delivery` : ''}` };
   }
-  applyScopes(costing, raw, excluded, (x): RawRow => ({
+  const scopes = withBids(costing);
+  applyScopes(scopes, raw, excluded, (x): RawRow => ({
     key: x.key, group: x.group, label: x.label, quantity: 1, unit: 'sum', rateCents: x.cents, cents: x.cents, lowCents: x.cents, highCents: x.cents, own: true,
     source: x.note ? `${x.quote ? 'quote' : 'your own allowance'}: ${x.note}` : x.quote ? 'a quote you have' : 'your own allowance', ...(x.quote ? { quoted: true } : { provisional: 'your own allowance' }),
   }));
@@ -560,7 +563,7 @@ no('Site inspections', 'the building department says which there are and what th
   });
   const { total, rooms } = designSnapshot(d);
   const provisionalCents = sum(rows.filter((r) => r.provisional).map((r) => r.cents));
-  return { region, interior, steel: byWork ? 'work' : 'opening', overlaps, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added, scopes: costing?.scopes ?? {}, way: costing?.way ?? 'contracted', bedrooms: rooms.filter((r) => r.use === 'bedroom').length, containers: boxes, areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, thermalSf: total.thermalMm2 / 92903.04, servedSf: servedFloor(d).total.direct / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  return { region, interior, steel: byWork ? 'work' : 'opening', overlaps, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added, scopes, way: costing?.way ?? 'contracted', bedrooms: rooms.filter((r) => r.use === 'bedroom').length, containers: boxes, areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, thermalSf: total.thermalMm2 / 92903.04, servedSf: servedFloor(d).total.direct / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
@@ -686,7 +689,7 @@ export function costConfidence(c: PlanCost): string {
 /** the items whose published prices lie farthest apart, in money; what the owner entered has no range */
 export const mostOpen = (c: PlanCost, most = 10): CostRow[] => c.rows.filter((r) => r.highCents > r.lowCents).sort((a, b) => b.highCents - b.lowCents - (a.highCents - a.lowCents) || a.label.localeCompare(b.label)).slice(0, most);
 
-export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: string, labor: Labor | null = null): Section[] {
+export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: string, labor: Labor | null = null, more: { rooms?: RoomCosts; job?: JobMoney } = {}): Section[] {
   const out: Section[] = [];
   const entered = e && e.totals.totalCents !== 0 ? e : null;
   const edited = c.rows.some((r) => r.own);
@@ -808,6 +811,29 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
       table: {
         columns: [col('k', 'Part', 32), col('s', 'State', 22), col('a', 'Amount', 14, 'money', '—'), col('t', 'How sure', 10), col('w', 'Why, and what is missing', 66)],
         rows: lines.filter((x) => x.id !== 'other' || x.state !== 'none').map((x): Cell[] => [x.label, SCOPE_STATES[x.state], x.cents, trust.has(x.id) ? WORD[trust.get(x.id)!.word] : '—', `${x.why}${x.cents !== null && x.gaps.length ? `. Without a price: ${x.gaps.map(inText).join(', ')}` : ''}`]),
+      },
+    });
+  }
+  if (more.rooms?.rooms.length)
+    out.push({
+      heading: 'Cost by room',
+      level: 2,
+      paragraphs: ['What stands in a room or opens from it, and its share of the finishes, inside walls and wiring by its floor. A smaller room saves only a part of its figure. Shell, steel, foundation, machines, connections and papers belong to the whole home.'],
+      table: {
+        columns: [col('r', 'Room', 34), col('o', 'In the room', 16, 'money'), col('s', 'Finishes and wiring, by floor', 20, 'money'), col('t', 'Together', 16, 'money')],
+        rows: [...more.rooms.rooms.map((x): Cell[] => [x.name, x.ownCents, x.sharedCents, x.cents]), ['The whole home, in no room', null, null, more.rooms.restCents]],
+        total: ['All with a price', null, null, more.rooms.totalCents],
+      },
+    });
+  if (more.job && (more.job.originalCents !== null || more.job.committedCents || more.job.paidCents)) {
+    const j = more.job;
+    out.push({
+      heading: 'Ordered and paid',
+      level: 2,
+      paragraphs: [`Entered by the owner. ${j.originalCents === null ? '' : `First estimate kept: ${formatMoney(j.originalCents)}. `}Estimate of today: ${formatMoney(j.nowCents)}. Ordered or billed: ${formatMoney(j.committedCents)}. Paid: ${formatMoney(j.paidCents)}. Will have cost, of what has a figure: ${formatMoney(j.forecastCents)}.${j.open.length ? ` ${count(j.open.length, 'part')} without a full price ${j.open.length === 1 ? 'comes' : 'come'} on top.` : ''}`],
+      table: {
+        columns: [col('p', 'Part', 32), col('f', 'First estimate', 15, 'money', '—'), col('n', 'Today', 15, 'money', '—'), col('o', 'Ordered or billed', 15, 'money'), col('b', 'Paid', 15, 'money'), col('e', 'Will have cost', 15, 'money', 'not known')],
+        rows: j.lines.filter((x) => x.committedCents || x.paidCents || x.done).map((x): Cell[] => [`${x.label}${x.done ? ', finished' : ''}`, x.originalCents, x.nowCents, x.committedCents, x.paidCents, x.forecastCents ?? (x.within ? 'in another sum' : null)]),
       },
     });
   }

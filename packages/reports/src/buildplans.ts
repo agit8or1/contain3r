@@ -93,6 +93,8 @@ import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflict
 import { containerSupplySection, containerValueSection } from './container-value.js';
 import { about, costSections, planCost, type PlanCost } from './costs.js';
 import { laborOf } from './costing/labor.js';
+import { jobMoney } from './costing/job.js';
+import { roomCosts } from './costing/rooms.js';
 import { serviceSection } from './service-places.js';
 import { networkSections, powerSections } from './systems-sheets.js';
 import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
@@ -904,7 +906,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     });
   }
   if (cost) {
-    sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs, laborOf(d, cost)));
+    sections.push(...costSections(cost, projectEstimate({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, rooms: i.rooms }), BUILD_PLAN_PARTS.costs, laborOf(d, cost), { rooms: roomCosts(d, cost), job: jobMoney(d, cost) }));
     const value = containerValueSection(d, cost);
     if (value) sections.push(value);
     const kinds = containerSupplySection(d);

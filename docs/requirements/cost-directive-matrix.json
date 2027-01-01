@@ -232,19 +232,19 @@
    "section": 14,
    "title": "Estimate presentation and accuracy",
    "line": 820,
-   "implementation": "partial",
+   "implementation": "done",
    "testing": "done",
    "verification": "done",
-   "existing": "the totals apart, adding up to the cent in every sample; incomplete while a part has no price; for each square foot of four floor areas, bedroom and container, with what it is divided by; by part, by stage and by kind of work",
-   "missing": "cost by room",
+   "existing": "every total apart, incomplete where work has no price, for each square foot of four kinds, bedroom and container, by trade, part, stage and room; rooms and the rest come to the total to the cent",
+   "missing": "",
    "files": [
     "packages/reports/src/costing/scopes.ts",
-    "apps/web/src/ui/CostScopesPanel.tsx",
-    "packages/reports/src/costs.ts"
+    "packages/reports/src/costing/rooms.ts"
    ],
    "tests": [
     "packages/reports/test/cost-scopes.test.ts",
-    "tests/e2e/cost-scopes.spec.ts"
+    "packages/reports/test/job-money.test.ts",
+    "tests/e2e/job-money.spec.ts"
    ]
   },
   {
@@ -879,24 +879,38 @@
    "title": "Bid and quote management",
    "line": 2989,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)",
-   "missing": "order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "several quotes for a part compared on the same parts, what one leaves out with the estimate for it, what it does not state asked, validity, warranty, terms, lead time; a chosen one takes the place of the estimate once; request lists by trade under Reports",
+   "missing": "the paper itself is not kept in the design, only where it is; the request list does not carry the drawings with it",
+   "files": [
+    "packages/model/src/v4/job-money.ts",
+    "packages/reports/src/costing/job.ts",
+    "apps/web/src/ui/JobMoneyPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/job-money.test.ts",
+    "tests/e2e/job-money.spec.ts"
+   ]
   },
   {
    "section": 66,
    "title": "Actual versus estimated costs",
    "line": 3024,
-   "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 86 of the R3 checklist: see section 51 of the directive of 2026-12-31 (procurement and supplier quotes)",
-   "missing": "order, delivery and installation records (Purchased/Received are only blank print boxes); grouping by room, container, phase or delivery date; single-supplier versus split comparison in the app (`compareBaskets` has no caller)",
-   "files": [],
-   "tests": []
+   "implementation": "done",
+   "testing": "done",
+   "verification": "done",
+   "existing": "orders, changes, bills, receipts, deposits, payments, hours, quantities and days finished; first, present, ordered, paid, forecast and what is left of the budget; a unit price paid becomes the owner’s own price only when taken over, and stays in the design",
+   "missing": "",
+   "files": [
+    "packages/model/src/v4/job-money.ts",
+    "packages/reports/src/costing/job.ts",
+    "apps/web/src/ui/JobMoneyPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/job-money.test.ts",
+    "tests/e2e/job-money.spec.ts"
+   ]
   },
   {
    "section": 67,
@@ -1058,14 +1072,18 @@
    "section": 80,
    "title": "Required cost regression tests",
    "line": 3589,
-   "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "tests 1 to 19 and 22 in cost-directive.test.ts (5 by its amounts)",
-   "missing": "20: rankings; 21: kept estimates",
-   "files": [],
+   "implementation": "done",
+   "testing": "done",
+   "verification": "done",
+   "existing": "all 22, in cost-directive.test.ts and job-money.test.ts; 20 found that Optimize Design did not notice a change of prices: put right",
+   "missing": "",
+   "files": [
+    "packages/reports/src/costing/job.ts"
+   ],
    "tests": [
-    "packages/reports/test/cost-directive.test.ts"
+    "packages/reports/test/cost-directive.test.ts",
+    "packages/reports/test/job-money.test.ts",
+    "tests/e2e/job-money.spec.ts"
    ]
   },
   {

@@ -20,6 +20,7 @@ import { DOOR_FINISH_IDS, DOOR_STYLE_IDS, doorOperation } from './doors.js';
 import { CONTRACTOR_LIMITS, contractorPriceSchema } from './contractors.js';
 import { PRICE_NOTE_LIMIT } from './price-notes.js';
 import { costingSchema, type Costing } from './costing.js';
+import { JOB_LIMITS } from './job-money.js';
 import { ISSUE_KEY, ISSUE_LIMITS, issueMarkSchema, type IssueMark } from './issues.js';
 import { CHECKLIST_KEY, CHECKLIST_LIMITS, checklistMarkSchema, type ChecklistMark } from './checklist.js';
 import { ESTIMATE_LIMITS, alternativeDesign, alternativeHeadSchema, budgetSchema, estimateRevisionSchema, type DesignAlternative, type EstimateRevision, type ProjectBudget } from './estimate.js';
@@ -815,14 +816,24 @@ export function validateDesign(input: unknown): ValidateResult {
     else if (!root.costing || typeof root.costing !== 'object' || Array.isArray(root.costing)) warn('costing', 'removed: not readable');
     else {
       const kept: Record<string, unknown> = {};
+      const LISTS: Readonly<Record<string, number>> = { prices: PRICE_NOTE_LIMIT, bids: JOB_LIMITS.bids, ledger: JOB_LIMITS.entries, kept: JOB_LIMITS.kept };
+      const seen: Record<string, Set<string>> = {};
       for (const [k, v] of Object.entries(root.costing)) {
-        const parts: [string | null, unknown][] = (k === 'prices' && Array.isArray(v)) || (k === 'scopes' && v && typeof v === 'object' && !Array.isArray(v)) ? Object.entries(v as object) : [[null, v]];
+        const parts: [string | null, unknown][] = (Object.hasOwn(LISTS, k) && Array.isArray(v)) || (k === 'scopes' && v && typeof v === 'object' && !Array.isArray(v)) ? Object.entries(v as object) : [[null, v]];
         for (const [at, x] of parts) {
-          const p = costingSchema.safeParse({ [k]: at === null ? x : k === 'prices' ? [x] : { [at]: x } });
+          const p = costingSchema.safeParse({ [k]: at === null ? x : Object.hasOwn(LISTS, k) ? [x] : { [at]: x } });
           const got = p.success ? (p.data as Record<string, unknown>)[k] : undefined;
           if (got === undefined) warn(`costing.${k.slice(0, 40)}${at === null ? '' : `.${at.slice(0, 40)}`}`, `removed: ${p.success ? 'not known' : p.error.issues.map(describeZodIssue).join('; ')}`);
           else if (at === null) kept[k] = got;
-          else if (k === 'prices') { const list = (kept.prices ??= []) as unknown[]; if (list.length < PRICE_NOTE_LIMIT) list.push(...(got as unknown[])); }
+          else if (Object.hasOwn(LISTS, k)) {
+            // one that does not go with those before it, such as a second quote chosen for the same part, is left out
+            const list = (kept[k] ??= []) as { id?: string; chosen?: true; scopes?: string[] }[];
+            const one = (got as typeof list)[0]!;
+            const taken = (seen[k] ??= new Set());
+            const names = k === 'prices' ? [] : [`id ${one.id}`, ...(one.chosen ? one.scopes! : [])];
+            if (list.length >= LISTS[k]! || names.some((n) => taken.has(n))) warn(`costing.${k}.${at.slice(0, 40)}`, 'removed: it does not go with the ones before it');
+            else { list.push(one); for (const n of names) taken.add(n); }
+          }
           else Object.assign((kept[k] ??= {}) as object, got);
         }
       }
