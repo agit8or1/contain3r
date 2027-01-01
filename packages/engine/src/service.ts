@@ -10,6 +10,8 @@ import { LIGHT } from './standing.js';
 /** free floor planned in front of equipment, mm: a planning value of this program (30 in); the product's manual decides */
 export const SERVICE_MM = 762;
 const SERVICED: ReadonlySet<string> = new Set(['waterHeater', 'hvac']);
+/** and the machines of a laundry, which are loaded, mended and replaced from the front */
+export const SERVICED_TOO: ReadonlySet<string> = new Set([...SERVICED, 'washer', 'dryer']);
 
 export interface ServiceZone {
   id: string;
@@ -51,12 +53,12 @@ const indoors = (d: Design, e: { levelId: string; cx: number; cy: number }, p: P
   return !!there && (there === own || Object.values(d.entities).some((j) => j.kind === 'join' && ((j.a === own?.id && j.b === there.id) || (j.b === own?.id && j.a === there.id))));
 };
 /** The free floor each water heater, air handler and outdoor unit is planned with, and what stands in it. */
-export function serviceZones(d: Design): ServiceZone[] {
+export function serviceZones(d: Design, kinds: ReadonlySet<string> = SERVICED): ServiceZone[] {
   const es = Object.values(d.entities);
   const solid = (levelId: string, not: string) => standing(es, d, levelId, not);
   const out: ServiceZone[] = [];
   for (const e of es) {
-    if (e.kind === 'furniture' && SERVICED.has(e.type)) {
+    if (e.kind === 'furniture' && kinds.has(e.type)) {
       const { acrossMm, deepMm } = frontSize(e.type);
       const front = furnitureFront(e.type, e.rot);
       const things = solid(e.levelId, e.id);

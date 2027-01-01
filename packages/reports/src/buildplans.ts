@@ -91,6 +91,7 @@ import { CLASH_NATURES, CLASH_TESTED, CLASH_TESTS, byNature, natureOf } from './
 import { CONFLICT_NOTICE, CONFLICT_SEVERITY, conflicts } from './checks/conflicts.js';
 import { containerSupplySection, containerValueSection } from './container-value.js';
 import { about, costSections, planCost, type PlanCost } from './costs.js';
+import { serviceSection } from './service-places.js';
 import type { Cell, Column, Figure, ReportDoc, Section } from './doc.js';
 
 export const BUILD_PLAN_PARTS = {
@@ -1502,6 +1503,8 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           rows: gear.map((q) => [q.label, `${q.place}${levels.length > 1 ? `, ${levelName.get(q.levelId) ?? ''}` : ''}`, energyLabel(q.energy), q.supply ? `${q.supply.circuit}, ${q.supply.amps} A, ${q.supply.volts} V` : 'none', q.water.join(', ') || '—', q.air ?? '—', q.open.join('; ') || 'The product']),
         },
       });
+    const machines = serviceSection(d);
+    if (machines) sections.push(machines);
     const loose = openCircuits(d);
     if (loose.length)
       sections.push({

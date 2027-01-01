@@ -5,9 +5,9 @@ The text of the directive is in `docs/requirements/MASTER-DIRECTIVE-R3-2027-01-0
 
 Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its state comes from the reading of the code for that directive and has not been checked again against the R3 drawings. A section is "Complete and tested" only when every point of it works and is tested.
 
-- Implemented but incomplete: 97
-- Missing: 2
+- Implemented but incomplete: 98
 - Not yet read for this directive: 1
+- Missing: 1
 
 | Section | Title | Status | Changed under this directive |
 |---|---|---|---|
@@ -51,7 +51,7 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 | [38](#section-38) | Dining and living spaces | Implemented but incomplete |  |
 | [39](#section-39) | Theater and media room design | Implemented but incomplete |  |
 | [40](#section-40) | Office and study design | Implemented but incomplete |  |
-| [41](#section-41) | Storage, laundry and service spaces | Missing |  |
+| [41](#section-41) | Storage, laundry and service spaces | Implemented but incomplete | yes |
 | [42](#section-42) | Door engine | Implemented but incomplete | yes |
 | [43](#section-43) | Window and exterior opening engine | Implemented but incomplete |  |
 | [44](#section-44) | Accessibility and aging in place | Implemented but incomplete |  |
@@ -594,14 +594,14 @@ Made on 2027-01-01. Where an entry points to the directive of 2026-12-31, its st
 
 ## Section 41
 
-**Storage, laundry and service spaces** (requirement: line 1726 of the directive). Status: **Missing**.
+**Storage, laundry and service spaces** (requirement: line 1726 of the directive). Status: **Implemented but incomplete**.
 
-- Existing: see section 65 of the directive of 2026-12-31 (maintenance and lifecycle)
-- Missing, and remaining limits: homeowner manual, intervals, installation dates, warranty tracking, replacement allowances, service records, lifecycle costs
-- Changes: none yet
-- Files changed: none
+- Existing: free floor in front of water heaters, air handlers and outdoor units (packages/engine/src/service.ts); whether equipment can be carried in and out again (packages/reports/src/checks/delivery.ts); places to keep reachable on the plumbing sheets; storage checks and the storage room generator (checks/storage.ts, storage-room.ts)
+- Missing, and remaining limits: network cabinets, cleaning and linen storage as planning tools of their own; clearances from an entered data sheet; homeowner manual, intervals, installation dates, warranty and service records
+- Changes: One table in the plans with every machine that is serviced and replaced: free floor in front of it and what stands there (now also for washers and dryers), supply, water and air, the bedrooms it stands against, and what is left to settle: pan or drain, shut-off, vent, shaking
+- Files changed: `packages/reports/src/service-places.ts`, `packages/engine/src/service.ts`
 - Depends on: manufacturer maintenance intervals and warranties
-- Tests added: none
+- Tests added: `packages/reports/test/service-places.test.ts`
 - Tests there before: none
 
 ## Section 42

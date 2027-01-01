@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The electrical sheets have a table of the machines that are serviced and replaced: free floor in front of each, supply, water and air, the bedrooms it stands against and what is left to settle.
 - Compare roofs: seven kinds side by side for your home, from keeping the original steel roofs to a separate roof over it, with the added cost, what has no price, height, upkeep, moisture, solar panels and warmth. Nothing changes until you choose one.
 - The roof sheets have a schedule of the joints between the container roofs: how the containers meet, length, step, whether rain runs to the joint and what was entered to close it. Points where three or more containers meet are named.
 - Rooms without a heating or cooling unit are listed under Spaces. For each you can enter what was decided: air from the next room, exhaust only, or left unheated on purpose. The plans say it, and the layout follows it.

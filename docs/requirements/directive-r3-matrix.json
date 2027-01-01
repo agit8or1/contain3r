@@ -586,13 +586,18 @@
    "section": 41,
    "title": "Storage, laundry and service spaces",
    "line": 1726,
-   "status": "Missing",
-   "existing": "see section 65 of the directive of 2026-12-31 (maintenance and lifecycle)",
-   "missing": "homeowner manual, intervals, installation dates, warranty tracking, replacement allowances, service records, lifecycle costs",
-   "changes": "",
-   "files": [],
+   "status": "Implemented but incomplete",
+   "existing": "free floor in front of water heaters, air handlers and outdoor units (packages/engine/src/service.ts); whether equipment can be carried in and out again (packages/reports/src/checks/delivery.ts); places to keep reachable on the plumbing sheets; storage checks and the storage room generator (checks/storage.ts, storage-room.ts)",
+   "missing": "network cabinets, cleaning and linen storage as planning tools of their own; clearances from an entered data sheet; homeowner manual, intervals, installation dates, warranty and service records",
+   "changes": "One table in the plans with every machine that is serviced and replaced: free floor in front of it and what stands there (now also for washers and dryers), supply, water and air, the bedrooms it stands against, and what is left to settle: pan or drain, shut-off, vent, shaking",
+   "files": [
+    "packages/reports/src/service-places.ts",
+    "packages/engine/src/service.ts"
+   ],
    "dependencies": "manufacturer maintenance intervals and warranties",
-   "testsAdded": [],
+   "testsAdded": [
+    "packages/reports/test/service-places.test.ts"
+   ],
    "testsExisting": "none"
   },
   {
