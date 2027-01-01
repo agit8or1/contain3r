@@ -3,6 +3,7 @@ import { computeTakeoffV2, courtyardWater, roofAreaParts, roofingSurvey, withEle
 import { sampleDesign, slopeFactor, type Design } from '@contain3r/model/v4';
 import { planCost, roofQuantities, unpricedWork } from '../src/costs.js';
 import { PLAN_AVERAGES } from '../src/cost-averages.js';
+import { steelWork } from '../src/costing/steel.js';
 import base from './fixtures/pinwheel-c-build107.json' with { type: 'json' };
 
 /** The tests section 80 of the cost directive asks for, by its numbers; the fixture is what build 107 printed and never changes. */
@@ -137,5 +138,45 @@ describe('one price for each piece of work', () => {
     for (let i = 1; i < all.length; i++) expect(all[i]!.totalCents).toBeGreaterThan(all[i - 1]!.totalCents);
     const rest = (x: typeof c) => cents(x.rows.filter((r) => !/^plan\.(fin|out)/.test(r.key)));
     expect(new Set(all.map(rest)).size).toBe(1);
+  });
+});
+
+describe('the steel by cuts, hours and pounds', () => {
+  const d = pinwheel();
+  const was = planCost(d);
+  const openings = /^plan\.(cut|wallRemoved)/;
+  const shop = { laborCents: 10000, cutFeetPerHour: 10, steelCents: 150, fitHours: 4, framePounds: 5, beamPounds: 20, postPounds: 12 };
+  const done = (more: object = {}) => planCost({ ...d, costing: { steel: 'work', shop: { ...shop, ...more } } });
+  it('is not used until the figures it needs are there, and says which', () => {
+    const c = planCost({ ...d, costing: { steel: 'work', shop: { laborCents: 10000 } } });
+    expect(c.steel).toBe('opening');
+    expect(c.totalCents).toBe(was.totalCents);
+    expect(c.excluded.find((x) => x.label.startsWith('Steel worked out'))!.what).toMatch(/beam over a removed wall/);
+  });
+  it('takes the place of the prices by the opening, by hand', () => {
+    const c = done();
+    const w = steelWork({ ...d, costing: { shop } });
+    expect(c.steel).toBe('work');
+    expect(c.rows.some((r) => openings.test(r.key))).toBe(false);
+    const row = (k: string) => c.rows.find((r) => r.key === k)!;
+    expect(row('steel.cut').cents).toBe(Math.round((w.cutFt / 10) * 10000));
+    const lb = w.frameFt * 5 + w.beamFt * 20 + w.postFt * 12;
+    expect(row('steel.members').cents).toBe(Math.round(lb * 150));
+    expect(row('steel.fit').hours).toBeCloseTo((lb / 100) * 4, 6);
+    expect(c.excluded.find((x) => x.label === 'Steel work without a figure')!.what).toMatch(/temporary support/);
+    const other = (x: typeof c) => cents(x.rows.filter((r) => !openings.test(r.key) && !r.key.startsWith('steel.')));
+    expect(other(c)).toBe(other(was));
+  });
+  it('a removed wall is cut in both containers', () => {
+    const t = computeTakeoffV2(d).records.filter((r) => r.itemKey === 'steel.cut-perimeter' && /join/.test(r.subject.id));
+    expect(t.length).toBeGreaterThan(0);
+    expect(t.every((r) => /^2\*.*\+ 2\*/.test(r.formula!))).toBe(true);
+  });
+  it('the least charge of a shop is reached, not passed twice, and figures given for the rest take them off the list', () => {
+    expect(done({ minimumCents: 1 }).rows.some((r) => r.key === 'steel.minimum')).toBe(false);
+    const high = done({ minimumCents: 90_000_000 });
+    expect(cents(high.rows.filter((r) => r.key.startsWith('steel.')))).toBe(90_000_000);
+    const held = done({ supportCents: 20000 });
+    expect(held.excluded.some((x) => x.label === 'Holding the steel up while it is cut')).toBe(false);
   });
 });

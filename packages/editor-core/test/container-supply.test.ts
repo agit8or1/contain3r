@@ -1,6 +1,6 @@
 /** Kinds of container compared by what the owner was offered (directive of 2026-12-31, section 41). */
 import { describe, expect, it } from 'vitest';
-import { PREP_ITEM_IDS, parseDesignFile, sampleDesign, serializeDesignV4, supplyAdvice, supplyTotals, type ContainerEntity, type Design, type SupplyOffer } from '@contain3r/model/v4';
+import { PREP_ITEM_IDS, parseDesignFile, sampleDesign, serializeDesignV4, supplyAdvice, supplyRoom, supplyRoomText, supplyTotals, type ContainerEntity, type Design, type SupplyOffer } from '@contain3r/model/v4';
 import { containerSupplySection, planCost } from '@contain3r/reports';
 import { costByWork } from '../../reports/src/costs.js';
 import { EditorStore, chooseSupply, setSupplyOffer } from '../src/index.js';
@@ -78,9 +78,23 @@ describe('kinds of container', () => {
     const say = () => supplyAdvice(supplyTotals(s.doc.containerSupply, specs(s.doc)));
     expect(say()).toMatch(/Two kinds with every figure are needed.*refurbished/);
     s.execute(setSupplyOffer('one-trip', offer(s.doc, 500_000, 0)));
-    expect(say()).toMatch(/^Used costs least.*less than one-trip.*Not compared.*refurbished.*nothing about how sound/);
+    expect(say()).toMatch(/^Used \(condition not said\) costs least.*less than one-trip.*Not compared.*refurbished.*nothing about how sound/);
     const text = JSON.stringify(containerSupplySection(s.doc));
     expect(text).toContain('Refurbished: the sum is only what is known so far');
+  });
+  it('how much repair a used container can take before a new one costs no more', () => {
+    const s = store();
+    const room = () => supplyRoom(supplyTotals(s.doc.containerSupply, specs(s.doc)), boxes(s.doc).length);
+    s.execute(setSupplyOffer('cargo-worthy', { buy: { ...offer(s.doc, 260_000, 0).buy }, transportCents: 50_000, prep: { cleaning: 20_000 } }));
+    expect(room()).toBeNull();
+    const fresh = { ...offer(s.doc, 475_000, 0), transportCents: 50_000 };
+    s.execute(setSupplyOffer('one-trip', fresh));
+    expect(room()!.kinds).toMatchObject([{ kind: 'cargo-worthy', roomCents: 215_000, spentCents: 20_000 }]);
+    expect(room()!.kinds[0]!.open).toContain('coating');
+    expect(supplyRoomText(supplyTotals(s.doc.containerSupply, specs(s.doc)), boxes(s.doc).length)[0]).toMatch(/up to \$2,150 before one-trip would have cost no more\. Entered so far: \$200; not known:/);
+    // a price without its transport says nothing yet
+    s.execute(setSupplyOffer('cargo-worthy', { buy: { ...offer(s.doc, 260_000, 0).buy } }));
+    expect(room()).toBeNull();
   });
   it('is kept in the file and undone; a figure that cannot be read stays unknown and is named', () => {
     const s = store();

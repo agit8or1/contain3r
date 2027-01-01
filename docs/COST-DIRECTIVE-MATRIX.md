@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 3 | 81 | 1 |
-| testing | 4 | 77 | 4 |
-| verification | 81 | 0 | 4 |
+| implementation | 2 | 82 | 1 |
+| testing | 3 | 76 | 6 |
+| verification | 79 | 0 | 6 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -18,8 +18,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 3 | Rebuild the cost estimation engine | partial | partial | open |
 | 4 | Eliminate double counting | partial | done | done |
 | 5 | Interior finishing overhaul | partial | done | done |
-| 6 | Structural steel pricing overhaul | open | open | open |
-| 7 | Container purchasing options | partial | partial | open |
+| 6 | Structural steel pricing overhaul | partial | done | done |
+| 7 | Container purchasing options | partial | done | done |
 | 8 | Regional and local pricing | partial | partial | open |
 | 9 | Pricing source quality | partial | partial | open |
 | 10 | Labor estimation | open | open | open |
@@ -136,17 +136,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 6 Structural steel pricing overhaul
 
-- There: the takeoff has cut length, panels and frame lengths; the estimate takes a price for each opening
-- Missing, and remaining limits: all of it
-- Files: none yet
-- Tests: none yet
+- There: the steel by cuts, hours and pounds at the shop’s figures, in the place of the prices by the opening; lengths from the material list, weights from the engineer’s members or as entered; what has no figure is named; minimum charge and scrap
+- Missing, and remaining limits: weld lengths by the joint, trips and crane time for the steel, a fabricator’s quote compared line by line; the prices by the opening stay the default
+- Files: `packages/reports/src/costing/steel.ts`, `apps/web/src/ui/CostChoices.tsx`
+- Tests: `packages/reports/test/cost-directive.test.ts`, `tests/e2e/cost-choices.spec.ts`
 
 ## 7 Container purchasing options
 
-- There: see section 15 of the R3 checklist: see section 40 of the directive of 2026-12-31 (used container inspection); see section 41 of the directive of 2026-12-31 (container condition and repair costs)
-- Missing, and remaining limits: per-container inspection workflow, all inspection fields, photos, measurements, reports, status, remediation allowances; one figure for each kind, not for each single container; condition findings (section on inspection) do not lead to costs; no published rates for preparation are on record
-- Files: none yet
-- Tests: none yet
+- There: eleven kinds and conditions with price, transport and nine items of making ready; published prices by condition and size to start from; how much repair a used one can take before a new one costs no more
+- Missing, and remaining limits: condition for each single container; share of a load; crane sharing; prices for inspection and refurbished ones could not be read
+- Files: `packages/model/src/v4/container-supply.ts`, `packages/reports/src/costing/container-prices.ts`, `apps/web/src/ui/ContainerSupply.tsx`
+- Tests: `packages/editor-core/test/container-supply.test.ts`, `tests/e2e/container-supply.spec.ts`
 
 ## 8 Regional and local pricing
 

@@ -88,25 +88,38 @@
    "section": 6,
    "title": "Structural steel pricing overhaul",
    "line": 369,
-   "implementation": "open",
-   "testing": "open",
-   "verification": "open",
-   "existing": "the takeoff has cut length, panels and frame lengths; the estimate takes a price for each opening",
-   "missing": "all of it",
-   "files": [],
-   "tests": []
+   "implementation": "partial",
+   "testing": "done",
+   "verification": "done",
+   "existing": "the steel by cuts, hours and pounds at the shop’s figures, in the place of the prices by the opening; lengths from the material list, weights from the engineer’s members or as entered; what has no figure is named; minimum charge and scrap",
+   "missing": "weld lengths by the joint, trips and crane time for the steel, a fabricator’s quote compared line by line; the prices by the opening stay the default",
+   "files": [
+    "packages/reports/src/costing/steel.ts",
+    "apps/web/src/ui/CostChoices.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/cost-directive.test.ts",
+    "tests/e2e/cost-choices.spec.ts"
+   ]
   },
   {
    "section": 7,
    "title": "Container purchasing options",
    "line": 452,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 15 of the R3 checklist: see section 40 of the directive of 2026-12-31 (used container inspection); see section 41 of the directive of 2026-12-31 (container condition and repair costs)",
-   "missing": "per-container inspection workflow, all inspection fields, photos, measurements, reports, status, remediation allowances; one figure for each kind, not for each single container; condition findings (section on inspection) do not lead to costs; no published rates for preparation are on record",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "eleven kinds and conditions with price, transport and nine items of making ready; published prices by condition and size to start from; how much repair a used one can take before a new one costs no more",
+   "missing": "condition for each single container; share of a load; crane sharing; prices for inspection and refurbished ones could not be read",
+   "files": [
+    "packages/model/src/v4/container-supply.ts",
+    "packages/reports/src/costing/container-prices.ts",
+    "apps/web/src/ui/ContainerSupply.tsx"
+   ],
+   "tests": [
+    "packages/editor-core/test/container-supply.test.ts",
+    "tests/e2e/container-supply.spec.ts"
+   ]
   },
   {
    "section": 8,

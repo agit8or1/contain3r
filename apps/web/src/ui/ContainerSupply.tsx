@@ -1,9 +1,10 @@
 /** What each kind of container was offered for, with the work to make it ready. An empty field is not known; 0 is nothing to pay. */
 import { useState } from 'react';
 import {
-  PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, SUPPLY_KIND_IDS, SUPPLY_LIMITS, supplyAdvice, supplySizeLabel, supplyTotals,
+  PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, SUPPLY_KIND_IDS, SUPPLY_LIMITS, supplyAdvice, supplyRoomText, supplySizeLabel, supplyTotals,
   type PrepItem, type SupplyKind, type SupplyOffer, type SupplySize,
 } from '@contain3r/model/v4';
+import { CONTAINER_PRICES, CONTAINER_PRICES_READ } from '@contain3r/reports';
 import { chooseSupply, setSupplyOffer } from '@contain3r/editor-core';
 import { useEditor, useStore } from './hooks';
 
@@ -57,7 +58,7 @@ export function ContainerSupplySection() {
   return (
     <div className="section" id="container-supply">
       <h2>Kinds of container</h2>
-      <p className="fine">Enter what you were offered, for one container. Leave a field empty while you do not know it; enter 0 when there is nothing to pay. The program has no prices of its own for this.</p>
+      <p className="fine">Enter what you were offered, for one container. Leave a field empty while you do not know it; enter 0 when there is nothing to pay. Where a published price for the condition could be read, you can start from it. Transport already in the price is 0 here.</p>
       <label>
         Kind{' '}
         <select aria-label="Kind of container to enter" value={kind} onChange={(e) => setKind(e.target.value as SupplyKind)}>
@@ -68,7 +69,22 @@ export function ContainerSupplySection() {
           ))}
         </select>
       </label>
-      {[...new Set(specs)].map((x) => field(`Price, ${supplySizeLabel(x)}`, o.buy?.[x], (c) => inGroup('buy', x, c)))}
+      {[...new Set(specs)].map((x) => {
+        const seen = x === 'custom' ? undefined : CONTAINER_PRICES[kind]?.[x];
+        return (
+          <div key={x}>
+            {field(`Price, ${supplySizeLabel(x)}`, o.buy?.[x], (c) => inGroup('buy', x, c))}
+            {seen && o.buy?.[x] === undefined && (
+              <p className="fine" data-published={x}>
+                Published: ${seen.low.toLocaleString('en-US')} to ${seen.high.toLocaleString('en-US')} without transport. {seen.from}.{' '}
+                <button className="btn small" onClick={() => save({ ...o, buy: { ...o.buy, [x]: seen.mid * 100 }, from: o.from ?? `Published, read ${CONTAINER_PRICES_READ}: ${seen.from}` })}>
+                  Use ${seen.mid.toLocaleString('en-US')}
+                </button>
+              </p>
+            )}
+          </div>
+        );
+      })}
       {field('Transport', o.transportCents, (c) => save(c === undefined ? without(o, 'transportCents') : { ...o, transportCents: c }))}
       {PREP_ITEM_IDS.map((k) => field(PREP_ITEMS[k], o.prep?.[k], (c) => inGroup('prep', k, c)))}
       <label>
@@ -115,6 +131,9 @@ export function ContainerSupplySection() {
             </tbody>
           </table>
           <p data-role="supply-advice">{supplyAdvice(totals)}</p>
+          {supplyRoomText(totals, specs.length).map((t) => (
+            <p key={t} data-role="supply-room">{t}</p>
+          ))}
           <label>
             The estimate in the build plans counts with{' '}
             <select aria-label="Kind of container in the estimate" value={s?.chosen ?? ''} onChange={(e) => run(chooseSupply((e.target.value || null) as SupplyKind | null))}>

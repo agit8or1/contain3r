@@ -50,12 +50,12 @@ export function overlapsOf(d: Design, rows: readonly OverlapRow[], facts: { part
       why: 'The price of a shower is for a prefabricated or basic one, which can come with walls of its own. Tile for the same walls is counted beside it.',
       options: [KEEP('Keep both: base, glass and valve in the one, tile in the other'), { id: 'leave.tile', label: 'Leave out the tile: the shower comes with its walls', drops: tile.map((r) => r.key) }],
     });
-  const beam = of(/^plan\.(wallRemoved|cut\w+)$/);
+  const beam = of(/^(plan\.(wallRemoved|cut\w+)|steel\.(members|fit))$/);
   const steel = of(/^plan\.sumSteel$/);
   if (beam.length && steel.length)
     out.push({
       id: 'steel.engineer', title: 'Beams and posts', sure: false, rows: [...steel, ...beam].map((r) => r.label), cents: Math.min(sum(steel), sum(beam)),
-      why: 'The published price of a removed wall is with a beam. Your own sum for the engineer’s steel may have the same beams in it.',
+      why: 'The price of the openings is with beams and frames. Your own sum for the engineer’s steel may have the same beams in it.',
       options: [KEEP('Keep both: my sum is for other steel'), { id: 'leave.own', label: 'Leave out my sum: the openings have it', drops: steel.map((r) => r.key) }, { id: 'leave.openings', label: 'Leave out the prices of the openings: my sum has all of it', drops: [...new Set(beam.map((r) => r.key))] }],
     });
   const lights = of(/^plan\.recessed$/);

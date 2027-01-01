@@ -6,12 +6,13 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
-import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, type InteriorMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 import { FINISH_AVERAGES, type FinishAverage } from './costing/finish-averages.js';
 import { interiorCount } from './costing/interior.js';
+import { steelWork } from './costing/steel.js';
 import { overlapsOf, type Overlap } from './costing/overlaps.js';
 
 /** how the quantity of a line was got; the rate is another matter */
@@ -49,6 +50,8 @@ export interface CostRow {
   self?: boolean;
   /** what the same work would be with a contractor, when `self` */
   hiredCents?: number;
+  /** hours of work, where they are known */
+  hours?: number;
   /** design objects it is counted on, where they are known one by one */
   objects?: string[];
 }
@@ -87,6 +90,8 @@ export interface PlanCost {
   excluded: { label: string; what: string }[];
   /** how the interior is counted, and the same by the other method, for comparison only; null where that cannot be said */
   interior: { method: InteriorMethod; level: FinishLevel; cents: number; otherCents: number | null };
+  /** the steel: by the opening, or by cuts, hours and pounds */
+  steel: SteelMethod;
   /** prices that have, or may have, the same work in them */
   overlaps: Overlap[];
   /** the local cost index the averages were multiplied by */
@@ -343,12 +348,23 @@ export function planCost(d: Design): PlanCost {
       gone.set(ft, [...(gone.get(ft) ?? []), e.widthMm]);
     } else cut[e.widthMm >= LARGE_CUT_MM ? 'large' : OPENING_DEFS[e.type].kind === 'window' ? 'window' : 'door'] += through ? 2 : 1;
   }
+  // the steel by cuts, hours and pounds, once the shop's figures are complete enough; the prices by the opening until then
+  const work = boxes ? steelWork(d) : null;
+  const byWork = costing?.steel === 'work' && !!work?.cutFt && !work.wants.length;
+  if (costing?.steel === 'work' && work?.wants.length) no('Steel worked out from hours and pounds', `not used yet: enter ${work.wants.map((x) => inText(x)).join(', ')}. The published prices by the opening are in the total until then`);
+  const shopFrom = costing?.shopFrom ? `figures entered here: ${costing.shopFrom}` : 'figures entered here';
+  for (const l of work?.lines ?? [])
+    if (byWork || l.key === 'steel.join')
+      raw.push({ key: l.key, group: PLAN_GROUPS.steel, label: l.label, quantity: l.quantity, unit: l.unit, rateCents: l.rateCents, cents: l.cents, lowCents: l.cents, highCents: l.cents, own: true, source: shopFrom, method: 'work', ...(l.hours ? { hours: l.hours } : {}) });
+  if (byWork && work!.open.length) no('Steel work without a figure', work!.open.join(', '));
+  const steelFrom = raw.length;
   put('plan.cutDoor', cut.door);
   put('plan.cutWindow', cut.window);
   put('plan.cutLarge', cut.large);
   if (d.allowances['plan.wallRemoved']) put('plan.wallRemoved', sum([...gone.values()].map((x) => x.length)));
   else for (const [ft, xs] of [...gone].sort((p, q) => q[0] - p[0])) put('plan.wallRemoved', xs.length, `${PLAN_AVERAGES['plan.wallRemoved'].label}, ${ft} ft long`, wallRemovedRate(sum(xs) / xs.length));
 
+  if (byWork) raw.splice(steelFrom, raw.length - steelFrom, ...raw.slice(steelFrom).filter((r) => !/^plan\.(cut|wallRemoved)/.test(r.key)));
   const areaSfGround = sum(es.filter((e): e is ContainerEntity => e.kind === 'container' && e.levelId === d.levels[0]?.id).map((e) => { const r = containerRect(e); return ((r.maxX - r.minX) * (r.maxY - r.minY)) / 92903.04; }));
   if (boxes) {
     const system = d.foundation?.system ?? 'piers';
@@ -440,8 +456,8 @@ export function planCost(d: Design): PlanCost {
       const work = open.filter((x) => !x.startsWith('price of ') && x !== 'transport');
       if (work.length) no('Making the containers ready', `not entered for ${kind}: ${work.join(', ')}`);
     } else no('Checking, cleaning and rust repair of the containers', `${count(boxes, 'container')}, with their factory floors: treat or replace them. It depends on the containers bought; no rate is on record`);
-    if (removed) no('Holding the steel up while it is cut', `${count(removed, 'removed wall')}: the engineer says what stands there meanwhile. The sources of the cutting prices do not name it`);
-    if (seams.length) no('Joining and sealing the containers to each other', `${count(seams.length, 'joint')}, about ${Math.round(sum(seams.map((f) => f.to - f.from)) / 304.8)} ft along the floor and the same along the roof: connections, sealant and flashing; no rate is on record`);
+    if (removed && !raw.some((r) => r.key === 'steel.support')) no('Holding the steel up while it is cut', `${count(removed, 'removed wall')}: the engineer says what stands there meanwhile. The sources of the cutting prices do not name it`);
+    if (seams.length && !raw.some((r) => r.key === 'steel.join')) no('Joining and sealing the containers to each other', `${count(seams.length, 'joint')}, about ${Math.round(sum(seams.map((f) => f.to - f.from)) / 304.8)} ft along the floor and the same along the roof: connections, sealant and flashing; no rate is on record`);
     no('Site inspections and waste disposal', `they depend on the building department and the dump. A waste container of 20 yards is about ${about(PLAN_AVERAGES['plan.dumpster'].mid * 100)} each time; how many are needed is not known`);
     const yard = designSnapshot(d).total.courtyardMm2;
     if (yard > 1e6) no('Drainage and surface of the courtyard', `about ${Math.round(yard / 92903.04)} sq ft with walls round it: rain has no way out until a drain is designed; no rate is on record`);
@@ -506,7 +522,7 @@ export function planCost(d: Design): PlanCost {
   });
   const { total } = designSnapshot(d);
   const provisionalCents = sum(rows.filter((r) => r.provisional).map((r) => r.cents));
-  return { region, interior, overlaps, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, thermalSf: total.thermalMm2 / 92903.04, servedSf: servedFloor(d).total.direct / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  return { region, interior, steel: byWork ? 'work' : 'opening', overlaps, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, thermalSf: total.thermalMm2 / 92903.04, servedSf: servedFloor(d).total.direct / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
@@ -517,10 +533,12 @@ const WORK: readonly { label: string; rows?: RegExp; partOf?: readonly [row: Reg
   { label: 'Crane and placement', rows: /^plan\.crane$/ },
   { label: 'Site preparation', rows: /^plan\.sumSite$/, own: 'Soil test and site work' },
   { label: 'Foundation', rows: /^plan\.(pier|slab|groundCover)$/, without: 'no rate for the system chosen, or no container' },
-  { label: 'Cutting the steel, with frames around openings', rows: /^plan\.(cut\w+|wallRemoved)$/ },
+  { label: 'Cutting the steel, with frames around openings', rows: /^(plan\.(cut\w+|wallRemoved)|steel\.(?!join|coat|inspect)\w+)$/ },
   { label: 'Extra steel and reinforcement', rows: /^plan\.sumSteel$/, own: 'Extra steel from the engineer' },
+  { label: 'Joining the containers', rows: /^steel\.join$/, once: true },
+  { label: 'Inspection of the welds', rows: /^steel\.inspect$/, once: true },
   { label: 'Welding', partOf: [/^plan\.(cut\w+|wallRemoved)$/, 'cutting the steel, which its sources call “cut and framed”'], without: 'welds between containers and to the foundation, for which no rate is on record' },
-  { label: 'Corrosion protection', without: 'paint on cut edges, welds and the underside has no rate on record' },
+  { label: 'Corrosion protection', rows: /^steel\.coat$/, without: 'paint on cut edges, welds and the underside has no rate on record' },
   { label: 'Roof covering and gutters', rows: /^plan\.(roof\w+|gutter)$/, without: 'no covering is chosen, it is in your own sum for the outside, or it is a roof drawn on the plan, listed with the decks' },
   { label: 'Outside walls: paint, barrier, siding', rows: /^plan\.(sumOutside|out\w+)$/, own: 'Outside paint or cladding, roof covering and gutters' },
   { label: 'Rain drainage', rows: /^plan\.sumDrainage$/, own: 'Rain drainage around the home' },

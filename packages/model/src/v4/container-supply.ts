@@ -8,9 +8,15 @@ import { CONTAINER_SPECS, type SpecId } from './specs.js';
 export const SUPPLY_KINDS = {
   new: 'New from the factory',
   'one-trip': 'One-trip',
-  used: 'Used',
+  'nearly-new': 'Nearly new',
+  'cargo-worthy': 'Used (cargo-worthy)',
+  'weather-tight': 'Used (wind and watertight)',
+  used: 'Used (condition not said)',
+  'as-is': 'Used (as it is)',
   refurbished: 'Refurbished',
+  modified: 'Already modified by someone else',
   specialty: 'Specialty, such as open side or insulated',
+  owned: 'Already yours',
 } as const;
 export type SupplyKind = keyof typeof SUPPLY_KINDS;
 export const SUPPLY_KIND_IDS = Object.keys(SUPPLY_KINDS) as SupplyKind[];
@@ -109,6 +115,37 @@ export function supplyTotals(s: ContainerSupply | undefined, specs: readonly Sup
     ];
     return [{ kind, label: SUPPLY_KINDS[kind], buyCents, transportCents, prepCents, totalCents: buyCents + transportCents + prepCents, unknown }];
   });
+}
+export interface SupplyRoom {
+  kind: SupplyKind;
+  label: string;
+  /** what making ONE container ready may cost before it costs as much as the new one; below zero: it costs more already */
+  roomCents: number;
+  /** what is entered for making one ready, and what is not */
+  spentCents: number;
+  open: string[];
+}
+/** How much repair a kind can take before a new container would have cost no more; null without a new or one-trip kind that is complete. */
+export function supplyRoom(totals: readonly SupplyTotal[], boxes: number): { against: SupplyTotal; kinds: SupplyRoom[] } | null {
+  const fresh = (t: SupplyTotal) => t.kind === 'new' || t.kind === 'one-trip';
+  const against = totals.filter((t) => fresh(t) && !t.unknown.length).sort((a, b) => a.totalCents - b.totalCents)[0];
+  if (!against || !boxes) return null;
+  const preps = new Set(PREP_ITEM_IDS.map((k) => PREP_ITEMS[k].toLowerCase()));
+  const kinds = totals
+    .filter((t) => !fresh(t) && t.unknown.every((x) => preps.has(x)))
+    .map((t) => ({ kind: t.kind, label: t.label, roomCents: Math.round((against.totalCents - t.buyCents - t.transportCents) / boxes), spentCents: Math.round(t.prepCents / boxes), open: t.unknown }));
+  return kinds.length ? { against, kinds } : null;
+}
+/** The same in sentences, one for each kind. */
+export function supplyRoomText(totals: readonly SupplyTotal[], boxes: number): string[] {
+  const r = supplyRoom(totals, boxes);
+  const usd = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
+  const ref = r?.against.label.toLowerCase();
+  return (r?.kinds ?? []).map((k) =>
+    k.roomCents <= 0
+      ? `${k.label}: costs as much as ${ref} or more before any work on it.`
+      : `${k.label}: making one ready may cost up to ${usd(k.roomCents)} before ${ref} would have cost no more. Entered so far: ${usd(k.spentCents)}${k.spentCents > k.roomCents ? ', which is past that' : ''}${k.open.length ? `; not known: ${k.open.join(', ')}` : ''}.`,
+  );
 }
 /** Which costs least, in a sentence: only kinds with every figure are compared. */
 export function supplyAdvice(totals: readonly SupplyTotal[]): string {

@@ -5,7 +5,7 @@
  */
 import { designSnapshot, designSteelCuts, interiorSize } from '@contain3r/engine';
 import { intersectionArea, netCuts } from '@contain3r/geometry';
-import { supplySizeLabel, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, formatArea, supplyAdvice, supplyTotals, type ContainerEntity, type Design } from '@contain3r/model/v4';
+import { supplySizeLabel, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, formatArea, supplyAdvice, supplyRoomText, supplyTotals, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import type { PlanCost } from './costs.js';
 import type { Cell, Column, Section } from './doc.js';
 
@@ -105,6 +105,7 @@ export function containerSupplySection(d: Design): Section | null {
     level: 2,
     paragraphs: [
       `For the ${n} ${n === 1 ? 'container' : 'containers'} of this design, by the figures you entered. ${supplyAdvice(totals)}`,
+      ...supplyRoomText(totals, n),
       ...totals.filter((t) => t.unknown.length).map((t) => `${t.label}: the sum is only what is known so far. Missing: ${t.unknown.join(', ')}.`),
       ...totals.flatMap((t, i) => (offers[i]!.from ? [`${t.label}: ${offers[i]!.from}.`] : [])),
       d.containerSupply!.chosen ? `The estimate counts with: ${SUPPLY_KINDS[d.containerSupply!.chosen].toLowerCase()}.` : 'The estimate counts with the averages of the program until you choose a kind.',

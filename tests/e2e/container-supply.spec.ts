@@ -37,11 +37,18 @@ test('kinds of container: figures entered, compared only when complete, chosen f
   await expect(sec.locator('[data-role="supply-advice"]')).toContainText('Two kinds with every figure are needed');
   await sec.locator('input[type="number"]').last().fill('0');
   await sec.locator('input[type="number"]').last().blur();
-  await expect(sec.locator('[data-role="supply-advice"]')).toContainText('Used costs least, ready to build with: $3,000 less than one-trip');
+  await expect(sec.locator('[data-role="supply-advice"]')).toContainText('Used (condition not said) costs least, ready to build with: $3,000 less than one-trip');
   await sec.locator('select[aria-label="Kind of container in the estimate"]').selectOption('used');
   expect(await page.evaluate(() => (window as any).__contain3r.editor.store.doc.containerSupply.chosen)).toBe('used');
+  await expect(sec.locator('[data-role="supply-room"]')).toContainText('may cost up to $2,400 before one-trip');
   if (process.env.SUPPLY_SHOT) await sec.screenshot({ path: process.env.SUPPLY_SHOT });
   await page.keyboard.press('Control+z');
   await expect(sec.locator('select[aria-label="Kind of container in the estimate"]')).toHaveValue('');
+  // a published price is offered, and is only there once it is taken
+  await kind.selectOption('cargo-worthy');
+  await expect(row('cargo-worthy')).toHaveCount(0);
+  await sec.getByRole('button', { name: 'Use $2,600' }).click();
+  await expect(row('cargo-worthy').locator('td').last()).toHaveText('at least $5,200');
+  await expect(sec.getByLabel('Offered by, and when')).toHaveValue(/^Published, read 2027-01-01/);
   expect(errors).toEqual([]);
 });

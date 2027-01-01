@@ -34,6 +34,17 @@ test('the interior one way or the other, the level, own work, and a price that m
   expect((await costing()).settled).toEqual({ 'interior.walls': 'leave.walls' });
   await walls.getByRole('button', { name: 'Open again' }).click();
   await expect.poll(total).toBe(both);
+  await page.selectOption('#cost-steel', 'work');
+  const shop = page.locator('#cost-shop');
+  await expect(page.locator('#cost-shop-state')).toContainText('Not used yet');
+  await expect.poll(total).toBe(both);
+  for (const k of ['laborCents', 'steelCents', 'cutFeetPerHour']) await shop.locator('tr', { has: page.locator(`[data-shop="${k}"]`) }).getByRole('button').click();
+  for (const [k, v] of [['fitHours', '4'], ['framePounds', '5'], ['beamPounds', '20'], ['postPounds', '12']] as const) {
+    await shop.locator(`[data-shop="${k}"]`).fill(v);
+    await shop.locator(`[data-shop="${k}"]`).blur();
+  }
+  await expect(page.locator('#cost-shop-state')).toContainText('In use');
+  expect(await total()).not.toBe(both);
   await box.screenshot({ path: 'test-results/cost-choices.png' });
   expect(errors).toEqual([]);
 });
