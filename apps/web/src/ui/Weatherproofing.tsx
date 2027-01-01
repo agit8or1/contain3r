@@ -47,6 +47,8 @@ import { counted,
   YARD_OVERFLOW_LABELS,
   YARD_SURFACES,
   YARD_SURFACE_LABELS,
+  YARD_PUMPS,
+  YARD_PUMP_LABELS,
   type YardDrainage,
 } from '@contain3r/model/v4';
 import {
@@ -61,18 +63,18 @@ import {
   setWeatherproofingOptions,
   startWeatherproofing,
 } from '@contain3r/editor-core';
-import { passageList, penetrationGaps, weatherproofingSurvey, weatherproofingWarnings, courtyardWater, stormRows, type CourtyardWater } from '@contain3r/engine';
+import { passageList, penetrationGaps, weatherproofingSurvey, weatherproofingWarnings, courtyardWater, stormRows, yardFlow, yardPipeFall, type CourtyardWater } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 type Run = (m: Parameters<ReturnType<typeof useEditor>['run']>[0]) => void;
 
 /** a number field that saves on blur (empty = not entered) */
-function Num({ label, value, onSave, step = 0.01, max = 10000, unit, width = 60 }: { label: string; value: number | undefined; onSave: (v: number | undefined) => void; step?: number; max?: number; unit?: string; width?: number }) {
+function Num({ label, value, onSave, step = 0.01, min = 0, max = 10000, unit, width = 60 }: { label: string; value: number | undefined; onSave: (v: number | undefined) => void; step?: number; min?: number; max?: number; unit?: string; width?: number }) {
   return (
     <label title={label}>
       {label}{' '}
-      <input type="number" aria-label={label} min={0} max={max} step={step} style={{ width }} defaultValue={value ?? ''} key={`${label}:${value}`} onBlur={(e) => num(e.target.value) !== value && onSave(num(e.target.value))} />
+      <input type="number" aria-label={label} min={min} max={max} step={step} style={{ width }} defaultValue={value ?? ''} key={`${label}:${value}`} onBlur={(e) => num(e.target.value) !== value && onSave(num(e.target.value))} />
       {unit ? ` ${unit}` : ''}
     </label>
   );
@@ -103,11 +105,48 @@ function Storms({ waters, metric }: { waters: readonly CourtyardWater[]; metric:
           <li key={w.yard.id}>
             {waters.length > 1 ? `Courtyard ${n + 1}: ` : ''}
             {stormRows(w).map((r) => `${r.rainIn} in of rain (${Math.round(r.skyGal + (r.roofGal ?? 0)).toLocaleString('en-US')} gal): ${deep(r.depthIn)}${r.overSills ? ', over the door sills' : ''}`).join('; ')}.
+            {yardFlow(w) && ` At the rainfall entered ${w.roofSf === null ? 'at least ' : ''}about ${Math.round(yardFlow(w)!.gpm)} gallons arrive each minute: the rate its drains are sized from.`}
+            {(yardPipeFall(w.plan) ?? 0) > 0 && ` The pipe can fall at most ${Math.round(yardPipeFall(w.plan)! * 10) / 10}%.`}
+            {w.notes.map((t) => ` ${t}`)}
             {w.roofSf === null && ' Water from the roofs is not known and comes on top.'}
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** parts of the courtyard with a surface of their own; the chosen surface covers the rest */
+function MixedSurfaces({ yard, save }: { yard: YardDrainage; save: (y: Partial<YardDrainage>) => void }) {
+  const [kind, setKind] = useState<(typeof YARD_SURFACES)[number]>('planting');
+  const [sf, setSf] = useState('');
+  const list = yard.mixed ?? [];
+  const put = (mixed: typeof list) => save({ mixed: mixed.length ? mixed : undefined });
+  return (
+    <span data-role="yard-mixed">
+      Parts with another surface:{' '}
+      {list.map((m, i) => <span key={i}>{YARD_SURFACE_LABELS[m.surface]} {m.sf} sq ft <button className="btn small" aria-label={`Remove ${YARD_SURFACE_LABELS[m.surface]}`} onClick={() => put(list.filter((_, j) => j !== i))}>×</button> </span>)}
+      <select aria-label="Surface of the part" value={kind} onChange={(e) => setKind(YARD_SURFACES.find((x) => x === e.target.value)!)}>{YARD_SURFACES.map((x) => <option key={x} value={x}>{YARD_SURFACE_LABELS[x]}</option>)}</select>{' '}
+      <input type="number" aria-label="Area of the part, sq ft" min={1} style={{ width: 60 }} value={sf} onChange={(e) => setSf(e.target.value)} /> sq ft{' '}
+      <button className="btn small" disabled={!(Number(sf) > 0) || list.length >= 12} onClick={() => { put([...list, { surface: kind, sf: Number(sf) }]); setSf(''); }}>Add</button>
+    </span>
+  );
+}
+/** the rainfall counts only with the place it was read */
+function RainFields({ yard, save }: { yard: YardDrainage; save: (y: Partial<YardDrainage>) => void }) {
+  const [inches, setInches] = useState(String(yard.rain?.inches ?? ''));
+  const [minutes, setMinutes] = useState(String(yard.rain?.minutes ?? ''));
+  const [source, setSource] = useState(yard.rain?.source ?? '');
+  const ok = Number(inches) > 0 && Number(minutes) > 0 && source.trim() !== '';
+  return (
+    <span data-role="yard-rain">
+      Rainfall to plan for{' '}
+      <input type="number" aria-label="Rain, inches" min={0} step={0.01} style={{ width: 60 }} value={inches} onChange={(e) => setInches(e.target.value)} /> in within{' '}
+      <input type="number" aria-label="Rain, minutes" min={1} style={{ width: 60 }} value={minutes} onChange={(e) => setMinutes(e.target.value)} /> minutes, from{' '}
+      <input aria-label="Source of the rainfall" maxLength={300} placeholder="for example NOAA Atlas 14, date" value={source} onChange={(e) => setSource(e.target.value)} />{' '}
+      <button className="btn small" disabled={!ok} onClick={() => save({ rain: { inches: Number(inches), minutes: Number(minutes), source: source.trim() } })}>Use</button>{' '}
+      {yard.rain && <button className="btn small" onClick={() => { save({ rain: undefined }); setInches(''); setMinutes(''); setSource(''); }}>Remove</button>}
+    </span>
   );
 }
 
@@ -140,6 +179,17 @@ function YardFields({ yard, metric, save, n = 0 }: { n?: number; yard: YardDrain
           ))}
         </select>
       </label>{' '}
+      <Num label="Outlet below the drain" unit={metric ? 'cm' : 'in'} step={0.25} min={-390} max={390} value={yard.dropMm === undefined ? undefined : Math.round((yard.dropMm / unit) * 100) / 100} onSave={(v) => save({ dropMm: v === undefined ? undefined : v * unit })} />{' '}
+      <Num label="Pipe to the outlet" unit={metric ? 'm' : 'ft'} step={1} max={3000} value={yard.runMm === undefined ? undefined : Math.round((yard.runMm / (metric ? 1000 : 304.8)) * 10) / 10} onSave={(v) => save({ runMm: v ? v * (metric ? 1000 : 304.8) : undefined })} />{' '}
+      <label>
+        Pump{' '}
+        <select id={`wp-yard-pump${n || ''}`} value={yard.pump ?? ''} onChange={(e) => save({ pump: YARD_PUMPS.find((x) => x === e.target.value) })}>
+          <option value="">None</option>
+          {YARD_PUMPS.map((x) => <option key={x} value={x}>{YARD_PUMP_LABELS[x]}</option>)}
+        </select>
+      </label>{' '}
+      <MixedSurfaces yard={yard} save={save} />
+      <RainFields yard={yard} save={save} />
       <Check label="Pipe can be cleaned from an opening" value={yard.cleanout} onSave={(v) => save({ cleanout: v || undefined })} />{' '}
       <label>
         Sized by, for which rainfall{' '}

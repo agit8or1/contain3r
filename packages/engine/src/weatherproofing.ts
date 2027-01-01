@@ -422,6 +422,7 @@ export function weatherproofingWarnings(doc: Design): WeatherproofingWarning[] {
   if (wp.drainage?.courtyards)
     for (const y of courtyardWater(doc)) {
       for (const f of y.faults) w('courtyard-details', 'warning', `Courtyard drainage: ${f}`);
+      if (y.plan.pump === 'mains') w('courtyard-details', 'warning', `Courtyard drainage: ${y.notes[0]}`);
       if (y.missing.length) w('courtyard-details', 'warning', `Courtyard drainage is planned but not designed. Not entered: ${y.missing.join('; ')}. Every inch of rain is about ${Math.round(y.galPerInch)} gallons in it${y.doors.length ? `, and ${y.doors.length} door${y.doors.length === 1 ? ' opens' : 's open'} onto it` : ''}.`);
     }
   if (wp.preserveWeeps === false) w('weeps', 'warning', 'Drainage paths sealed: window sills are sealed all round, which can trap water behind the sealant. Keep weep and drainage paths open.');

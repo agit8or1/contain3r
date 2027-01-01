@@ -155,7 +155,7 @@ describe('validation project: container joints sealed once each', () => {
     expect(y.galPerInch).toBeCloseTo(y.areaSf * 0.62338, 2);
     expect(y.roofSf).toBeNull();
     expect(y.faults).toEqual([]);
-    expect(y.missing).toHaveLength(9);
+    expect(y.missing).toHaveLength(11);
     e.weatherproofing!.drainage = { courtyards: true, yard: { surface: 'pavers', stepMm: 150, fallPct: 2, drains: 2, overflow: 'under-container', cleanout: true, designedBy: 'Civil engineer, 4 in per hour' } };
     e.conditions = { ...e.conditions, drainage: { value: 'To the street', source: 'own' } } as never;
     expect(validateDesign(e).ok).toBe(true);

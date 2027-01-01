@@ -555,12 +555,21 @@
    "title": "Courtyard design and drainage",
    "line": 1748,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 22 of the R3 checklist: see section 9 of the directive of 2026-12-31 (courtyard and site drainage)",
-   "missing": "paving, deck and planting as separate areas of one courtyard; heights of walking surface, ground and outlet; permeable ground; pumps; a deck on the courtyard counted once beside it; one dedicated wizard",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "partial",
+   "existing": "catchment from sky and known roofs, several surfaces in one courtyard, step at the sills, fall, drains, outlet height and pipe length with the fall they allow, pump with what follows from it, overflow, blocked-drain depths for four storms, gallons a minute at the rainfall entered with its source, access for cleaning, destination, and prices for surface, drains and pipe",
+   "missing": "spot heights drawn on the plan; how much soaks into permeable ground (counted as running off); rainfall is entered, not looked up; prices for pump, planting, pool and overflow; partly enclosed courtyards",
+   "files": [
+    "packages/engine/src/courtyard-water.ts",
+    "packages/reports/src/roofsheet.ts",
+    "apps/web/src/ui/Weatherproofing.tsx",
+    "packages/reports/src/costs.ts"
+   ],
+   "tests": [
+    "packages/reports/test/courtyard-concept.test.ts",
+    "packages/reports/test/courtyard-water.test.ts",
+    "tests/e2e/courtyards.spec.ts"
+   ]
   },
   {
    "section": 37,

@@ -95,7 +95,7 @@ export const SCOPE_RULES: Readonly<Record<CostScope, ScopeRule>> = {
   well: { stage: 'site', group: 'base', rows: /^plan\.well$/, otherwise: ['no', 'water from a main is counted on'] },
   septic: { stage: 'site', group: 'base', rows: /^plan\.septic$/, otherwise: ['no', 'a sewer is counted on'] },
   drainage: { stage: 'site', group: 'base', rows: /^plan\.sumDrainage$/, gaps: /^Rain drainage/, otherwise: ['ask', 'it depends on the lot and the soil'] },
-  courtyard: { stage: 'site', group: 'base', gaps: /^Drainage and surface of the courtyard$/, otherwise: ['no', 'the design has none'] },
+  courtyard: { stage: 'site', group: 'base', rows: /^plan\.yard/, gaps: /^Drainage and surface of the courtyard$/, otherwise: ['no', 'the design has none'] },
   driveway: { stage: 'site', group: 'base', within: SITE, otherwise: ['ask', 'not drawn: its length and surface are open'] },
   landscaping: { stage: 'site', group: 'base', within: SITE, otherwise: ['ask', 'not designed'] },
   inspections: { stage: null, group: 'fees', gaps: /^Site inspections$/, otherwise: ['open', 'the building department says'] },

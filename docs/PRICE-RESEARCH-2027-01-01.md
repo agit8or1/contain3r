@@ -852,3 +852,12 @@ Half-bath rough-in, furring, vapor barrier, grading, catch basin, drain pipe, si
 - LatestCost (December 18, 2025): cold-formed steel $6 / $11 / $22 a sq ft, studs and connectors only. Not used: no floor, roof or sheathing in it. https://latestcost.com/wood-frame-steel-frame-cost-pricing/
 - Design Transition Studio (August 12, 2026): insulated panels $12.50 / $19 / $29.50 a sq ft installed, without saying of what area. Not used. https://designtransitionstudio.com/building-sips-cost-clear-price-ranges-what-impacts-them/
 - Angi and HomeGuide refused to be read.
+
+## Courtyard surface and drains
+
+- Inch Calculator (updated July 17, 2023; says it uses 2027 prices): patios with material, labor and equipment: gravel $6 to $16, poured concrete $5 to $15, pavers $8 to $25 a sq ft. https://www.inchcalculator.com/cost-to-install-patio
+- LawnStarter (December 28, 2026), with installation: gravel 2 to 3 in $2.35 to $6.20, plain slab $4 to $9, concrete pavers $8.70 to $16.70 a sq ft. https://lawnstarter.com/blog/cost/patio-price
+- Homewyse (May 2026): concrete patio $10.30 to $12.64 a sq ft, without excavation, gravel base and overhead. https://www.homewyse.com/services/cost_to_install_concrete_patio.html
+- ThePricer (July 15, 2026): catch basin installed at a home $590 to $2,100, from reports of two cities; buried yard drains $8 to $15 a foot, quoted from HomeGuide. https://www.thepricer.org/how-much-does-a-concrete-catch-basin-cost/
+- Landscaping Network (no date): drains with inlets below ground $8 to $10 a foot, installation. https://landscapingnetwork.com/drainage/cost.html
+- HomeAdvisor refused to be read. No installed price was found for an outdoor pump, planting or an overflow: those stay without a price.

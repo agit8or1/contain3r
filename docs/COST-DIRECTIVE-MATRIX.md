@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 60 | 24 |
-| verification | 61 | 1 | 23 |
+| testing | 1 | 59 | 25 |
+| verification | 60 | 2 | 23 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -48,7 +48,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 33 | Configurable roof systems | partial | partial | open |
 | 34 | Roof geometry and quantity corrections | partial | done | done |
 | 35 | Roof cost and lifecycle comparison | partial | partial | open |
-| 36 | Courtyard design and drainage | partial | partial | open |
+| 36 | Courtyard design and drainage | partial | done | partial |
 | 37 | Site and property model | partial | partial | open |
 | 38 | Delivery and crane planning | partial | partial | open |
 | 39 | Foundation intelligence | partial | partial | open |
@@ -346,10 +346,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 36 Courtyard design and drainage
 
-- There: see section 22 of the R3 checklist: see section 9 of the directive of 2026-12-31 (courtyard and site drainage)
-- Missing, and remaining limits: paving, deck and planting as separate areas of one courtyard; heights of walking surface, ground and outlet; permeable ground; pumps; a deck on the courtyard counted once beside it; one dedicated wizard
-- Files: none yet
-- Tests: none yet
+- There: catchment from sky and known roofs, several surfaces in one courtyard, step at the sills, fall, drains, outlet height and pipe length with the fall they allow, pump with what follows from it, overflow, blocked-drain depths for four storms, gallons a minute at the rainfall entered with its source, access for cleaning, destination, and prices for surface, drains and pipe
+- Missing, and remaining limits: spot heights drawn on the plan; how much soaks into permeable ground (counted as running off); rainfall is entered, not looked up; prices for pump, planting, pool and overflow; partly enclosed courtyards
+- Files: `packages/engine/src/courtyard-water.ts`, `packages/reports/src/roofsheet.ts`, `apps/web/src/ui/Weatherproofing.tsx`, `packages/reports/src/costs.ts`
+- Tests: `packages/reports/test/courtyard-concept.test.ts`, `packages/reports/test/courtyard-water.test.ts`, `tests/e2e/courtyards.spec.ts`
 
 ## 37 Site and property model
 

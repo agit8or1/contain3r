@@ -5,7 +5,7 @@
  * What has no rate is listed as not in the total, never as $0. Prices entered in the project
  * (products, labour, contractors) are a second view and are not added to it.
  */
-import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
+import { courtyardWater, shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
 import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { deliveryRate, OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
@@ -478,7 +478,28 @@ export function planCost(d: Design): PlanCost {
 no('Site inspections', 'the building department says which there are and what they cost');
     no('Waste disposal', `a waste container of 20 yards is about ${about(PLAN_AVERAGES['plan.dumpster'].mid * 100)} each time; how many are needed is not known`);
     const yard = designSnapshot(d).total.courtyardMm2;
-    if (yard > 1e6) no('Drainage and surface of the courtyard', `about ${Math.round(yard / 92903.04)} sq ft with walls round it: rain has no way out until a drain is designed; no rate is on record`);
+    if (yard > 1e6) {
+      const waters = d.weatherproofing?.drainage?.courtyards ? courtyardWater(d) : [];
+      const open = new Set<string>();
+      const area = new Map<string, number>();
+      for (const w of waters) {
+        for (const x of w.surfaces) area.set(x.surface, (area.get(x.surface) ?? 0) + x.sf);
+        if (!w.surfaces.length) open.add('surface');
+        if (!w.plan.drains) open.add('drains');
+        if (!w.plan.runMm) open.add('pipe to the outlet');
+        if (w.plan.pump) open.add('pump');
+        if (w.plan.overflow !== 'opening') open.add('overflow');
+      }
+      put('plan.yardConcrete', area.get('concrete') ?? 0);
+      put('plan.yardPavers', area.get('pavers') ?? 0);
+      put('plan.yardGravel', area.get('gravel') ?? 0);
+      for (const k of ['planting', 'deck', 'pool'] as const) if (area.get(k)) open.add(k);
+      put('plan.yardDrain', sum(waters.map((w) => w.plan.drains ?? 0)));
+      put('plan.yardPipe', sum(waters.map((w) => (w.plan.runMm ?? 0) / 304.8)));
+      const size = `about ${Math.round(yard / 92903.04)} sq ft with walls round it`;
+      if (!waters.length) no('Drainage and surface of the courtyard', `${size}: rain has no way out until a drain is designed. Enter its surface and drains under Weatherproofing to price them`);
+      else if (open.size) no('Drainage and surface of the courtyard', `${size}; not priced or not entered: ${[...open].join(', ')}`);
+    }
   }
   if (boxes) {
     no('Power and water while it is built', `temporary power is about ${about(PLAN_AVERAGES['plan.tempPower'].mid * 100)}; water depends on the lot`);
@@ -643,7 +664,7 @@ export function costByWork(c: PlanCost): WorkCost[] {
 const SORTS: readonly { label: string; rows: RegExp; what: string }[] = [
   { label: 'Things bought, without fitting them', rows: /^(container\.|plan\.(fridge|range|dishwasher|washer|dryer)$)/, what: 'materials only' },
   { label: 'Delivery and crane', rows: /^(plan|scope)\.(delivery|crane)$/, what: 'transport and equipment' },
-  { label: 'Foundation and site work', rows: /^plan\.(pier|slab|groundCover|well|septic|sumSite|sumDrainage)$|^scope\.(clearing|demolition|grading|access|foundation|well|septic|drainage|driveway|landscaping|courtyard)$/, what: 'materials and labor in one price' },
+  { label: 'Foundation and site work', rows: /^plan\.(pier|slab|groundCover|well|septic|sumSite|sumDrainage|yard\w+)$|^scope\.(clearing|demolition|grading|access|foundation|well|septic|drainage|driveway|landscaping|courtyard)$/, what: 'materials and labor in one price' },
   { label: 'Utility connections', rows: /^(plan\.\w+Service|scope\.utilities)$/, what: 'charges and work in one price' },
   { label: 'Survey, soil report, engineer, permits and impact fees', rows: /^plan\.(survey|soilReport|engineer|permits|sumFees)$|^scope\.(survey|soil|environment|architect|engineering|energyCalc|permits|impact|insurance|inspections)$/, what: 'fees' },
   { label: 'Sales tax', rows: /^(plan\.sumTax|scope\.tax)$/, what: 'your own sum' },

@@ -266,21 +266,38 @@ export interface CorrugationProfile {
   source: string;
 }
 
-export const YARD_SURFACES = ['concrete', 'pavers', 'gravel', 'planting', 'deck'] as const;
+export const YARD_SURFACES = ['concrete', 'pavers', 'gravel', 'planting', 'deck', 'pool'] as const;
 export type YardSurface = (typeof YARD_SURFACES)[number];
-export const YARD_SURFACE_LABELS: Readonly<Record<YardSurface, string>> = { concrete: 'Concrete', pavers: 'Pavers', gravel: 'Gravel', planting: 'Planting', deck: 'Open deck over a drained base' };
+export const YARD_SURFACE_LABELS: Readonly<Record<YardSurface, string>> = { concrete: 'Concrete', pavers: 'Pavers', gravel: 'Gravel', planting: 'Planting', deck: 'Open deck over a drained base', pool: 'Pool' };
+export const YARD_PUMPS = ['mains', 'backup'] as const;
+export type YardPump = (typeof YARD_PUMPS)[number];
+export const YARD_PUMP_LABELS: Readonly<Record<YardPump, string>> = { mains: 'Pump on house power only', backup: 'Pump with its own backup power' };
+/** rain as the record of the place has it: so much in so many minutes */
+export interface YardRain {
+  inches: number;
+  minutes: number;
+  source: string;
+}
 export const YARD_OVERFLOWS = ['none', 'second-drain', 'under-container', 'opening'] as const;
 export type YardOverflow = (typeof YARD_OVERFLOWS)[number];
 export const YARD_OVERFLOW_LABELS: Readonly<Record<YardOverflow, string>> = { none: 'None', 'second-drain': 'A second drain with its own pipe', 'under-container': 'Under a container, over the ground', opening: 'Through an opening between containers' };
 /** How a closed courtyard is drained, as a person entered it. */
 export interface YardDrainage {
+  /** the surface of all that `mixed` leaves */
   surface?: YardSurface;
+  mixed?: { surface: YardSurface; sf: number }[];
   /** surface at the doors, below their sills */
   stepMm?: number;
   fallPct?: number;
   drains?: number;
   overflow?: YardOverflow;
   cleanout?: boolean;
+  /** where the pipe lets go, below the surface at the drain; negative when it lies higher */
+  dropMm?: number;
+  /** length of pipe to there */
+  runMm?: number;
+  pump?: YardPump;
+  rain?: YardRain;
   /** who sized drains and pipes, and for which rainfall */
   designedBy?: string;
 }
@@ -472,11 +489,16 @@ export const protectionSystemSchema = z.object({
 const profileSchema = z.object({ pitchMm: pos(2000), depthMm: pos(500), outerFlatMm: nonneg(2000), innerFlatMm: nonneg(2000), source: txt(300) });
 const yardSchema = z.object({
   surface: z.optional(z.enum(YARD_SURFACES)),
+  mixed: z.optional(z.array(z.object({ surface: z.enum(YARD_SURFACES), sf: pos(1e6) })).check(z.maxLength(12))),
   stepMm: z.optional(nonneg(2000)),
   fallPct: z.optional(nonneg(50)),
   drains: z.optional(z.number().check(z.gte(0), z.lte(50))),
   overflow: z.optional(z.enum(YARD_OVERFLOWS)),
   cleanout: z.optional(z.boolean()),
+  dropMm: z.optional(z.number().check(z.gte(-10000), z.lte(10000))),
+  runMm: z.optional(pos(1e6)),
+  pump: z.optional(z.enum(YARD_PUMPS)),
+  rain: z.optional(z.object({ inches: pos(60), minutes: pos(14400), source: txt(300) })),
   designedBy: z.optional(txt(300)),
 });
 export const weatherproofingDesignSchema = z.object({

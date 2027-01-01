@@ -3,7 +3,7 @@
  * them. Without a roofing design it shows the containers' own roofs and says that nothing about
  * their drainage is designed: no slope is assumed.
  */
-import { courtyardWater, stormRows, roofJoints, steelMoves, ROOF_JOINT_KINDS, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
+import { courtyardWater, yardFlow, yardPipeFall, stormRows, roofJoints, steelMoves, ROOF_JOINT_KINDS, downspoutPlaces, drainageArrows, roofingSurvey, yardPlanText, type RoofPlan } from '@contain3r/engine';
 import { keepsRoof, FACTORY_CONDITION_LABELS, FACTORY_WATER_LABELS, ROOF_CONFIG_LABELS, ROOF_OPENING_LABELS, ROOF_SYSTEM_LABELS, formatArea, type Design } from '@contain3r/model/v4';
 import { roofSurvey, unionRect, type Pt, type Rect } from '@contain3r/geometry';
 import { atOne, dimensionString, type Part, type Prim } from '@contain3r/render2d';
@@ -123,6 +123,16 @@ export function courtyardSection(d: Design, len: (mm: number) => string): Sectio
     level: 2,
     paragraphs: [
       'Inches of rain that fall in all, not in an hour. The depth is with every drain and overflow blocked and nothing soaking into the ground. It is arithmetic on the drawing, not a flood study: how fast water has to leave depends on the rainfall of the place and the height of the outlet, which a civil engineer works out.',
+      ...list.flatMap((y, n) => {
+        const name = list.length === 1 ? '' : `CY${n + 1}: `;
+        const f = yardFlow(y);
+        const fall = yardPipeFall(y.plan);
+        return [
+          ...(f ? [`${name}${y.plan.rain!.inches} in in ${y.plan.rain!.minutes} minutes is ${Math.round(f.inPerHour * 10) / 10} in an hour: ${y.roofSf === null ? 'at least ' : ''}about ${Math.round(f.gpm)} gallons a minute, with all of it running off (source entered: ${y.plan.rain!.source}). The designer sizes drains and pipes from a rate like this, not from the gallons in all; that they can take it is not shown here.`] : []),
+          ...(fall !== null ? [`${name}${fall > 0 ? `The outlet lies ${len(y.plan.dropMm!)} below the drain at the end of ${len(y.plan.runMm!)} of pipe: an even fall of at most ${Math.round(fall * 10) / 10}%. Whether that is enough depends on the pipe and its depth at the start.` : 'The outlet is not lower than the drain: nothing runs there by itself.'}`] : []),
+          ...y.notes.map((t) => name + t),
+        ];
+      }),
       ...(unknown ? ['Which way some roofs beside it drain is not known: their water comes on top, and the depths are the least there would be.'] : []),
     ],
     table: {

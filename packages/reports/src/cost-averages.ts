@@ -44,6 +44,7 @@ const lc = (page: string, date: string) => s('LatestCost', `latestcost.com/${pag
 const ic = (page: string, date: string) => s('Inch Calculator', `www.inchcalculator.com/${page}/`, date);
 const ctb = (page: string) => s('Cost To Build A House', `costtobuildahouse.com/blog/articles/${page}`, '2026-10-14');
 const tp = (page: string, date: string) => s('ThePricer', `www.thepricer.org/${page}/`, date);
+const LAWN = s('LawnStarter', 'lawnstarter.com/blog/cost/patio-price', '2026-12-28');
 const HAMMERIO = s('Hammerio', 'hammerio.com/blog/container-home-cost/', '2026-04-23');
 const COMPASS = s('Container Compass', 'containercompass.com/case-studies/three-container-house/', 'no date stated');
 const YES = s('Yes Containers', 'yescontainers.com/shipping-container-homes-living-myth-debunked/', '2025-05-27');
@@ -147,6 +148,11 @@ export const PLAN_AVERAGES = {
   'plan.toiletRent': later(a('during', 'Portable toilet, a month', 'ea', 75, 500, 150, 'Rent with weekly service.', 'the upper end of one guide, inside the range of the other', [s('RentalHawk', 'rentalhawk.com/equipment/portable-toilets/portable-toilets-cost-guide', '2026-02'), fixr('portable-toilets', '2025-01-31')])),
   'plan.tempPower': later(a('during', 'Temporary power', 'ea', 1000, 4000, 2000, 'A temporary connection with its meter.', '2,000', [fixr('temporary-power', '2025-01-31')], 'One source only.')),
   'plan.dumpster': later(a('during', 'Waste container, 20 yd, each time', 'ea', 345, 1362, 679, 'Rent, hauling and dump fee within its weight.', '679', [s('Dumpsters.com', 'www.dumpsters.com/pricing', '2026-09'), THUMB('dumpster-rental-prices')])),
+  'plan.yardConcrete': later(a('base', 'Courtyard surface, concrete', 'sf', 4, 15, 9.3, 'Slab on the ground with a plain finish, material and work.', '10, 6.50, 11.47', [ic('cost-to-install-patio', '2023-07-17'), LAWN, hw('concrete_patio')], 'For patios that a truck reaches. Concrete for a closed courtyard has to be pumped or wheeled in.')),
+  'plan.yardPavers': later(a('base', 'Courtyard surface, pavers', 'sf', 8, 25, 14.6, 'Concrete pavers, material and work.', '16.50, 12.70', [ic('cost-to-install-patio', '2023-07-17'), LAWN], 'For patios that a truck reaches.')),
+  'plan.yardGravel': later(a('base', 'Courtyard surface, gravel', 'sf', 2.35, 16, 7.6, 'Gravel laid, material and work.', '11, 4.28', [ic('cost-to-install-patio', '2023-07-17'), LAWN], 'The sources are far apart: one has 2 to 3 inches of gravel, the other a whole patio.')),
+  'plan.yardDrain': later(a('base', 'Courtyard drain, basin with grate', 'ea', 590, 2100, 1345, 'One basin installed at a home. Not a sized drain.', 'the middle of 590 and 2,100', [tp('how-much-does-a-concrete-catch-basin-cost', '2026-07-15')], 'One source only, from reports of two cities.')),
+  'plan.yardPipe': later(a('base', 'Drain pipe in the ground from the courtyard', 'lf', 8, 15, 10.25, 'Pipe laid in the ground at a home.', '9, 11.50', [s('Landscaping Network', 'landscapingnetwork.com/drainage/cost.html', 'no date stated'), tp('how-much-does-a-concrete-catch-basin-cost', '2026-07-15')], 'The second has it from HomeGuide. Passing under a container is not in it.')),
 } as const satisfies Record<string, PlanAverage>;
 /**
  * Work every home may need that has no published average here: the owner enters one sum for each, from a quote or

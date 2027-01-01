@@ -28,7 +28,7 @@ it('entered drains are drawn, and what is left open is named', () => {
   const r = roof({ surface: 'pavers', stepMm: 150, fallPct: 2, drains: 2, overflow: 'under-container', cleanout: true });
   expect(r.svg).not.toContain('needs a drain');
   for (const t of ['2 drains, places for planning', 'falls 2% to the drain', 'Pavers', 'not fully designed']) expect(r.svg).toContain(t);
-  expect(r.text).toContain('Not entered: where the water goes (Building site); who sized the drains and pipes, for which rainfall.');
+  expect(r.text).toContain('Not entered: how deep the outlet lies and how long the pipe to it is; the rainfall to plan for, with its source; where the water goes (Building site); who sized the drains and pipes, for which rainfall.');
 });
 
 it('a surface level with the sills, no fall and no overflow are faults', () => {

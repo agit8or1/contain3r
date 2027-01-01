@@ -34,5 +34,22 @@ test('each courtyard has its own fields, and how deep a storm stands', async ({ 
   await expect(page.locator('#wp-storms')).toContainText('Courtyard 2: 1 in of rain');
   await expect(page.locator('#wp-storms')).toContainText('over the door sills');
   await expect(page.locator('#wp-storms')).toContainText('comes on top');
+  // rainfall counts only with its source; a part with its own surface; an outlet too high needs a pump
+  const rain = second.locator('[data-role=yard-rain]');
+  await rain.getByLabel('Rain, inches').fill('2');
+  await rain.getByLabel('Rain, minutes').fill('30');
+  await expect(rain.getByRole('button', { name: 'Use' })).toBeDisabled();
+  await rain.getByLabel('Source of the rainfall').fill('Synthetic record');
+  await rain.getByRole('button', { name: 'Use' }).click();
+  await expect(page.locator('#wp-storms')).toContainText('gallons arrive each minute');
+  await second.getByLabel('Area of the part, sq ft').fill('60');
+  await second.locator('[data-role=yard-mixed]').getByRole('button', { name: 'Add' }).click();
+  await expect(second.locator('[data-role=yard-mixed]')).toContainText('Planting 60 sq ft');
+  await second.getByLabel('Outlet below the drain').fill('-4');
+  await second.getByLabel('Outlet below the drain').blur();
+  await second.getByLabel('Pump').selectOption('mains');
+  await expect(page.locator('#wp-storms')).toContainText('a storm that cuts the power stops it');
+  const kept = (await drainage()).yards[0].plan;
+  expect(kept).toMatchObject({ dropMm: -101.6, pump: 'mains', mixed: [{ surface: 'planting', sf: 60 }], rain: { inches: 2, minutes: 30, source: 'Synthetic record' } });
   if (process.env.YARDS_SHOT) await page.locator('#wp-storms').scrollIntoViewIfNeeded().then(() => page.screenshot({ path: process.env.YARDS_SHOT! }));
 });
