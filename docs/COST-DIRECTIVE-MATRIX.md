@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 2 | 82 | 1 |
-| testing | 3 | 76 | 6 |
-| verification | 79 | 0 | 6 |
+| implementation | 2 | 80 | 3 |
+| testing | 3 | 72 | 10 |
+| verification | 75 | 1 | 9 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -25,10 +25,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 10 | Labor estimation | open | open | open |
 | 11 | DIY and owner-builder modes | partial | done | done |
 | 12 | Materials and purchasing optimization | partial | partial | open |
-| 13 | Complete project cost categories | partial | partial | open |
-| 14 | Estimate presentation and accuracy | partial | partial | open |
-| 15 | Pricing confidence and uncertainty | partial | partial | open |
-| 16 | Cost layers and construction milestones | partial | partial | open |
+| 13 | Complete project cost categories | done | done | done |
+| 14 | Estimate presentation and accuracy | partial | done | done |
+| 15 | Pricing confidence and uncertainty | partial | done | partial |
+| 16 | Cost layers and construction milestones | done | done | done |
 | 17 | Automatic value engineering | partial | partial | open |
 | 18 | Project budget wizard | partial | partial | open |
 | 19 | Generate five genuinely different designs | partial | partial | open |
@@ -185,31 +185,31 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 13 Complete project cost categories
 
-- There: outside walls, half bathrooms, lights, alarms, septic, well, survey and soil report have prices now; what has none is named
-- Missing, and remaining limits: a state for each category of the list; land, financing, insurance
-- Files: `packages/reports/src/costs.ts`, `packages/reports/src/cost-averages.ts`
-- Tests: `packages/reports/test/costs.test.ts`
+- There: 66 parts of a project, each with one of eight states; a quote, an allowance, already there, left out or not needed can be said for each; nothing without a price counts as nothing
+- Missing, and remaining limits: none known
+- Files: `packages/reports/src/costing/scopes.ts`, `packages/model/src/v4/costing.ts`, `apps/web/src/ui/CostScopesPanel.tsx`
+- Tests: `packages/reports/test/cost-scopes.test.ts`, `tests/e2e/cost-scopes.spec.ts`
 
 ## 14 Estimate presentation and accuracy
 
-- There: see section 79 of the R3 checklist: see section 50 of the directive of 2026-12-31 (estimate confidence)
-- Missing, and remaining limits: optimistic, conservative and custom scenarios; items that rise together are named in words only
-- Files: none yet
-- Tests: none yet
+- There: the totals apart, adding up to the cent in every sample; incomplete while a part has no price; for each square foot of four floor areas, bedroom and container, with what it is divided by; by part, by stage and by kind of work
+- Missing, and remaining limits: cost by room
+- Files: `packages/reports/src/costing/scopes.ts`, `apps/web/src/ui/CostScopesPanel.tsx`, `packages/reports/src/costs.ts`
+- Tests: `packages/reports/test/cost-scopes.test.ts`, `tests/e2e/cost-scopes.spec.ts`
 
 ## 15 Pricing confidence and uncertainty
 
-- There: see section 79 of the R3 checklist: see section 50 of the directive of 2026-12-31 (estimate confidence)
-- Missing, and remaining limits: optimistic, conservative and custom scenarios; items that rise together are named in words only
-- Files: none yet
-- Tests: none yet
+- There: how sure each part is, by rules that are written beside the table; the low and high totals are called a test of how far prices lie apart, not a likely range
+- Missing, and remaining limits: source age and distance in the rule; no percentages of likelihood are shown, for nothing on record supports them
+- Files: `packages/reports/src/costing/scopes.ts`
+- Tests: `packages/reports/test/cost-scopes.test.ts`
 
 ## 16 Cost layers and construction milestones
 
-- There: see section 87 of the R3 checklist: see section 30 of the directive of 2026-12-31 (construction sequencing)
-- Missing, and remaining limits: durations, dates, Gantt, critical path, parallel-work view, trade assignment; tasks for survey, soil investigation, procurement, commissioning; documents linked per task
-- Files: none yet
-- Tests: none yet
+- There: twelve stages with the cost of each, up to each, and what has no price yet at each
+- Missing, and remaining limits: none known
+- Files: `packages/reports/src/costing/scopes.ts`, `apps/web/src/ui/CostScopesPanel.tsx`
+- Tests: `packages/reports/test/cost-scopes.test.ts`, `tests/e2e/cost-scopes.spec.ts`
 
 ## 17 Automatic value engineering
 

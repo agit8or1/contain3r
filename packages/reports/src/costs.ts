@@ -6,12 +6,13 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
-import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, type Costing, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
 import type { Cell, Column, Section } from './doc.js';
 import { FINISH_AVERAGES, type FinishAverage } from './costing/finish-averages.js';
 import { interiorCount } from './costing/interior.js';
+import { NO_GAP, SCOPE_STATES, applyScopes, costPer, costStages, costTotals, openScopes, scopeLines, scopeTrust } from './costing/scopes.js';
 import { steelWork } from './costing/steel.js';
 import { overlapsOf, type Overlap } from './costing/overlaps.js';
 
@@ -50,6 +51,10 @@ export interface CostRow {
   self?: boolean;
   /** what the same work would be with a contractor, when `self` */
   hiredCents?: number;
+  /** a quote the owner has, for this home */
+  quoted?: boolean;
+  /** how much of it is above the typical price, by the level of finish */
+  upgradeCents?: number;
   /** hours of work, where they are known */
   hours?: number;
   /** design objects it is counted on, where they are known one by one */
@@ -76,7 +81,11 @@ export interface PlanCost {
   countedCents: number;
   provisionalCents: number;
   /** percentages the owner entered under Rates, on the total; not in totalCents */
-  added: { label: string; percent: number; cents: number }[];
+  added: { label: string; percent: number; cents: number; category: 'overhead' | 'markup' | 'contingency' }[];
+  /** what the owner said about parts of the project */
+  scopes: NonNullable<Costing['scopes']>;
+  bedrooms: number;
+  containers: number;
   /** floor area the finish and wiring are counted on */
   areaSf: number;
   /** outside faces of the containers, and the usable floor between the finishes */
@@ -232,6 +241,7 @@ export function planCost(d: Design): PlanCost {
     for (const { l, m, self, by, hired } of detail.filter((x) => (shell(x.l.key) ? !ownShell : method === 'detailed')))
       put(l.key, l.quantity, `${l.label ?? m.label}${self ? ', material only' : ''}`, by, {
         trade: m.trade, objects: l.objects,
+        ...(FINISH_LEVELS[level].at > 1 && !d.allowances[l.key] ? { upgradeCents: Math.round(l.quantity * by.mid * 100) - Math.round(l.quantity * (self ? m.bare! : m).mid * 100) } : {}),
         ...(self ? { self: true, hiredCents: Math.round(l.quantity * hired * 100), method: 'material' as const } : {}),
         ...(l.provisional && !d.allowances[l.key] ? { provisional: l.provisional } : {}),
       });
@@ -458,13 +468,17 @@ export function planCost(d: Design): PlanCost {
     } else no('Checking, cleaning and rust repair of the containers', `${count(boxes, 'container')}, with their factory floors: treat or replace them. It depends on the containers bought; no rate is on record`);
     if (removed && !raw.some((r) => r.key === 'steel.support')) no('Holding the steel up while it is cut', `${count(removed, 'removed wall')}: the engineer says what stands there meanwhile. The sources of the cutting prices do not name it`);
     if (seams.length && !raw.some((r) => r.key === 'steel.join')) no('Joining and sealing the containers to each other', `${count(seams.length, 'joint')}, about ${Math.round(sum(seams.map((f) => f.to - f.from)) / 304.8)} ft along the floor and the same along the roof: connections, sealant and flashing; no rate is on record`);
-    no('Site inspections and waste disposal', `they depend on the building department and the dump. A waste container of 20 yards is about ${about(PLAN_AVERAGES['plan.dumpster'].mid * 100)} each time; how many are needed is not known`);
+no('Site inspections', 'the building department says which there are and what they cost');
+    no('Waste disposal', `a waste container of 20 yards is about ${about(PLAN_AVERAGES['plan.dumpster'].mid * 100)} each time; how many are needed is not known`);
     const yard = designSnapshot(d).total.courtyardMm2;
     if (yard > 1e6) no('Drainage and surface of the courtyard', `about ${Math.round(yard / 92903.04)} sq ft with walls round it: rain has no way out until a drain is designed; no rate is on record`);
   }
   if (boxes) {
-    no('Power, water, toilet and fence while it is built', `they depend on how long the work takes: a toilet is about ${about(PLAN_AVERAGES['plan.toiletRent'].mid * 100)} a month, temporary power about ${about(PLAN_AVERAGES['plan.tempPower'].mid * 100)}`);
-    no('Insurance during the work, and the cost of a loan', 'the insurer and the lender say; they grow with the time the work takes');
+    no('Power and water while it is built', `temporary power is about ${about(PLAN_AVERAGES['plan.tempPower'].mid * 100)}; water depends on the lot`);
+    no('Toilet while it is built', `about ${about(PLAN_AVERAGES['plan.toiletRent'].mid * 100)} a month; how long the work takes is not known`);
+    no('Fence while it is built', 'it depends on the lot and how long the work takes');
+    no('Insurance during the work', 'the insurer says; it grows with the time the work takes');
+    no('The cost of a loan', 'the lender says; it grows with the time the work takes');
   }
   no('Land', 'its price is not part of a building estimate');
   for (const k of boxes ? OWN_SUM_KEYS : []) {
@@ -501,12 +515,16 @@ export function planCost(d: Design): PlanCost {
   // the finish rates are for board on ordinary framing: what keeps it off the steel is in none of them
   const undecided = (shellSurvey(d)?.attachments ?? []).filter((x) => x.state === 'unverified' && x.missing.length > 0).map((x) => x.layer.toLowerCase());
   if (undecided.length) no('What holds the layers without the container steel', `not designed, so it has no quantity and no price: ${[...new Set(undecided)].join(', ')}`);
+  applyScopes(costing, raw, excluded, (x): RawRow => ({
+    key: x.key, group: x.group, label: x.label, quantity: 1, unit: 'sum', rateCents: x.cents, cents: x.cents, lowCents: x.cents, highCents: x.cents, own: true,
+    source: x.note ? `${x.quote ? 'quote' : 'your own allowance'}: ${x.note}` : x.quote ? 'a quote you have' : 'your own allowance', ...(x.quote ? { quoted: true } : { provisional: 'your own allowance' }),
+  }));
   // what building costs where this home stands, against the country: on published averages only, never on the owner's own figures
   const region = regionOf(d);
   const local = (r: (typeof raw)[number]) => {
     if (!region || r.own) return r;
     const at = (n: number) => Math.round((n * region.pct) / 100);
-    return { ...r, rateCents: at(r.rateCents), cents: at(r.cents), lowCents: at(r.lowCents), highCents: at(r.highCents) };
+    return { ...r, rateCents: at(r.rateCents), cents: at(r.cents), lowCents: at(r.lowCents), highCents: at(r.highCents), ...(r.upgradeCents ? { upgradeCents: at(r.upgradeCents) } : {}), ...(r.hiredCents ? { hiredCents: at(r.hiredCents) } : {}) };
   };
   const rows = raw.map((r): CostRow => ({ ...local(r), basis: basisOf(d, r), method: r.method ?? (r.own ? 'quote' : r.provisional ? 'allowance' : r.key === 'finish.interior' ? 'floor' : BOUGHT.test(r.key) ? 'bought' : 'installed') }));
   const totalCents = sum(rows.map((r) => r.cents));
@@ -520,9 +538,9 @@ export function planCost(d: Design): PlanCost {
     const mine = rows.filter((r) => r.group === label);
     return { label, cents: sum(mine.map((r) => r.cents)), lowCents: sum(mine.map((r) => r.lowCents)), highCents: sum(mine.map((r) => r.highCents)) };
   });
-  const { total } = designSnapshot(d);
+  const { total, rooms } = designSnapshot(d);
   const provisionalCents = sum(rows.filter((r) => r.provisional).map((r) => r.cents));
-  return { region, interior, steel: byWork ? 'work' : 'opening', overlaps, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added: added.map(({ label, percent, cents }) => ({ label, percent, cents })), areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, thermalSf: total.thermalMm2 / 92903.04, servedSf: servedFloor(d).total.direct / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
+  return { region, interior, steel: byWork ? 'work' : 'opening', overlaps, rows, groups, countedCents: totalCents - provisionalCents, provisionalCents, added, scopes: costing?.scopes ?? {}, bedrooms: rooms.filter((r) => r.use === 'bedroom').length, containers: boxes, areaSf, grossSf: total.grossMm2 / 92903.04, finishedSf: total.finishedMm2 / 92903.04, thermalSf: total.thermalMm2 / 92903.04, servedSf: servedFloor(d).total.direct / 92903.04, habitableSf: total.habitableMm2 / 92903.04, totalCents, lowCents: sum(rows.map((r) => r.lowCents)), highCents: sum(rows.map((r) => r.highCents)), excluded };
 }
 
 /** Every kind of work of a build, in its usual order: the rows that are only that, or the sum it is part of. */
@@ -587,6 +605,7 @@ export function costByWork(c: PlanCost): WorkCost[] {
     if (w.own) return { label: w.label, cents: null, where: `not in the total: enter your own sum under “${w.own}”` };
     return { label: w.label, cents: null, where: w.without ? `not in the total: ${w.without}` : 'nothing of it is drawn, or no rate is on record' };
   });
+  for (const r of c.rows.filter((x) => x.key.startsWith('scope.'))) { taken.add(r); list.push({ label: r.label, cents: r.cents, where: r.source }); }
   const rest = c.rows.filter((r) => !taken.has(r));
   if (rest.length) list.push({ label: 'Other', cents: sum(rest.map((r) => r.cents)), where: rest.map((r) => r.label).join(', ') });
   list.push({ label: 'Labor and equipment', cents: null, where: 'part of every installed price above: the published prices do not part them from materials' });
@@ -600,11 +619,11 @@ export function costByWork(c: PlanCost): WorkCost[] {
 /** What the money is for. The published prices of work have materials and labor in one figure, so these two are not parted. */
 const SORTS: readonly { label: string; rows: RegExp; what: string }[] = [
   { label: 'Things bought, without fitting them', rows: /^(container\.|plan\.(fridge|range|dishwasher|washer|dryer)$)/, what: 'materials only' },
-  { label: 'Delivery and crane', rows: /^plan\.(delivery|crane)$/, what: 'transport and equipment' },
-  { label: 'Foundation and site work', rows: /^plan\.(pier|slab|groundCover|well|septic|sumSite|sumDrainage)$/, what: 'materials and labor in one price' },
-  { label: 'Utility connections', rows: /^plan\.\w+Service$/, what: 'charges and work in one price' },
-  { label: 'Survey, soil report, engineer, permits and impact fees', rows: /^plan\.(survey|soilReport|engineer|permits|sumFees)$/, what: 'fees' },
-  { label: 'Sales tax', rows: /^plan\.sumTax$/, what: 'your own sum' },
+  { label: 'Delivery and crane', rows: /^(plan|scope)\.(delivery|crane)$/, what: 'transport and equipment' },
+  { label: 'Foundation and site work', rows: /^plan\.(pier|slab|groundCover|well|septic|sumSite|sumDrainage)$|^scope\.(clearing|demolition|grading|access|foundation|well|septic|drainage|driveway|landscaping|courtyard)$/, what: 'materials and labor in one price' },
+  { label: 'Utility connections', rows: /^(plan\.\w+Service|scope\.utilities)$/, what: 'charges and work in one price' },
+  { label: 'Survey, soil report, engineer, permits and impact fees', rows: /^plan\.(survey|soilReport|engineer|permits|sumFees)$|^scope\.(survey|soil|environment|architect|engineering|energyCalc|permits|impact|insurance|inspections)$/, what: 'fees' },
+  { label: 'Sales tax', rows: /^(plan\.sumTax|scope\.tax)$/, what: 'your own sum' },
 ];
 export interface CostSort {
   label: string;
@@ -630,7 +649,7 @@ export function costBySort(c: PlanCost): CostSort[] {
 }
 
 /** what is not in the total and belongs to the building: land and furniture do not */
-export const unpricedWork = (c: PlanCost) => c.excluded.filter((x) => x.label !== 'Land' && x.label !== 'Furniture');
+export const unpricedWork = (c: PlanCost) => c.excluded.filter((x) => !['Land', 'Furniture', 'The cost of a loan'].includes(x.label) && !NO_GAP.test(x.label));
 
 /** “$123,190”: an estimate is not shown to the cent */
 export const about = (cents: number) => `$${(Math.round(cents / 1000) * 10).toLocaleString('en-US')}`;
@@ -656,7 +675,7 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
     pageBreak: true,
     paragraphs: c.rows.length
       ? [
-          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of gross floor area (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).${([[c.thermalSf, 'floor inside the insulated shell'], [c.servedSf, 'floor with heating and cooling in the room'], [c.habitableSf, 'floor in rooms to live in']] as const).filter(([sf]) => sf > 0).map(([sf, of]) => ` Per square foot of ${of} (${Math.round(sf).toLocaleString('en-US')} sq ft) it is ${about(c.totalCents / sf)}.`).join('')}` : ''}`,
+          `Total estimated cost: ${about(c.totalCents)}. Range if every item were at its typical low or high: ${about(c.lowCents)} to ${about(c.highCents)}. That all are low or high at once is not likely: it shows how far the prices lie apart, not where the cost will end.${c.finishedSf > 0 ? ` That is about ${about(c.totalCents / c.grossSf)} per square foot of gross floor area (${Math.round(c.grossSf).toLocaleString('en-US')} sq ft), or ${about(c.totalCents / c.finishedSf)} per square foot of finished floor (${Math.round(c.finishedSf).toLocaleString('en-US')} sq ft).${([[c.thermalSf, 'floor inside the insulated shell'], [c.servedSf, 'floor with heating and cooling in the room'], [c.habitableSf, 'floor in rooms to live in']] as const).filter(([sf]) => sf > 0).map(([sf, of]) => ` Per square foot of ${of} (${Math.round(sf).toLocaleString('en-US')} sq ft) it is ${about(c.totalCents / sf)}.`).join('')}` : ''}`,
           ...(unpricedWork(c).length ? [`This total is incomplete. ${count(unpricedWork(c).length, 'kind')} of work or cost that this home has or may need ${unpricedWork(c).length === 1 ? 'is' : 'are'} not in it, because nothing on record prices ${unpricedWork(c).length === 1 ? 'it' : 'them'}. The finished home will cost more.`] : []),
           costConfidence(c),
           `${c.interior.method === 'detailed' ? 'The interior and the insulation are counted part by part from the material list.' : 'Insulation is part of the interior finish.'} Waste is only in it where a source’s installed price has it: nothing is added for it.`,
@@ -730,6 +749,47 @@ export function costSections(c: PlanCost, e: ProjectEstimate | null, heading: st
         rows: c.overlaps.map((o): Cell[] => [o.title, o.why, o.cents, o.options.find((x) => x.id === o.chosen)?.label ?? 'not yet']),
       },
     });
+  if (c.rows.length) {
+    const t = costTotals(c);
+    const lines = scopeLines(c);
+    const money: [string, string, number | null][] = [
+      ['Quotes you have', 'entered as quotes for this home', t.quotesCents], ['At your own rates', 'entered in this project, without a quote', t.ownCents], ['Counted from the drawing', 'at published prices', t.countedCents],
+      ['Provisional', 'until the site, the engineer, an authority or an offer decides it', t.provisionalCents], ['Material for work you do yourself', 'without your hours', t.ownerSuppliedCents], ['Above the typical price', `by the level of finish: ${FINISH_LEVELS[c.interior.level].label}`, t.upgradesCents],
+      ['Contractor’s overhead', '', t.overheadCents], ['Contractor’s profit', '', t.profitCents], ['Sales tax', '', t.taxCents], ['Reserve for surprises', '', t.reserveCents],
+    ];
+    out.push({
+      heading: 'Projected totals',
+      level: 2,
+      paragraphs: [
+        t.complete ? 'Every part of the building has a price.' : `Incomplete: ${count(t.open, 'part')} of the project ${t.open === 1 ? 'has' : 'have'} no price, or none for all of it. The list of parts below says which.`,
+        ...(t.landCents === null || t.financingCents === null ? [`${[t.landCents === null ? 'Land' : '', t.financingCents === null ? 'financing' : ''].filter(Boolean).join(' and ')} ${t.landCents === null && t.financingCents === null ? 'are' : 'is'} not in the last sum: no figure is entered.`.replace(/^f/, 'F')] : []),
+      ],
+      table: {
+        columns: [col('k', 'Part of the total', 34), col('w', 'What it is', 60), col('a', 'Amount', 16, 'money', 'not known')],
+        rows: [...money.filter(([, , n]) => n !== 0).map((x): Cell[] => x), ['Projected construction total', t.complete ? '' : 'of what has a price', t.constructionCents], ['Land', '', t.landCents], ['Financing', '', t.financingCents]],
+        total: ['Projected all-in cost', t.complete && t.landCents !== null && t.financingCents !== null ? '' : 'of what has a price', t.allInCents],
+      },
+    });
+    out.push({ heading: 'What it comes to', level: 2, paragraphs: ['The total estimated cost divided by each of these. Another source may divide by another floor area: compare only the same.'], table: { columns: [col('k', 'For each', 60), col('n', 'Divided by', 20), col('a', 'Amount', 16, 'money')], rows: costPer(c).map((x): Cell[] => [x.unit ? `square foot of ${x.label}` : x.label, `${Math.round(x.of).toLocaleString('en-US')}${x.unit ? ` ${x.unit}` : ''}`, x.cents]) } });
+    const s = costStages(c);
+    out.push({
+      heading: 'Cost to reach each stage',
+      level: 2,
+      paragraphs: [`In the usual order. An amount here is only what has a price. Paid over the whole job and in no stage: ${s.whole.cents ? about(s.whole.cents) : 'nothing with a price'}${s.whole.open.length ? `; without a price: ${s.whole.open.map(inText).join(', ')}` : ''}. Wiring and pipes are counted whole at their stage, though part of them comes at the end.`],
+      table: { columns: [col('k', 'Stage', 34), col('a', 'For this stage', 16, 'money'), col('u', 'Up to here', 16, 'money'), col('o', 'Still without a price', 62)], rows: s.stages.map((x): Cell[] => [x.label, x.cents, x.upToCents, x.open.map(inText).join(', ') || 'nothing']) },
+    });
+    const trust = new Map(scopeTrust(c).map((x) => [x.id, x]));
+    const WORD = { quoted: 'quoted', firm: 'firm', fair: 'fair', weak: 'weak' } as const;
+    out.push({
+      heading: 'Every part of the project',
+      level: 2,
+      paragraphs: [`${count(openScopes(lines).length, 'part')} of ${lines.length} ${openScopes(lines).length === 1 ? 'is' : 'are'} open. How sure an amount is: “weak” when half or more of it is provisional or on few or differing sources, or the published prices lie further apart than the amount; “firm” when all of it is counted, less than a tenth is either, and the prices lie close; “fair” between them.`],
+      table: {
+        columns: [col('k', 'Part', 32), col('s', 'State', 22), col('a', 'Amount', 14, 'money', '—'), col('t', 'How sure', 10), col('w', 'Why, and what is missing', 66)],
+        rows: lines.filter((x) => x.id !== 'other' || x.state !== 'none').map((x): Cell[] => [x.label, SCOPE_STATES[x.state], x.cents, trust.has(x.id) ? WORD[trust.get(x.id)!.word] : '—', `${x.why}${x.cents !== null && x.gaps.length ? `. Without a price: ${x.gaps.map(inText).join(', ')}` : ''}`]),
+      },
+    });
+  }
   const open = mostOpen(c);
   if (open.length)
     out.push({

@@ -5,6 +5,8 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The whole project in the estimate: 66 parts from land to final cleanup, each in the total, provisional, inside another sum, already yours, left out, not needed, without a price or waiting for someone. Enter a quote or an allowance for any of them; it takes the place of what was counted. Land and financing stay apart from the building.
+- Quotes, counted work, provisional sums, overhead, profit, tax and reserve as separate totals; the cost to reach each of twelve stages; and how sure each amount is, by rules printed beside the table.
 - The steel can be estimated from feet of cut, hours and pounds at the figures of your shop. The program chooses no sizes of steel: weights come from the engineer's members or are entered. Until the figures it needs are there, the published prices by the opening stay in the total.
 - Kinds of container: cargo-worthy, wind and watertight, nearly new, as it is, already modified and already yours, with published prices to start from where one could be read, and how much repair a used container can take before a new one would have cost no more.
 - The estimate counts the interior part by part from the material list: framing, lining, insulation, drywall, paint, floors, tile, base and casing, each at its own published price with sources. The one price for each square foot of floor can still be chosen, for comparison or instead; the two are never both in the total. Existing homes get another total by this; stored estimates stay as they were.

@@ -78,6 +78,97 @@ export const BUILD_WAYS = {
 } as const satisfies Record<string, { label: string; self: readonly WorkTrade[] }>;
 export type BuildWay = keyof typeof BUILD_WAYS;
 
+/** every part of a building project that costs money, in about the order it is paid (section 13) */
+export const COST_SCOPES = {
+  land: 'Land',
+  survey: 'Survey',
+  soil: 'Soil report',
+  environment: 'Environmental assessment',
+  architect: 'Architectural services',
+  engineering: 'Engineering',
+  energyCalc: 'Energy calculations',
+  permits: 'Permit fees',
+  impact: 'Impact fees',
+  insurance: 'Insurance during the work',
+  financing: 'Financing',
+  clearing: 'Clearing',
+  demolition: 'Demolition',
+  grading: 'Grading, excavation and fill',
+  access: 'Construction access',
+  tempUtilities: 'Temporary power and water',
+  toilet: 'Toilet during the work',
+  fence: 'Fence during the work',
+  foundation: 'Foundation',
+  containers: 'Containers',
+  readying: 'Making the containers ready',
+  delivery: 'Delivery',
+  crane: 'Crane',
+  fabrication: 'Cutting and framing the steel',
+  reinforcement: 'Extra steel from the engineer',
+  connections: 'Joining the containers',
+  steelTests: 'Inspection of the welds',
+  waterproofing: 'Waterproofing of seams and openings',
+  corrosion: 'Corrosion protection',
+  roofing: 'Roof covering and gutters',
+  exterior: 'Outside walls',
+  openings: 'Outside doors and windows',
+  insulation: 'Insulation',
+  framing: 'Framing and lining inside',
+  electrical: 'Electrical',
+  lights: 'Light fixtures',
+  lowVoltage: 'Network and security',
+  solar: 'Solar, battery and backup power',
+  plumbing: 'Plumbing pipes and hot water',
+  gas: 'Gas pipe',
+  hvac: 'Heating and cooling',
+  ventilation: 'Ventilation',
+  drywall: 'Drywall',
+  interior: 'Floors, paint, tile, base and casing',
+  interiorDoors: 'Interior doors',
+  cabinets: 'Cabinets and countertops',
+  fixtures: 'Bathroom and kitchen fixtures',
+  appliances: 'Appliances',
+  furniture: 'Furniture',
+  decks: 'Decks, stairs and roofs over them',
+  utilities: 'Utility connections',
+  well: 'Well',
+  septic: 'Septic system',
+  drainage: 'Drainage around the home',
+  courtyard: 'Courtyard',
+  driveway: 'Driveway',
+  landscaping: 'Landscaping',
+  inspections: 'Site inspections and testing',
+  waste: 'Waste disposal',
+  commissioning: 'Starting up and adjusting the systems',
+  cleanup: 'Final cleanup',
+  overhead: 'Contractor’s overhead',
+  profit: 'Contractor’s profit',
+  tax: 'Sales tax',
+  reserve: 'Reserve for surprises',
+  other: 'Other work',
+} as const;
+export type CostScope = keyof typeof COST_SCOPES;
+export const COST_SCOPE_IDS = Object.keys(COST_SCOPES) as CostScope[];
+/** these are percentages (Quantities → Rates) or a collection of leftovers: nobody decides them one by one */
+export const FIXED_SCOPES: ReadonlySet<CostScope> = new Set(['overhead', 'profit', 'reserve', 'other']);
+
+/** what the owner can say about one; `sum` and `quote` take the place of whatever the estimate has for it */
+export const SCOPE_SAYS = {
+  quote: 'A quote I have',
+  sum: 'My own allowance',
+  owned: 'I have it already',
+  excluded: 'Leave it out of this project',
+  none: 'This home does not need it',
+} as const;
+export type ScopeSay = keyof typeof SCOPE_SAYS;
+export interface ScopeChoice {
+  say: ScopeSay;
+  /** with `quote` and `sum` */
+  cents?: number;
+  /** who quoted it and when, or why */
+  note?: string;
+}
+
 export interface Costing {
   interior?: InteriorMethod;
   level?: FinishLevel;
@@ -92,11 +183,17 @@ export interface Costing {
   ownHourCents?: number;
   /** what was decided about prices that may have the same work in them, by the name of the overlap */
   settled?: Record<string, string>;
+  scopes?: Partial<Record<CostScope, ScopeChoice>>;
 }
 
 const keysOf = <T extends object>(x: T) => z.enum(Object.keys(x) as [Extract<keyof T, string>, ...Extract<keyof T, string>[]]);
 const figure = z.number().check(z.minimum(0), z.maximum(100_000_000));
 export const SETTLED_KEY = /^[a-z][a-z0-9.-]{1,60}$/;
+const scopeSchema = z.object({
+  say: keysOf(SCOPE_SAYS),
+  cents: z.optional(z.int().check(z.minimum(1), z.maximum(100_000_000_000))),
+  note: z.optional(z.string().check(z.minLength(1), z.maxLength(200))),
+}).check(z.refine((x) => (x.say === 'quote' || x.say === 'sum') === (x.cents !== undefined)));
 export const costingSchema = z.object({
   interior: z.optional(keysOf(INTERIOR_METHODS)),
   level: z.optional(keysOf(FINISH_LEVELS)),
@@ -107,6 +204,7 @@ export const costingSchema = z.object({
   self: z.optional(z.array(keysOf(WORK_TRADES)).check(z.maxLength(20))),
   ownHourCents: z.optional(z.int().check(z.minimum(0), z.maximum(10_000_000))),
   settled: z.optional(z.record(z.string().check(z.regex(SETTLED_KEY)), z.string().check(z.regex(SETTLED_KEY)))),
+  scopes: z.optional(z.partialRecord(keysOf(COST_SCOPES), scopeSchema)),
 });
 
 /** the trades the owner does, whatever way was chosen */

@@ -187,7 +187,7 @@ describe('estimated cost in the build plans', () => {
     const takeoff = computeTakeoffV2(d);
     const r = buildPlans({ project: { name: 'x', revision: 1, appVersion: 't' }, at: new Date('2026-12-23'), doc: d, takeoff, rooms: [], parts: ['costs'] });
     expect(r.doc.meta.find((m) => m[0] === 'Estimated cost')![1]).toMatch(/^\$[\d,]+, range \$[\d,]+ to \$[\d,]+\. Published averages, not a quote/);
-    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Not confirmed' && h !== 'Advice')).toEqual(['Summary', 'What is known and what is open', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'What the money is for', 'Counted, provisional and added', 'Each kind of work', 'How the interior is counted', 'The same work in two prices', 'What can move the total most', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources', 'What each container gives, and what it costs']);
+    expect(r.doc.sections.map((s) => s.heading).filter((h) => h !== 'Not confirmed' && h !== 'Advice')).toEqual(['Summary', 'What is known and what is open', 'Design health', 'What is still open', 'Corrections made', 'Estimated cost with breakdown', 'What the money is for', 'Counted, provisional and added', 'Each kind of work', 'How the interior is counted', 'The same work in two prices', 'Projected totals', 'What it comes to', 'Cost to reach each stage', 'Every part of the project', 'What can move the total most', 'Not in the total', 'Cost by item', 'What each rate includes, and its sources', 'What each container gives, and what it costs']);
     for (const s of r.doc.sections.filter((x) => x.table)) for (const row of [...s.table!.rows, ...(s.table!.total ? [s.table!.total] : [])]) expect(row.length, s.heading).toBe(s.table!.columns.length);
     const e = projectEstimate({ doc: d, takeoff, prices: null, now: new Date('2026-12-23') });
     const entered = { ...e, totals: { ...e.totals, contractCents: 500000, totalCents: 500000 } };
@@ -267,7 +267,7 @@ it('says that the total is incomplete, and names work that no source prices (bri
   expect(of(/sealing the containers/)).toMatch(/^\d+ joints, about \d{3} ft/);
   expect(of(/courtyard/)).toMatch(/about 57\d sq ft/);
   const said = JSON.stringify(costSections(c, null, 'Cost'));
-  expect(said).toContain(`This total is incomplete. ${c.excluded.filter((x) => !/^(Land|Furniture)$/.test(x.label)).length} kinds`);
+  expect(said).toContain(`This total is incomplete. ${c.excluded.filter((x) => !/^(Land|Furniture|The cost of a loan)$/.test(x.label)).length} kinds`);
   expect(c.habitableSf).toBeLessThan(c.finishedSf);
   expect(said).toContain('floor in rooms to live in');
   // none of them stands in the total as nothing
@@ -340,7 +340,7 @@ describe('the total and what stands at the lot (directive of 2026-12-31, section
     expect(label(lot({ waterSupply: 'Public, at the lot' }))).not.toMatch(/assumed/);
   });
   it('site services while it is built, insurance and the loan are named as missing', () => {
-    expect(lot({}).missing).toEqual(expect.arrayContaining(['Power, water, toilet and fence while it is built', 'Insurance during the work, and the cost of a loan']));
+    expect(lot({}).missing).toEqual(expect.arrayContaining(['Power and water while it is built', 'Toilet while it is built', 'Fence while it is built', 'Insurance during the work', 'The cost of a loan']));
   });
   it('a wide cut-out between containers costs what the same opening in a removed wall costs', () => {
     const d = two();

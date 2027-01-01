@@ -9,6 +9,7 @@ export * from './buildplans.js';
 export * from './picture-pages.js';
 export { SHOP_PUBLISHED, steelWork } from './costing/steel.js';
 export { CONTAINER_PRICES, CONTAINER_PRICES_READ } from './costing/container-prices.js';
+export { SCOPE_STATES, STAGES, costPer, costStages, costTotals, openScopes, scopeLines, scopeTrust } from './costing/scopes.js';
 export { FINISH_AVERAGES } from './costing/finish-averages.js';
 export type { Overlap } from './costing/overlaps.js';
 export { OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RATE_KEYS, PLAN_RESEARCHED, type PlanAverage, type PlanRateKey } from './cost-averages.js';

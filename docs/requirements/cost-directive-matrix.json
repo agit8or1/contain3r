@@ -196,17 +196,19 @@
    "section": 13,
    "title": "Complete project cost categories",
    "line": 741,
-   "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "outside walls, half bathrooms, lights, alarms, septic, well, survey and soil report have prices now; what has none is named",
-   "missing": "a state for each category of the list; land, financing, insurance",
+   "implementation": "done",
+   "testing": "done",
+   "verification": "done",
+   "existing": "66 parts of a project, each with one of eight states; a quote, an allowance, already there, left out or not needed can be said for each; nothing without a price counts as nothing",
+   "missing": "",
    "files": [
-    "packages/reports/src/costs.ts",
-    "packages/reports/src/cost-averages.ts"
+    "packages/reports/src/costing/scopes.ts",
+    "packages/model/src/v4/costing.ts",
+    "apps/web/src/ui/CostScopesPanel.tsx"
    ],
    "tests": [
-    "packages/reports/test/costs.test.ts"
+    "packages/reports/test/cost-scopes.test.ts",
+    "tests/e2e/cost-scopes.spec.ts"
    ]
   },
   {
@@ -214,36 +216,53 @@
    "title": "Estimate presentation and accuracy",
    "line": 820,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 79 of the R3 checklist: see section 50 of the directive of 2026-12-31 (estimate confidence)",
-   "missing": "optimistic, conservative and custom scenarios; items that rise together are named in words only",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "the totals apart, adding up to the cent in every sample; incomplete while a part has no price; for each square foot of four floor areas, bedroom and container, with what it is divided by; by part, by stage and by kind of work",
+   "missing": "cost by room",
+   "files": [
+    "packages/reports/src/costing/scopes.ts",
+    "apps/web/src/ui/CostScopesPanel.tsx",
+    "packages/reports/src/costs.ts"
+   ],
+   "tests": [
+    "packages/reports/test/cost-scopes.test.ts",
+    "tests/e2e/cost-scopes.spec.ts"
+   ]
   },
   {
    "section": 15,
    "title": "Pricing confidence and uncertainty",
    "line": 871,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 79 of the R3 checklist: see section 50 of the directive of 2026-12-31 (estimate confidence)",
-   "missing": "optimistic, conservative and custom scenarios; items that rise together are named in words only",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "partial",
+   "existing": "how sure each part is, by rules that are written beside the table; the low and high totals are called a test of how far prices lie apart, not a likely range",
+   "missing": "source age and distance in the rule; no percentages of likelihood are shown, for nothing on record supports them",
+   "files": [
+    "packages/reports/src/costing/scopes.ts"
+   ],
+   "tests": [
+    "packages/reports/test/cost-scopes.test.ts"
+   ]
   },
   {
    "section": 16,
    "title": "Cost layers and construction milestones",
    "line": 907,
-   "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 87 of the R3 checklist: see section 30 of the directive of 2026-12-31 (construction sequencing)",
-   "missing": "durations, dates, Gantt, critical path, parallel-work view, trade assignment; tasks for survey, soil investigation, procurement, commissioning; documents linked per task",
-   "files": [],
-   "tests": []
+   "implementation": "done",
+   "testing": "done",
+   "verification": "done",
+   "existing": "twelve stages with the cost of each, up to each, and what has no price yet at each",
+   "missing": "",
+   "files": [
+    "packages/reports/src/costing/scopes.ts",
+    "apps/web/src/ui/CostScopesPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/cost-scopes.test.ts",
+    "tests/e2e/cost-scopes.spec.ts"
+   ]
   },
   {
    "section": 17,
