@@ -1473,12 +1473,19 @@
    "title": "Documentation and GitHub",
    "line": 3742,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 100 of the R3 checklist: see section 100 of the directive of 2026-12-31 (final implementation and delivery requirements)",
-   "missing": "the matrix for sections 1 to 99 with the required columns; docs/ has none at this commit",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "README with features, screenshots and status; how designs, prices, material, roofs, energy and checks are worked out with their limits, local prices, own work, exports, updating (docs/HOW-IT-WORKS.md); the three checklists with implementation, testing and verification apart; attribution and licences checked at each change",
+   "missing": "installation of the server for others is not published (the setup script is not tested on clean systems); the development status graphic is of 2026-12-29",
+   "files": [
+    "README.md",
+    "docs/HOW-IT-WORKS.md",
+    "docs/COST-DIRECTIVE-MATRIX.md"
+   ],
+   "tests": [
+    "scripts/check-docs.mjs",
+    "scripts/check-notices.mjs"
+   ]
   },
   {
    "section": 84,

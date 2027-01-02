@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 20 | 64 |
-| verification | 21 | 5 | 59 |
+| testing | 1 | 19 | 65 |
+| verification | 20 | 5 | 60 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 80 | Required cost regression tests | done | done | done |
 | 81 | Reference design acceptance test | partial | done | done |
 | 82 | Additional sample projects | partial | done | done |
-| 83 | Documentation and GitHub | partial | partial | open |
+| 83 | Documentation and GitHub | partial | done | done |
 | 84 | Implementation order | partial | partial | open |
 | 85 | Final acceptance criteria | partial | partial | open |
 
@@ -675,10 +675,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 83 Documentation and GitHub
 
-- There: see section 100 of the R3 checklist: see section 100 of the directive of 2026-12-31 (final implementation and delivery requirements)
-- Missing, and remaining limits: the matrix for sections 1 to 99 with the required columns; docs/ has none at this commit
-- Files: none yet
-- Tests: none yet
+- There: README with features, screenshots and status; how designs, prices, material, roofs, energy and checks are worked out with their limits, local prices, own work, exports, updating (docs/HOW-IT-WORKS.md); the three checklists with implementation, testing and verification apart; attribution and licences checked at each change
+- Missing, and remaining limits: installation of the server for others is not published (the setup script is not tested on clean systems); the development status graphic is of 2026-12-29
+- Files: `README.md`, `docs/HOW-IT-WORKS.md`, `docs/COST-DIRECTIVE-MATRIX.md`
+- Tests: `scripts/check-docs.mjs`, `scripts/check-notices.mjs`
 
 ## 84 Implementation order
 
