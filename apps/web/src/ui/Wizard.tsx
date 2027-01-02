@@ -11,6 +11,7 @@ import { inText, ACCESS_LEVELS, ENERGIES, ENERGY_USES, isEnergy, type Energy, ty
   BEDROOM_TYPES,
   DESIGN_TYPES,
   WIZARD_DEFAULTS,
+  easierPlans,
   WIZARD_LAYOUTS,
   WIZARD_LENGTHS,
   WIZARD_LIMITS,
@@ -497,7 +498,13 @@ export function WizardContent() {
             ))}
           </select>
         </label>
-        {o.access !== 'none' && <p className="fine">The plan starts the same. Check design then lists what has to change for it: doors, room to turn, the bathroom, the way in.</p>}
+        {easierPlans(o).length > 0 && (
+          <div className="note warn" id="wizard-easier">
+            Side by side with {o.bedrooms === 1 ? 'one bedroom' : 'two bedrooms'}, this plan has no bedroom with room to turn a wheelchair and to get to the bed. These plans have it:{' '}
+            {easierPlans(o).map((x) => <button key={x.label} type="button" className="btn small" onClick={() => set(x.change)}>{x.label}</button>)}
+          </div>
+        )}
+        {o.access !== 'none' && <p className="fine">Check design lists what has to change for it: doors, room to turn, the bathroom, the way in.</p>}
       </div>
       <div className="row wrap">
         <label className="line">

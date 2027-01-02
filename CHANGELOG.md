@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Design wizard, wheelchair-friendly or aging in place: where the plan has no bedroom with room to turn, it says so before the home is made and offers plans that have it.
 - The home in a single 20′ container has a refrigerator, and a full bed one can get into. Before, a king bed filled the room and the refrigerator was missing. Saved designs stay as they are.
 - A floor lower than the height asked for above the flood elevation is said in the check.
 - A one-room guest house is named Studio, and its bed is no longer called a bed standing in the open.

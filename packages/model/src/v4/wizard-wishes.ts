@@ -55,6 +55,22 @@ export function briefOf(w: WizardWishes): SpaceBrief | null {
   return Object.keys(b).length ? b : null;
 }
 
+/**
+ * Changes of the wizard's choices that give a home for a wheelchair room to turn and to get to a bed, where the usual
+ * plan has none: side by side with one or two bedrooms. Found by making and checking the homes (easier-plans.test.ts).
+ */
+export function easierPlans(o: Pick<WizardOptions, 'type' | 'access' | 'layout' | 'length' | 'bedrooms' | 'bathrooms' | 'suite' | 'storeys'>): { label: string; change: Partial<WizardOptions> }[] {
+  if (o.type !== 'home' || (o.access !== 'wheelchair' && o.access !== 'aging') || o.layout !== 'side' || o.storeys !== 1 || o.bedrooms > 2 || o.suite) return [];
+  if (o.length === 45 && o.bedrooms === 2 && o.bathrooms >= 2) return [];
+  // the only bathroom has a bathtub unless another kind is chosen: one with a level shower in its place
+  const [bath, and] = o.bathrooms === 1 ? [{ bathroomTypes: ['openFloor' as const] }, ', with a level shower'] : [{}, ''];
+  return [
+    { label: `L-shape${and}`, change: { layout: 'l', length: 40, ...bath } },
+    { label: `In a line${and}`, change: { layout: 'line', length: 40, ...bath } },
+    ...(o.bedrooms === 2 ? [{ label: '45′ containers and two bathrooms', change: { length: 45 as const, bathrooms: 2 } }] : []),
+  ];
+}
+
 /** Bedrooms and bathrooms for the people; `over`: more than the wizard can build a bedroom for. */
 export function roomsFor(people: NonNullable<SpaceBrief['people']>): { bedrooms: number; bathrooms: number; bedroomTypes: BedroomType[]; over: number } | null {
   const [adults, children, guests] = [people.adults ?? 0, people.children ?? 0, people.guests ?? 0];

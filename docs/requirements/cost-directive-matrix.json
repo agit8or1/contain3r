@@ -503,10 +503,14 @@
    "implementation": "partial",
    "testing": "partial",
    "verification": "open",
-   "existing": "see section 44 of the R3 checklist: see section 61 of the directive of 2026-12-31 (accessibility and aging in place)",
+   "existing": "see section 44 of the R3 checklist: see section 61 of the directive of 2026-12-31 (accessibility and aging in place); the wizard offers plans with room to turn where the chosen one has none",
    "missing": "threshold heights as data; shower entry and size; knee space, kitchen reach and controls beyond switches/outlets; a future-improvement plan (one grab-bar note only); a named reduced-mobility profile",
-   "files": [],
-   "tests": []
+   "files": [
+    "packages/model/src/v4/wizard-wishes.ts"
+   ],
+   "tests": [
+    "packages/reports/test/easier-plans.test.ts"
+   ]
   },
   {
    "section": 33,
@@ -1455,7 +1459,7 @@
    "testing": "done",
    "verification": "done",
    "existing": "all nineteen projects are made, go through the fifteen steps of the template gate and through thirty-one other functions (reports, estimate, schedule, energy, steel, value ideas, comparison) without a stop or a value left out; the narrow, sloped, flood, low-budget and Florida projects show what makes them so; what stays open is named project by project",
-   "missing": "the hybrid home is a container home compared with a framed shell: framed parts are not drawn as rooms of their own; the garage is a room called so, without a garage door or a slab; the wizard draws the accessible home with the usual plan and says what does not fit; not offered as samples in the program",
+   "missing": "the hybrid home is a container home compared with a framed shell: framed parts are not drawn as rooms of their own; the garage is a room called so, without a garage door or a slab; not offered as samples in the program",
    "files": [
     "packages/reports/test/nineteen-projects.ts",
     "packages/reports/test/nineteen-functions.ts",

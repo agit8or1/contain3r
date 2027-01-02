@@ -38,7 +38,7 @@ export const PROJECTS: readonly Template[] = [
   p('flood', 'Flood-sensitive property', withSite(wizard({ bedrooms: 2, bathrooms: 1 }), { conditions: own({ floodZone: 'AE', floodFt: 12, freeboardFt: 1, gradeFt: 8, floorFt: 10 }) })),
   p('low-budget', 'Low-budget owner-builder', withSite(wizard({ bedrooms: 1, bathrooms: 1, laundry: false, containers: 2 }), { budget: { totalCents: 6_000_000 } })),
   p('florida', 'High-efficiency Florida home', withSite(wizard({ bedrooms: 3, bathrooms: 2 }), { conditions: own({ location: 'Tampa, FL', windMph: 140, exposure: 'C' }) }), { ...SYSTEMS, climate: 'hot-humid' }),
-  p('accessible', 'Accessible retirement home', wizard({ bedrooms: 2, bathrooms: 2, access: 'wheelchair' })),
+  p('accessible', 'Accessible retirement home', wizard({ layout: 'l', bedrooms: 2, bathrooms: 2, access: 'wheelchair' })),
   p('garage', 'Home with garage and workshop', () => {
     const d = wizard({ type: 'workshop', bedrooms: 2, bathrooms: 1, openRoom: 2 })();
     const room = designSnapshot(d).rooms.filter((r) => !r.furniture.length).sort((a, b) => b.room.areaMm2 - a.room.areaMm2)[0];

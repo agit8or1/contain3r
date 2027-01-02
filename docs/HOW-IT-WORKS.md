@@ -94,8 +94,8 @@ There is no IFC or DWG export.
 ## Known limits
 
 - Framed rooms between containers, garage doors and garage slabs cannot be drawn as such.
-- The wizard draws a wheelchair-friendly home with its usual plan; the check then says what does not fit. The sample "home
-  planned for a wheelchair" is a better start.
+- A side-by-side home with one or two bedrooms has no bedroom with room to turn a wheelchair. The wizard says so and offers
+  plans that have it. Grab bars and the way in without steps are left for you to plan.
 - A single 20 ft container holds one full or twin bed beside its kitchen.
 - Vents, falls of drains, pipe and wire sizes, and duct sizes are not designed.
 - Without a graphics card the first 3D picture of the build plans can hold the page for several seconds. Measured times:

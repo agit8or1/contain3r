@@ -318,10 +318,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 32 Accessibility and aging in place
 
-- There: see section 44 of the R3 checklist: see section 61 of the directive of 2026-12-31 (accessibility and aging in place)
+- There: see section 44 of the R3 checklist: see section 61 of the directive of 2026-12-31 (accessibility and aging in place); the wizard offers plans with room to turn where the chosen one has none
 - Missing, and remaining limits: threshold heights as data; shower entry and size; knee space, kitchen reach and controls beyond switches/outlets; a future-improvement plan (one grab-bar note only); a named reduced-mobility profile
-- Files: none yet
-- Tests: none yet
+- Files: `packages/model/src/v4/wizard-wishes.ts`
+- Tests: `packages/reports/test/easier-plans.test.ts`
 
 ## 33 Configurable roof systems
 
@@ -669,7 +669,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 ## 82 Additional sample projects
 
 - There: all nineteen projects are made, go through the fifteen steps of the template gate and through thirty-one other functions (reports, estimate, schedule, energy, steel, value ideas, comparison) without a stop or a value left out; the narrow, sloped, flood, low-budget and Florida projects show what makes them so; what stays open is named project by project
-- Missing, and remaining limits: the hybrid home is a container home compared with a framed shell: framed parts are not drawn as rooms of their own; the garage is a room called so, without a garage door or a slab; the wizard draws the accessible home with the usual plan and says what does not fit; not offered as samples in the program
+- Missing, and remaining limits: the hybrid home is a container home compared with a framed shell: framed parts are not drawn as rooms of their own; the garage is a room called so, without a garage door or a slab; not offered as samples in the program
 - Files: `packages/reports/test/nineteen-projects.ts`, `packages/reports/test/nineteen-functions.ts`, `packages/model/src/v4/wizard-buildings.ts`, `packages/geometry/src/buildings.ts`
 - Tests: `packages/reports/test/nineteen-projects-1.test.ts`, `packages/reports/test/nineteen-projects-2.test.ts`, `packages/reports/test/nineteen-projects-3.test.ts`
 

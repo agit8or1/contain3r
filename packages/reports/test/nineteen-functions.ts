@@ -14,8 +14,8 @@ const TRUE_THERE: Readonly<Record<string, readonly RegExp[]>> = {
   // the heights of the lot are entered and no steps are drawn: the program says so and draws none by itself
   sloped: [/4'-0" above the ground, and nothing is drawn outside it/],
   flood: [/2'-0" above the ground, and nothing is drawn outside it/],
-  // the plan of the wizard is the same with this wish; what it does not meet is said, never passed over
-  accessible: [/^No bedroom has room to turn/, /^No bed has 2'-6" of free floor/, /^Whether there is a way in without steps is not known/],
+  // the heights of the lot are not entered, and nothing is supposed of them
+  accessible: [/^Whether there is a way in without steps is not known/],
 };
 const CONTAINERS: Readonly<Record<string, number>> = { 'studio-20': 1, 'studio-40': 1, 'one-bedroom-two': 2, 'two-bedroom-two': 2, 'family-four': 4, 'family-six': 6, 'courtyard-eight': 8 };
 const through = <T>(g: Generator<unknown, T>): T => { for (;;) { const s = g.next(); if (s.done) return s.value; } };
