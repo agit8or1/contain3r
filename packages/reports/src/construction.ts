@@ -4,6 +4,7 @@
  * any price. Steel is listed as ready for fabrication only where a licensed engineer's approved,
  * current document covers it; everything else structural is listed apart as unresolved.
  */
+import { TIME_FROM, WEEKS_SOURCE, buildSchedule, dayOf, scheduleText } from './costing/schedule.js';
 import {
   CHECKLIST_NOTE,
   assemblySchedule,
@@ -497,6 +498,25 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
           }
         : {}),
     });
+    const time = doc.entities && c.tasks.length ? buildSchedule(doc) : null;
+    if (time) {
+      const at = (n: number) => (time.start ? dayOf(time.start, n) : n === 0 ? 'the first day' : `day ${n}`);
+      sub('Time the work takes', {
+        paragraphs: [
+          scheduleText(time),
+          `Led by ${time.by === 'owner' ? 'the owner' : 'a contractor'}; counted with ${time.people} ${time.people === 1 ? 'person' : 'people'}, ${time.week} ${time.week === 1 ? 'day' : 'days'} a week, 8 hours a day.${doc.schedule?.people && doc.schedule.week ? '' : ' Where nobody entered these, they are assumptions.'} “Average house” is ${WEEKS_SOURCE}, and is not from this design. A task without a time counts as none, so the real end is later. “Can slip” is by the times that are known.`,
+        ],
+        table: {
+          columns: [col('n', 'No.', 5), col('t', 'Task', 34), col('d', 'Days of work', 10), col('f', 'From', 20), col('w', 'Waits first', 10), col('s', 'Begins', 13), col('e', 'Ends', 13), col('l', 'Can slip', 12)],
+          rows: time.tasks.map((t): Cell[] => [String(no.get(t.task.id)), t.task.label, t.days === null ? '—' : String(Math.round(t.days * 10) / 10), TIME_FROM[t.from], t.wait ? `${t.wait} days` : '', at(t.start), at(t.end), t.from === 'done' ? '' : t.critical ? 'no: longest chain' : `${t.slack} days`]),
+        },
+      });
+      if (opts.prices && time.payments.length)
+        sub('Money by stage', {
+          paragraphs: ['What each stage costs in the estimate, and the task with which it is reached. When money is due is for the contracts to say. What is paid over the whole job is not in here.'],
+          table: { columns: [col('s', 'Stage', 34), col('c', 'Cost', 16, 'money'), col('a', 'Reached with', 40), col('d', 'When, at the earliest', 18), col('u', 'Parts without a price', 16)], rows: time.payments.map((p): Cell[] => [p.label, p.cents, p.after, at(p.day), p.unpriced ? String(p.unpriced) : '']) },
+        });
+    }
     const open = c.tasks.filter((t) => t.issues.length && t.status !== 'not-needed');
     if (open.length) sub('Unresolved before these tasks', { table: { columns: [col('t', 'Task', 26), col('i', 'Open point', 80)], rows: open.flatMap((t) => {
               // what the engineering list says already is named by its number there, not said again

@@ -6,6 +6,7 @@ import { bathroomCount, bathroomSort, formatArea, formatLength, type Design } fr
 import { designSnapshot, energyYear } from '@contain3r/engine';
 import { planCost, type PlanCost } from '../costs.js';
 import { laborOf } from '../costing/labor.js';
+import { buildSchedule, scheduleText, weeksText } from '../costing/schedule.js';
 import { lifecycle } from '../costing/lifecycle.js';
 import { budgetState } from './value.js';
 import { findings, type Finding } from './findings.js';
@@ -13,7 +14,7 @@ import { reviewDesks } from './review-workspace.js';
 import { steelMeasure } from './steel.js';
 
 /** where a figure is worked out or entered, in the app */
-export type DashPlace = 'rates' | 'checks' | 'reviews' | 'site' | 'versions' | 'energy' | 'life' | 'steel' | 'rooms';
+export type DashPlace = 'rates' | 'checks' | 'reviews' | 'site' | 'versions' | 'energy' | 'life' | 'steel' | 'rooms' | 'schedule';
 export interface DashItem { id: string; label: string; value: string; /** how full a bar is, 0 to 1; only where there is a whole to compare with */ share?: number; tone: 'good' | 'watch' | 'bad' | 'plain' | 'unknown'; note: string; place: DashPlace }
 export interface Dashboard { status: { word: string; text: string }; groups: { title: string; items: DashItem[] }[]; /** what matters most, worst first */ first: { id: string; text: string; why: string }[]; more: number }
 
@@ -37,6 +38,7 @@ export function dashboard(d: Design, list: readonly Finding[] = findings(d), c: 
   const beds = snap.rooms.filter((r) => r.use === 'bedroom').length;
   const baths = snap.rooms.filter((r) => r.use === 'bathroom').flatMap((r) => bathroomSort(r.furniture.map((f) => f.type)) ?? []);
   const hours = laborOf(d, c);
+  const time = buildSchedule(d, c);
   const desks = reviewDesks(d, list);
   const asked = desks.filter((k) => k.questions.length || k.records.length);
   const settled = asked.filter((k) => k.state === 'recorded').length;
@@ -65,6 +67,7 @@ export function dashboard(d: Design, list: readonly Finding[] = findings(d), c: 
         item('reserve', 'To lay aside a year', usd(life.reserveCents), 'life', 'upkeep and what wears out, at the prices of today'),
       ] },
       { title: 'On the way to building', items: [
+        item('time', 'Time to build', time.length ? `${time.open ? 'at least ' : ''}${weeksText(time.length)}` : null, 'schedule', time.tasks.length ? scheduleText(time).split('. ')[0]!.replace(/^At least [^:]*: /, '') : ''),
         item('hours', 'Hours of work', hours.hours > 0 ? `${hours.unknown.length ? 'at least ' : ''}${Math.round(hours.hours).toLocaleString('en-US')}` : null, 'rates', hours.hours > 0 ? `not known for ${hours.unknown.length} kinds of work; how long it takes depends on crews, weather, inspections and deliveries` : 'no hours are entered or published for this work'),
         item('faults', 'Faults and points to look at', `${critical} and ${warning}`, 'checks', '', critical ? 'bad' : warning ? 'watch' : 'good'),
         item('missing', 'Information missing', String(n('missing')), 'checks', '', n('missing') ? 'watch' : 'good'),

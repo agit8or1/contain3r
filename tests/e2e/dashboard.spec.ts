@@ -15,7 +15,7 @@ test('every figure of the dashboard leads somewhere', async ({ page }) => {
   await open();
   await expect(page.locator('[data-dash=priced] b')).toContainText('$');
   await page.locator('#dashboard-modal').screenshot({ path: 'test-results/dashboard.png' });
-  const ends: Record<string, string> = { priced: '#allowances-modal, #life', reserve: '#life', location: '#site-conditions', cuts: '#structure', rooms: '#rpanel-spaces', faults: '#rpanel-checks', reviews: '#design-reviews' };
+  const ends: Record<string, string> = { priced: '#allowances-modal, #life', reserve: '#life', time: '#schedule', location: '#site-conditions', cuts: '#structure', rooms: '#rpanel-spaces', faults: '#rpanel-checks', reviews: '#design-reviews' };
   for (const [id, end] of Object.entries(ends)) {
     await page.locator(`[data-dash=${id}]`).click();
     await expect(page.locator(end).first(), id).toBeVisible({ timeout: 30_000 });

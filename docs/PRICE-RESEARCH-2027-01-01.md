@@ -897,3 +897,8 @@ Read on 2027-01-02.
 - Service of heating and cooling: Fixr (January 30, 2026) $150 to $350, about $275. https://www.fixr.com/costs/hvac-maintenance
 - Pest prevention by the year: Fixr (January 31, 2025) $471 to $867; the middle, $669. https://www.fixr.com/costs/pest-control
 - No figure could be read for sealing joints again or for cleaning drains.
+
+## Time to build (section 61), read 2027-01-02
+
+- Census Bureau and HUD, Survey of Construction, United States, 2025, buildings with one unit: permit to start 1.4 months contractor-built, 1.7 owner-built (https://www.census.gov/construction/nrc/xls/avg_authtostart_cust.xlsx); start to completion 10.5 contractor-built, 12.8 owner-built, 6.1 built for sale (https://www.census.gov/construction/nrc/xls/avg_starttocomp_cust.xlsx). Values read from the workbooks.
+- NAHB, Eye on Housing, 2026-11-02, survey of October 2026, detached homes built for sale by builders on finished lots (https://eyeonhousing.org/2026/11/interior-finishes-the-most-time-consuming-stage-of-single-family-construction/): interior finishes 6.4 weeks, framing 3.7, rough-ins of the major systems 3.7, final steps 3.6, exterior finishes 3.4, site work and foundation "a little over two weeks each", together 25.3 weeks. None is for container homes.

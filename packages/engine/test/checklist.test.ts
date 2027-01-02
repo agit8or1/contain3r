@@ -50,10 +50,10 @@ describe('construction checklist', () => {
         for (const a of t.after) expect(tasks.findIndex((x) => x.id === a), `${t.id} after ${a}`).toSatisfy((k: number) => k >= 0 && k < i);
       });
     }
-    // corrosion protection follows the cutting, or without any, the containers being set and their coatings assessed
+    // corrosion protection follows the cutting, or without any, the containers being set: they were bought after their coatings were assessed
     expect(task(design(), 'corrosion-protection')!.after).toEqual(['reinforcement']);
     expect(task(design(), 'reinforcement')!.after).toEqual(['wall-modifications']);
-    expect(task(design(false), 'corrosion-protection')!.after).toEqual(['set-containers', 'coating-assessment']);
+    expect(task(design(false), 'corrosion-protection')!.after).toEqual(['set-containers']);
   });
 
   it('everything is looked at before the walls are closed; what is open is named', () => {
@@ -77,7 +77,7 @@ describe('construction checklist', () => {
     expect(t.status).toBe('attention');
     expect(t.professional).toMatch(/engineer/);
     expect(t.issues.join(' ')).toMatch(/no reinforcement entered/);
-    expect(task(d, 'foundation-design')!.waitingFor).toEqual(['structural-engineering']);
+    expect(task(d, 'foundation-design')!.waitingFor).toEqual(['survey', 'structural-engineering']);
     // through the foundation and the containers, the supports wait too
     expect(task(d, 'temporary-supports')!.status).toBe('blocked');
   });

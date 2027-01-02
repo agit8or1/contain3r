@@ -276,6 +276,11 @@ export function Modals() {
           <DialogPanel name="RoofsContent" />
         </Dialog>
       )}
+      {ui.modal === 'schedule' && (
+        <Dialog title="Order of the work and time" onClose={() => ed.setUi({ modal: null })} wide id="schedule-modal">
+          <DialogPanel name="ScheduleContent" />
+        </Dialog>
+      )}
       {ui.modal === 'dashboard' && (
         <Dialog title="Project at a glance" onClose={() => ed.setUi({ modal: null })} wide id="dashboard-modal">
           <DialogPanel name="DashboardContent" />

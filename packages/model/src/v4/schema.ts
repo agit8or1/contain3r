@@ -47,6 +47,7 @@ import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { parseProperty } from './property.js';
 import { parseReviews } from './reviews.js';
+import { scheduleSchema, type BuildSchedule } from './schedule.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
 import { ROOM_SORTS, SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, isRoomSort, type Design, type Entity, type Level } from './types.js';
@@ -750,6 +751,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (roofing) design.roofing = roofing;
   if (foundation) design.foundation = foundation;
   if (Object.keys(conditions).length) design.conditions = conditions;
+  if (root.schedule !== undefined) {
+    const r = scheduleSchema.safeParse(root.schedule);
+    if (r.success) design.schedule = r.data as BuildSchedule;
+    else warn('schedule', `removed: ${r.error.issues.map(describeZodIssue).join('; ')}`);
+  }
   if (root.reviews !== undefined) {
     const r = parseReviews(root.reviews);
     if (r.reviews.length) design.reviews = r.reviews;

@@ -8,6 +8,7 @@ export { OptimizeContent } from './ui/OptimizeContent';
 export { VersionsContent } from './ui/VersionsContent';
 export { StepsContent } from './ui/StepsContent';
 export { DashboardContent } from './ui/DashboardContent';
+export { ScheduleContent } from './ui/ScheduleContent';
 export { FoundationsContent } from './ui/FoundationsContent';
 export { PropertyContent } from './ui/PropertyContent';
 export { RoofsContent } from './ui/RoofsContent';

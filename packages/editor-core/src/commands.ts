@@ -48,6 +48,9 @@ import { inText,
   foundationProblem,
   parseCondition,
   parseProperty,
+  scheduleSchema,
+  type BuildSchedule,
+  type TaskTime,
   MAX_REVIEWS,
   reviewBasis,
   reviewSchema,
@@ -2729,6 +2732,30 @@ export function setProperty(p: Property | null): Mutation {
       d.property = r.value;
     },
   };
+}
+/** Who leads the work, when it begins and with how many; a field set to undefined is cleared. */
+export function setSchedule(p: Partial<Omit<BuildSchedule, 'tasks'>>): Mutation {
+  return { label: 'Time of the work', recipe: (d) => writeSchedule(d, { ...d.schedule, ...p }) };
+}
+/** How long one task takes, and what it waits for; null clears it. */
+export function setTaskTime(id: string, t: TaskTime | null): Mutation {
+  return {
+    label: 'Time of a task',
+    recipe: (d) => {
+      const tasks = { ...d.schedule?.tasks };
+      if (t && (t.days !== undefined || t.wait !== undefined)) tasks[id] = t;
+      else delete tasks[id];
+      writeSchedule(d, { ...d.schedule, tasks });
+    },
+  };
+}
+function writeSchedule(d: Design, s: BuildSchedule): void {
+  const r = scheduleSchema.safeParse(JSON.parse(JSON.stringify(s)));
+  if (!r.success) throw new CommandError(`The time: ${r.error.issues.map((i) => i.message).join('; ')}`);
+  const next = r.data as BuildSchedule;
+  if (next.tasks && !Object.keys(next.tasks).length) delete next.tasks;
+  if (Object.keys(next).length) d.schedule = next;
+  else delete d.schedule;
 }
 /** Record a document of a professional for the design as it is now. */
 export function saveReview(r: Omit<ReviewRecord, 'id' | 'fingerprint'>): Mutation {

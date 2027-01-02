@@ -1041,12 +1041,21 @@
    "title": "Construction sequencing",
    "line": 2811,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 87 of the R3 checklist: see section 30 of the directive of 2026-12-31 (construction sequencing)",
-   "missing": "durations, dates, Gantt, critical path, parallel-work view, trade assignment; tasks for survey, soil investigation, procurement, commissioning; documents linked per task",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "construction checklist with dependencies, hold points, open points and professionals, now from survey, permit, purchase, orders ahead, site preparation and utilities to fixtures and testing; days of work entered, from known hours or a published average, waiting before a task, people and days a week, led by a contractor or the owner, start date; longest chain, slack, bars, what may hold a task up, money by stage with the task that reaches it; national averages for the whole as a yardstick; in the app and in the plans; unknown times are counted and the total says at least",
+   "missing": "crews by trade and work of one crew on two tasks at once; materials named by task; shop fabrication as a task of its own",
+   "files": [
+    "packages/model/src/v4/schedule.ts",
+    "packages/reports/src/costing/schedule.ts",
+    "apps/web/src/ui/ScheduleContent.tsx",
+    "packages/engine/src/checklist.ts"
+   ],
+   "tests": [
+    "packages/reports/test/schedule.test.ts",
+    "tests/e2e/schedule.spec.ts",
+    "packages/engine/test/checklist.test.ts"
+   ]
   },
   {
    "section": 62,
@@ -1055,8 +1064,8 @@
    "implementation": "partial",
    "testing": "done",
    "verification": "done",
-   "existing": "one page with the state of the design, the five things that matter most, priced total with range, added percentages, work without a price, budget and what is left, containers, finished and conditioned floor, rooms, steel kept and openings, electricity and its cost in a year, what to lay aside, hours of work, faults, missing entries, documents by discipline and place; bars where there is a whole to compare with; every figure leads to its source; unknown is never zero",
-   "missing": "time to build (comes with the sequence of work, section 61); list of the latest changes on the page itself",
+   "existing": "one page with the state of the design, the five things that matter most, priced total with range, added percentages, work without a price, budget and what is left, containers, finished and conditioned floor, rooms, steel kept and openings, electricity and its cost in a year, what to lay aside, hours of work, faults, missing entries, documents by discipline and place; bars where there is a whole to compare with; every figure leads to its source; unknown is never zero; time to build",
+   "missing": "list of the latest changes on the page itself",
    "files": [
     "packages/reports/src/checks/dashboard.ts",
     "apps/web/src/ui/DashboardContent.tsx"

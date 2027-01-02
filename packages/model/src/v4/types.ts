@@ -372,6 +372,8 @@ export interface Design {
   property?: import('./property.js').Property;
   /** Documents of engineers, trades and makers (reviews.ts); never changes geometry, quantities or costs. */
   reviews?: import('./reviews.js').ReviewRecord[];
+  /** Who leads the work and how long its tasks take (schedule.ts); never changes quantities or costs. */
+  schedule?: import('./schedule.js').BuildSchedule;
   /** Corrections applied to the design, oldest first (corrections.ts); never change quantities. */
   corrections?: import('./corrections.js').CorrectionRecord[];
   /** The frozen estimate of approved products (pricing update controls). */
