@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Where the money goes, in the file menu: a plan colored by cost for each square foot, the cost of any room, container, wall, door or fixture line by line, the estimate by room, container, trade, part and stage, and choices counted at once (containers, finish, who does the work, floor, upgrades, price of electricity).
 - Where services pass the steel: one drawing for all trades, and for each place the hole, sleeve, water, air, rust and fire protection, state, and who said so. Holes smaller than their pipe, services that do not share a hole, and places that moved since are named.
 - Order of the work and time, in the file menu and the plans: every task with what it waits for, days of work, waiting, the longest chain, how far others can slip, and money by stage. Times are entered, worked out from hours, or an average of houses; the rest stays open. Eight tasks are new in the checklist, from the survey to testing.
 - Project at a glance, in the file menu: money, the home, running costs and the way to building on one page. Each figure leads to where it is worked out; what is not known says so.

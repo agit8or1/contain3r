@@ -14,7 +14,8 @@ export { PRICE_LINES, priceTemplate, readPriceJson, readPriceRows, readXlsxRows,
 export { choosingBid, compareBids, costInputsChanged, jobMoney, keepEstimate, paidPrices, type BidGroup, type JobMoney } from './costing/job.js';
 export { buildingShape, roofAreaSteps, shapeCents, shapeSection } from './shape.js';
 export { FRAMED_SOURCES, OTHER_SYSTEMS, compareSystems, type SystemComparison } from './costing/systems.js';
-export { roomCosts } from './costing/rooms.js';
+export { roomCosts, type RoomCost } from './costing/rooms.js';
+export { costBySort, costByWork } from './costs.js';
 export { BURDEN, PACE, WAGES, laborOf } from './costing/labor.js';
 export { budgetChoices, budgetState, valueIdeas, valueTogether, type BudgetState, type ValueIdea, type ValuePlan } from './checks/value.js';
 export { FINISH_AVERAGES } from './costing/finish-averages.js';
@@ -88,3 +89,5 @@ export { FIRE_WORDS, fireScreen, type FireItem } from './checks/fire-screen.js';
 export { REVIEW_WORDS, reviewDesks, type ReviewDesk, type ReviewState } from './checks/review-workspace.js';
 export { dashboard, type Dashboard, type DashItem, type DashPlace } from './checks/dashboard.js';
 export { BUILD_MONTHS, TIME_FROM, buildSchedule, dayOf, scheduleText, weeksText, type PlannedTask, type Schedule } from './costing/schedule.js';
+export { applyWhatIf, costOf, costShift, whatIf, whatIfChoices, withAdded, without, type CostShift, type ThingCost, type WhatIf, type WhatIfResult } from './costing/explorer.js';
+export { designFacts } from './checks/facts.js';

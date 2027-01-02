@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 35 | 49 |
-| verification | 36 | 5 | 44 |
+| testing | 1 | 34 | 50 |
+| verification | 35 | 5 | 45 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -76,7 +76,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 61 | Construction sequencing | partial | done | done |
 | 62 | Project dashboard | partial | done | done |
 | 63 | Design comparison dashboard | partial | partial | open |
-| 64 | Interactive cost explorer | partial | partial | open |
+| 64 | Interactive cost explorer | partial | done | done |
 | 65 | Bid and quote management | partial | done | done |
 | 66 | Actual versus estimated costs | done | done | done |
 | 67 | Professional 2D drawings | partial | partial | open |
@@ -542,10 +542,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 64 Interactive cost explorer
 
-- There: see section 78 of the R3 checklist: see section 22 of the directive of 2026-12-31 (cost estimation)
-- Missing, and remaining limits: owner-builder/contractor/hybrid scenarios, escalation, optional upgrades and owner-supplied split in the plan estimate; waste and tax only if entered
-- Files: none yet
-- Tests: none yet
+- There: plan to click with rooms colored by cost for each square foot; the cost of any room, container, wall, opening or item as what the estimate falls by without it, line by line with quantity, range and source, and what has no price with it; cost by room, container, trade, part and stage; work without a price; what if for containers, level of finish, who does the work, floor, upgrades and price of electricity, with the difference line by line, electricity and upkeep in a year, new unpriced work and new points in the checks, tried before it is kept; roof, hinged doors, windows and steel under Save money; conflicts of prices with the price notes
+- Missing, and remaining limits: hours of a single thing; its alternatives beside it; confidence of a single line as a word
+- Files: `packages/reports/src/costing/explorer.ts`, `packages/reports/src/costing/rooms.ts`, `apps/web/src/ui/ExplorerContent.tsx`
+- Tests: `packages/reports/test/explorer.test.ts`, `tests/e2e/explorer.spec.ts`
 
 ## 65 Bid and quote management
 

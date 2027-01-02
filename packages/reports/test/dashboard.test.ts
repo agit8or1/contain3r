@@ -1,7 +1,7 @@
 /** The project at a glance shows the figures of their own sources (cost directive, section 62). */
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, sampleDesign, type Design } from '@contain3r/model/v4';
-import { dashboard, findings, planCost } from '../src/index.js';
+import { dashboard, findings, planCost, unpricedWork } from '../src/index.js';
 
 const home = (id = 'pinwheel-eight-c'): Design => structuredClone(sampleDesign(id, new Date(0))!);
 const item = (d: Design, id: string) => dashboard(d).groups.flatMap((g) => g.items).find((i) => i.id === id)!;
@@ -23,7 +23,7 @@ describe('the project at a glance', () => {
     const d = home();
     const c = planCost(d);
     expect(item(d, 'priced').value).toBe(`$${(Math.round(c.totalCents / 1000) * 10).toLocaleString('en-US')}`);
-    expect(item(d, 'unpriced').value).toBe(String(c.excluded.length));
+    expect(item(d, 'unpriced').value).toBe(String(unpricedWork(c).length));
     const f = findings(d);
     expect(item(d, 'faults').value).toBe(`${f.filter((x) => x.severity === 'critical').length} and ${f.filter((x) => x.severity === 'warning').length}`);
   });

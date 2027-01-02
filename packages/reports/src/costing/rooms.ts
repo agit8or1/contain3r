@@ -15,7 +15,7 @@ const DEVICES: Readonly<Record<string, RegExp>> = { 'plan.bathFan': /^exhaustFan
 /** shared out by the floor */
 const BY_FLOOR = /^(finish\.interior|wall\..*|plan\.fin[A-Z]\w*|plan\.wiring)$/;
 
-export interface RoomCost { key: string; name: string; areaMm2: number; ownCents: number; sharedCents: number; cents: number }
+export interface RoomCost { key: string; name: string; areaMm2: number; ownCents: number; sharedCents: number; cents: number; /** the lines it has a part of, largest first */ lines: { label: string; cents: number; /** by its share of the floor */ shared: boolean }[] }
 export interface RoomCosts { rooms: RoomCost[]; restCents: number; totalCents: number }
 
 /** whole cents by weight; what rounding leaves goes to the heaviest */
@@ -29,6 +29,7 @@ function share(cents: number, weights: readonly number[]): number[] {
 export function roomCosts(d: Design, c: PlanCost, f: Facts = designFacts(d)): RoomCosts {
   const own = f.rooms.map(() => 0);
   const shared = f.rooms.map(() => 0);
+  const lines = f.rooms.map((): RoomCost['lines'] => []);
   let rest = c.added.reduce((t, a) => t + a.cents, 0);
   const weigh = (key: string): ((r: RoomFacts) => number) | null => {
     if (PIECES[key]) return (r) => r.furniture.filter((e) => PIECES[key]!.test(e.type)).length;
@@ -42,8 +43,8 @@ export function roomCosts(d: Design, c: PlanCost, f: Facts = designFacts(d)): Ro
     const w = weigh(row.key);
     const at = w ? f.rooms.map(w) : BY_FLOOR.test(row.key) ? f.rooms.map((r) => r.areaMm2) : [];
     if (!at.some((x) => x > 0)) { rest += row.cents; continue; }
-    share(row.cents, at).forEach((x, i) => { (w ? own : shared)[i]! += x; });
+    share(row.cents, at).forEach((x, i) => { (w ? own : shared)[i]! += x; if (x) lines[i]!.push({ label: row.label, cents: x, shared: !w }); });
   }
-  const rooms = f.rooms.map((r, i) => ({ key: r.room.key, name: r.name, areaMm2: r.areaMm2, ownCents: own[i]!, sharedCents: shared[i]!, cents: own[i]! + shared[i]! })).sort((a, b) => b.cents - a.cents);
+  const rooms = f.rooms.map((r, i) => ({ key: r.room.key, name: r.name, areaMm2: r.areaMm2, ownCents: own[i]!, sharedCents: shared[i]!, cents: own[i]! + shared[i]!, lines: lines[i]!.sort((a, b) => b.cents - a.cents) })).sort((a, b) => b.cents - a.cents);
   return { rooms, restCents: rest, totalCents: rest + rooms.reduce((t, r) => t + r.cents, 0) };
 }

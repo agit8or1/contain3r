@@ -110,7 +110,7 @@ export interface UiState {
   zoomPct: number;
   guides: readonly SnapGuide[];
   notice: Notice | null;
-  modal: null | 'dashboard' | 'schedule' | 'projects' | 'samples' | 'build-plans' | 'optimize' | 'versions' | 'steps' | 'foundations' | 'property' | 'roofs' | 'floors' | 'courtyard' | 'showers' | 'change' | 'storage-unit' | 'space' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
+  modal: null | 'dashboard' | 'schedule' | 'explorer' | 'projects' | 'samples' | 'build-plans' | 'optimize' | 'versions' | 'steps' | 'foundations' | 'property' | 'roofs' | 'floors' | 'courtyard' | 'showers' | 'change' | 'storage-unit' | 'space' | 'readiness' | 'wizard' | 'help' | 'about' | 'allowances' | 'server' | 'takeoff-settings' | 'data-sources' | 'product-search' | 'render';
   /** tab to show when the About dialog opens */
   aboutTab: AboutTab;
   projects: ProjectMeta[];

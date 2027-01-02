@@ -4,7 +4,7 @@
  */
 import { bathroomCount, bathroomSort, formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { designSnapshot, energyYear } from '@contain3r/engine';
-import { planCost, type PlanCost } from '../costs.js';
+import { planCost, unpricedWork, type PlanCost } from '../costs.js';
 import { laborOf } from '../costing/labor.js';
 import { buildSchedule, scheduleText, weeksText } from '../costing/schedule.js';
 import { lifecycle } from '../costing/lifecycle.js';
@@ -14,7 +14,7 @@ import { reviewDesks } from './review-workspace.js';
 import { steelMeasure } from './steel.js';
 
 /** where a figure is worked out or entered, in the app */
-export type DashPlace = 'rates' | 'checks' | 'reviews' | 'site' | 'versions' | 'energy' | 'life' | 'steel' | 'rooms' | 'schedule';
+export type DashPlace = 'rates' | 'checks' | 'reviews' | 'site' | 'versions' | 'energy' | 'life' | 'steel' | 'rooms' | 'schedule' | 'cost';
 export interface DashItem { id: string; label: string; value: string; /** how full a bar is, 0 to 1; only where there is a whole to compare with */ share?: number; tone: 'good' | 'watch' | 'bad' | 'plain' | 'unknown'; note: string; place: DashPlace }
 export interface Dashboard { status: { word: string; text: string }; groups: { title: string; items: DashItem[] }[]; /** what matters most, worst first */ first: { id: string; text: string; why: string }[]; more: number }
 
@@ -30,6 +30,7 @@ export function dashboard(d: Design, list: readonly Finding[] = findings(d), c: 
   const critical = n('critical');
   const warning = n('warning');
   const item = (id: string, label: string, value: string | null, place: DashPlace, note = '', tone: DashItem['tone'] = 'plain', share?: number): DashItem => ({ id, label, place, note, value: value ?? 'not known', tone: value === null ? 'unknown' : tone, ...(share === undefined ? {} : { share: Math.max(0, Math.min(1, share)) }) });
+  const open = unpricedWork(c).length;
   const budget = budgetState(d, c);
   const projected = c.totalCents + c.added.reduce((t, a) => t + a.cents, 0);
   const energy = energyYear(d);
@@ -47,9 +48,9 @@ export function dashboard(d: Design, list: readonly Finding[] = findings(d), c: 
     status: critical ? { word: 'Has faults', text: `${many(critical, 'fault', 'faults')} to correct first.` } : warning ? { word: 'Needs a look', text: `${many(warning, 'point', 'points')} to look at; no fault found.` } : list.some((x) => x.severity === 'missing') ? { word: 'Information missing', text: 'No fault found. Some entries are open.' } : { word: 'For professionals', text: 'No fault found by the program. That is no approval.' },
     groups: [
       { title: 'Money', items: [
-        item('priced', 'Priced so far', usd(c.totalCents), 'rates', `range ${usd(c.lowCents)} to ${usd(c.highCents)}, published averages and your entries`),
+        item('priced', 'Priced so far', usd(c.totalCents), 'cost', `range ${usd(c.lowCents)} to ${usd(c.highCents)}, published averages and your entries`),
         item('projected', 'With your added percentages', c.added.length ? usd(projected) : null, 'rates', c.added.length ? c.added.map((a) => `${a.label} ${a.percent}%`).join(', ') : 'no overhead, profit or reserve is entered'),
-        item('unpriced', 'Work without a price', String(c.excluded.length), 'rates', c.excluded.length ? 'the home costs more than what is priced so far' : '', c.excluded.length ? 'watch' : 'good'),
+        item('unpriced', 'Work without a price', String(open), 'rates', open ? 'the home costs more than what is priced so far; land, furniture and loan come on top' : '', open ? 'watch' : 'good'),
         item('budget', 'Budget', budget ? usd(budget.budgetCents) : null, 'rates', budget ? '' : 'none is entered'),
         item('left', 'Left of the budget', budget ? usd(budget.leftCents) : null, 'rates', budget?.text ?? '', budget?.state === 'short' ? 'bad' : budget?.state === 'within' ? 'good' : 'watch', budget ? budget.costCents / Math.max(1, budget.budgetCents) : undefined),
       ] },

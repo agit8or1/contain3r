@@ -20,6 +20,7 @@ export function DashboardContent() {
   }, [doc]);
   const go = (p: DashPlace) => {
     if (p === 'rates' || p === 'energy' || p === 'life') { ed.setUi({ modal: 'allowances' }); if (p === 'life') unfold('life'); return; }
+    if (p === 'cost') return ed.setUi({ modal: 'explorer' });
     if (p === 'schedule') return ed.setUi({ modal: 'schedule' });
     if (p === 'versions') return ed.setUi({ modal: 'versions' });
     ed.setUi({ modal: null });

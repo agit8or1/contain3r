@@ -1102,12 +1102,19 @@
    "title": "Interactive cost explorer",
    "line": 2941,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 78 of the R3 checklist: see section 22 of the directive of 2026-12-31 (cost estimation)",
-   "missing": "owner-builder/contractor/hybrid scenarios, escalation, optional upgrades and owner-supplied split in the plan estimate; waste and tax only if entered",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "plan to click with rooms colored by cost for each square foot; the cost of any room, container, wall, opening or item as what the estimate falls by without it, line by line with quantity, range and source, and what has no price with it; cost by room, container, trade, part and stage; work without a price; what if for containers, level of finish, who does the work, floor, upgrades and price of electricity, with the difference line by line, electricity and upkeep in a year, new unpriced work and new points in the checks, tried before it is kept; roof, hinged doors, windows and steel under Save money; conflicts of prices with the price notes",
+   "missing": "hours of a single thing; its alternatives beside it; confidence of a single line as a word",
+   "files": [
+    "packages/reports/src/costing/explorer.ts",
+    "packages/reports/src/costing/rooms.ts",
+    "apps/web/src/ui/ExplorerContent.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/explorer.test.ts",
+    "tests/e2e/explorer.spec.ts"
+   ]
   },
   {
    "section": 65,
