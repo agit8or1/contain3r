@@ -4,7 +4,6 @@ test('a wish for a wheelchair-friendly home leads to a plan that has the room', 
   await page.goto('/apps/web/dist/index.html');
   await page.click('#btn-wizard');
   const access = page.locator('#wizard-access');
-  for (const d of await page.locator('#wizard-modal details:not([open]) > summary').all()) await d.click();
   await expect(page.locator('#wizard-easier')).toHaveCount(0);
   await access.selectOption('wheelchair');
   await expect(page.locator('#wizard-easier')).toBeVisible();
