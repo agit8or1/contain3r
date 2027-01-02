@@ -878,3 +878,13 @@ Every page was read on 2027-01-01. Prices are installed, before incentives.
 - Video doorbell, wired: eufy, a maker (December 1, 2026), $210 to $530. https://www.eufy.com/blogs/video-doorbell/how-much-does-it-cost-to-install-a-doorbell
 - No installed price could be read: recirculation pump (HomeServe refused, LatestCost page gone), automatic leak shut-off (only the price of one device, $623.99). Not looked for: network cabinet, access points, alarm panel, door reader, speakers, theater wiring, smart switches, sensors, meters, battery for the cabinet. All of these have no price until the owner enters one.
 - Angi, HomeGuide and ConsumerAffairs refused to be read.
+
+## Heating, ducts, humidity and fresh air
+
+Read on 2027-01-02.
+
+- Central heat pump on ducts that are there: Fixr (January 22, 2026) $5,000 to $15,000, average $8,350; This Old House (October 14, 2026) $8,042 on average, a replacement; EnergySage (March 19, 2026) $14,529 before incentives. Used 5,000 / 10,300 / 15,000. https://www.fixr.com/costs/heat-pump https://www.thisoldhouse.com/heating-cooling/heat-pump-cost https://www.energysage.com/green-heating-and-cooling/air-source-heat-pumps/costs-and-benefits-air-source-heat-pumps/
+- Ducts in a home without any: Fixr (August 29, 2025), insulated flexible $5.43 to $26 a foot; sheet metal $19.51 to $58.95. Its figures for a whole house do not agree with each other and are not used. https://www.fixr.com/costs/ductwork
+- Dehumidifier for the whole home: Carrier, a maker (October 27, 2026) $1,000 to $2,800; ThePricer (July 30, 2026) $1,300 to $2,800; Homewyse (May 2026) $2,774 to $3,285. Mean of the middles 2,325. Bob Vila (2023) not used: it calls the same range installed and unit only. https://www.carrier.com/us/en/residential/hvac-resources/dehumidifiers/cost-whole-house-dehumidifier/ https://www.thepricer.org/whole-house-dehumidifier-cost/ https://www.homewyse.com/services/cost_to_install_whole_house_dehumidifier.html
+- No price could be read for a hidden ducted mini-split.
+- Fresh air, ASHRAE 62.2: 0.03 cfm a square foot and 7.5 for each bedroom and one more; bathroom 50 cfm on demand or 20 always; kitchen 100 on demand. US Department of Energy. https://www.energy.gov/sites/default/files/2014/12/f19/ba_innovations_2014_ASHRAE%2062_2.pdf

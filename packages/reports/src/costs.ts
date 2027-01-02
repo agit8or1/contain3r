@@ -5,7 +5,7 @@
  * What has no rate is listed as not in the total, never as $0. Prices entered in the project
  * (products, labour, contractors) are a second view and are not added to it.
  */
-import { courtyardWater, shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
+import { hvacPlan, courtyardWater, shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
 import { PLACING_WAYS, FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { deliveryRate, OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
@@ -323,8 +323,14 @@ export function planCost(d: Design): PlanCost {
   if (Object.values(d.entities).some((e) => e.kind === 'device' && isLowVoltage(e.type))) no('Network and security', 'priced apart, in the list of optional upgrades; what has no price there needs a quote');
   if (d.power?.mount || d.power?.panels || Object.values(d.entities).some((e) => e.kind === 'device' && isPowerDevice(e.type))) no('Solar, battery and backup power', 'priced apart, in the list of optional upgrades; what fixes them to the roof needs a quote');
   put('plan.freshAir', device('freshAir'));
-  if (kindOf('hvac').length) no('Central heating and cooling', 'air handler, ducts and grilles: no rate is on record');
-  else if (boxes && !heads) no('Heating and cooling', 'none is on the plans yet');
+  const central = kindOf('hvac').length;
+  put('plan.centralUnit', central);
+  if (central) {
+    const mm = hvacPlan(d).totals.reduce((t, x) => t + (x.system === 'supply' || x.system === 'return' ? x.lengthMm : 0), 0);
+    if (mm) put('plan.ducts', mm / 304.8);
+    else no('Ducts', 'an air handler is drawn without grilles: lay out heating and cooling to have them measured');
+  }
+  if (!central && boxes && !heads) no('Heating and cooling', 'none is on the plans yet');
 
   // a sink drawn on a counter or island is part of its run
   const tops = kindOf('counter', 'counterMedium', 'counterSmall', 'island');

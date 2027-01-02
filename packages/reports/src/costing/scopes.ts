@@ -81,7 +81,7 @@ export const SCOPE_RULES: Readonly<Record<CostScope, ScopeRule>> = {
   solar: { stage: 'site', group: 'electrical', gaps: /^(Solar, battery|Electricity without the grid)/, otherwise: ['no', 'none is drawn'] },
   plumbing: { stage: 'rough', group: 'plumbing', rows: /^plan\.(rough\w+|heater\w+)$/, gaps: /^(Extra for long pipe|(Gas w|W)ater heater)/, otherwise: ['no', 'no fixture is drawn'] },
   gas: { stage: 'rough', group: 'plumbing', gaps: /^Gas pipe/, otherwise: ['no', 'nothing runs on gas'] },
-  hvac: { stage: 'rough', group: 'hvac', rows: /^plan\.zone\w+$/, gaps: /^(Central h|H)eating and cooling$/, otherwise: ['open', 'none is on the plans'] },
+  hvac: { stage: 'rough', group: 'hvac', rows: /^plan\.(zone\w+|centralUnit|ducts)$/, gaps: /^(Ducts|Heating and cooling)$/, otherwise: ['open', 'none is on the plans'] },
   ventilation: { stage: 'rough', group: 'hvac', rows: /^plan\.(hood|bathFan|freshAir)$/, otherwise: ['open', 'no fan is on the plans'] },
   drywall: { stage: 'drywall', group: 'finish', rows: /^plan\.finBoard(Wall|Ceiling)$/, part: INTERIOR, otherwise: ['open', 'none is counted'] },
   interior: { stage: 'finished', group: 'finish', rows: /^(finish\.interior|plan\.fin(Floor\w+|Paint\w+|Shower\w+|Backsplash|Base|Casing\w+))$/, gaps: /^Interior finish without/, otherwise: ['open', 'none is counted'] },

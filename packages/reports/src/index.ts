@@ -79,3 +79,4 @@ export { MOSTLY_FRAME, containerSupplySection, containerValues, type ContainerVa
 export { heights, postPlaces, supportClasses, supportText, type Heights } from './checks/heights.js';
 export { UPGRADE_PRICES, upgradePlan, type UpgradePlan, type UpgradeLine } from './costing/upgrades.js';
 export { regionOf } from './costs.js';
+export { climateWays, type ClimateWays, type ClimateWay } from './costing/climate-ways.js';

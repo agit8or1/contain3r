@@ -58,6 +58,8 @@ export const ENERGY_FIGURES = {
   coolCop: { label: 'Cooling for each unit of electricity', unit: 'times', min: 0.5, max: 12, step: 0.1, from: 'The seasonal COP, or SEER2 ÷ 3.412' },
   coldF: { label: 'Winter design temperature outside', unit: '°F', min: -60, max: 65, step: 1, from: 'The building department, or the 99 % heating temperature of the nearest station (ASHRAE, ACCA Manual J)' },
   hotF: { label: 'Summer design temperature outside', unit: '°F', min: 75, max: 130, step: 1, from: 'The 1 % cooling temperature of the nearest station (ASHRAE, ACCA Manual J)' },
+  winterRh: { label: 'Humidity indoors in winter', unit: '%', min: 10, max: 80, step: 1, from: 'A hygrometer, or what your designer plans with. Optional: with the winter temperature, whether damp air condenses on the steel is worked out' },
+  dampF: { label: 'Dew point outside in summer', unit: '°F', min: 30, max: 85, step: 1, from: 'The 1 % dew point of the nearest station (ASHRAE). Optional: for insulation outside the steel in a humid place' },
   priceKwh: { label: 'Price of electricity', unit: '$ per kWh', min: 0.01, max: 2, step: 0.001, from: 'Your utility’s bill or rate sheet' },
 } as const;
 export type EnergyFigure = keyof typeof ENERGY_FIGURES;

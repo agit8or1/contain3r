@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Heating and cooling: six ways side by side with their prices and limits; a central heat pump and its ducts now have a price. Fresh air by ASHRAE 62.2, rooms where damp air has no way out, and whether it condenses on the steel, from the figures entered.
 - Electrical: a preliminary load calculation from the ratings entered, as a least value while one is missing, against the service entered.
 - Optional upgrades: 22 of them for water, power, network, security and comfort, counted from the drawing or by number, priced apart from the home with their sources, and with what each needs.
 - Plumbing: how long hot water takes to each basin and shower, against the WaterSense limit, and how the traps could share vents. The pipes no longer depend on the order of the file.

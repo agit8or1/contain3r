@@ -66,6 +66,12 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   SERVICE_POINT_LABELS,
   servicePoints,
   hotWaits,
+  steelTemps,
+  dampRooms,
+  freshAirNeed,
+  FRESH_AIR,
+  FRESH_AIR_SOURCE,
+  INSIDE_F,
   loadEstimate,
   LOAD_METHOD,
   ventGroups,
@@ -91,6 +97,7 @@ import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
 import { upgradePlan } from './costing/upgrades.js';
+import { climateWays } from './costing/climate-ways.js';
 import { regionOf } from './costs.js';
 import { heights, postPlaces, supportText } from './checks/heights.js';
 import { PROPERTY_NOTICE, propertyPart, propertySections } from './propertysheet.js';
@@ -1248,6 +1255,47 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         paragraphs: ['Every run ends on an outside wall. Condensate needs a steady fall, which is not worked out. Distances from windows, doors and other intakes follow from the code and the product.'],
         table: { columns: [col('m', 'Mark', 8), col('w', 'What', 18), col('l', 'Floor', 14), col('s', 'Outside wall', 14), col('n', 'To look at', 44)], rows: h.ends.map((e) => [e.mark, e.what === 'exhaust' ? 'Exhaust air' : e.what === 'intake' ? 'Outside air in' : 'Condensate', levelName.get(e.levelId) ?? '', e.side, e.what === 'exhaust' && e.nearOpening ? 'Close to a window or door: choose another place' : '-']) },
       });
+    const ways = climateWays(d);
+    const usd = (c: number) => `$${(Math.round(c / 10000) * 100).toLocaleString('en-US')}`;
+    if (ways)
+      sections.push({
+        heading: 'Ways to heat and cool this home',
+        level: 2,
+        paragraphs: [
+          `By published national averages, installed; nothing is sized, because that takes a load calculation.${ways.peak.heatBtuh !== null ? ` Through walls, windows and leaks about ${Math.round(ways.peak.heatBtuh / 100) * 100} Btu/h leave it on the coldest design day${ways.peak.coolBtuh !== null ? ` and ${Math.round(ways.peak.coolBtuh / 100) * 100} enter on the hottest, before sun, people and damp air` : ''}: a size to talk about.` : ''}`,
+          ...(ways.indirect.length ? [`Without air of their own as drawn: ${ways.indirect.join(', ')}. That is no fault by itself: it needs a way for the air that somebody decided on, and an open door is none.`] : []),
+        ],
+        table: {
+          columns: [col('w', 'Way', 20), col('o', 'What', 34), col('p', 'Average', 11), col('r', 'Range', 18), col('g', 'For it', 32), col('b', 'Against it', 40)],
+          rows: ways.ways.map((w) => [w.label, w.what, w.cents ? usd(w.cents.mid) : 'No price', w.cents ? `${usd(w.cents.low)} to ${usd(w.cents.high)}` : '—', w.good, w.bad]),
+        },
+      });
+    const fresh = freshAirNeed(d);
+    const damp = dampRooms(d);
+    if (fresh)
+      sections.push({
+        heading: 'Fresh air and damp rooms',
+        level: 2,
+        paragraphs: [
+          `For ${Math.round(fresh.floorSf).toLocaleString('en-US')} sq ft and ${fresh.bedrooms} ${fresh.bedrooms === 1 ? 'bedroom' : 'bedrooms'} the ASHRAE 62.2 standard asks for about ${Math.ceil(fresh.wholeCfm)} cubic feet of outside air a minute, all the time: ${FRESH_AIR.perSf} for each square foot and ${FRESH_AIR.perPerson} for each bedroom and one more. ${fresh.unit ? 'A unit that brings it in is drawn: compare it with its data sheet.' : 'No unit that brings it in is drawn.'} Each bathroom ${FRESH_AIR.bathNow} when used, or ${FRESH_AIR.bathAlways} always; the kitchen ${FRESH_AIR.kitchenNow} when used. The code adopted at the place may ask for other figures. Source: ${FRESH_AIR_SOURCE.title}.`,
+          'Fans that blow out need air that comes in, or they pull it through seams and, with a gas appliance, back down its flue. Cooling alone does not keep a home dry: on mild humid days it hardly runs.',
+          ...(damp.length ? [] : ['Every bathroom, kitchen and closed room has a way out for damp air drawn or decided.']),
+        ],
+        ...(damp.length ? { table: { columns: [col('r', 'Room', 36), col('f', 'Damp from', 28), col('o', 'Not settled', 76)], rows: damp.map((x): string[] => [x.name, x.from, x.open]) } } : {}),
+      });
+    const steel = steelTemps(d);
+    if (steel.rows.length)
+      sections.push({
+        heading: 'Whether damp air condenses on the steel',
+        level: 2,
+        paragraphs: [
+          `The warmth of the first cold face room air can reach, from the R-values of the layers inside and outside of it, in steady cold, at ${INSIDE_F.heat} °F inside. ${steel.missing.length ? `Not entered: ${steel.missing.join(', ')}.` : `Room air at the humidity entered has its dew point at ${steel.dewF!.toFixed(0)} °F.`} Steel ribs, posts and rails are colder than this, and drying is not worked out: it finds build-ups to question and approves none.`,
+        ],
+        table: {
+          columns: [col('m', 'Mark', 8), col('s', 'Surface', 26), col('o', 'R outside', 11), col('i', 'R inside', 11), col('t', 'Face in winter', 15), col('h', 'Dry up to', 15), col('x', 'What it means', 60)],
+          rows: steel.rows.map((r) => [r.mark, r.label, r.outsideR.toFixed(1), r.insideR.toFixed(1), r.winterF === null ? 'Not known' : `${r.winterF.toFixed(0)} °F`, r.maxRhPct === null ? 'Not known' : `${Math.floor(r.maxRhPct)}% humidity`, r.text]),
+        },
+      });
     const area = (mm2: number) => (mm2 ? formatArea(mm2, d.units) : '-');
     if (h.zones.length)
       sections.push({
@@ -1546,7 +1594,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push({
       heading: 'Load inventory',
       level: 2,
-      paragraphs: [`What the electrician’s load calculation has to take in, for ${Math.round(designSnapshot(d).rooms.reduce((s, r) => s + r.usableMm2, 0) / 92903.04).toLocaleString('en-US')} sq ft of finished floor. The load calculation follows below, as far as ratings are entered.`],
+      paragraphs: [`What the electrician’s load calculation has to take in, for ${Math.round(designSnapshot(d).rooms.reduce((s, r) => s + r.usableMm2, 0) / 92903.04).toLocaleString('en-US')} sq ft of finished floor. This is not a load calculation: it is what has to go into one. The next table begins it, as far as ratings are entered.`],
       table: {
         columns: [col('c', 'Circuit', 30), col('w', 'What it feeds', 44), col('q', 'Count', 8, 'number'), col('v', 'Voltage', 10), col('r', 'Rating', 30)],
         rows: loadInventory(d, cs).map((x) => [x.circuit, x.what, x.count, `${x.volts} V`, x.plate ? 'Not entered: from the data plate' : 'By the method of the code']),

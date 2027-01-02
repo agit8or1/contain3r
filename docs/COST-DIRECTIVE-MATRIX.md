@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 51 | 33 |
-| verification | 52 | 4 | 29 |
+| testing | 1 | 49 | 35 |
+| verification | 50 | 4 | 31 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -56,8 +56,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 41 | Plumbing system overhaul | partial | done | done |
 | 42 | Electrical system overhaul | partial | done | done |
 | 43 | Low-voltage and smart home options | partial | done | done |
-| 44 | HVAC system optimization | partial | partial | open |
-| 45 | Humidity and ventilation | partial | partial | open |
+| 44 | HVAC system optimization | partial | done | done |
+| 45 | Humidity and ventilation | partial | done | done |
 | 46 | Building envelope and insulation | partial | partial | open |
 | 47 | Fastening and assembly validation | partial | partial | open |
 | 48 | Waterproofing and corrosion | partial | partial | open |
@@ -388,7 +388,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 42 Electrical system overhaul
 
-- There: panel and circuit schedules with breakers, cables and lengths from the routes drawn, outlets, lights and switches placed, protection to decide by place, equipment with its energy, circuit and what is open (one list for plans, checks and costs, so the water heater is never electric in one and gas in another), a load inventory, a preliminary load calculation by the optional method from the ratings entered, against the service entered, working space at the panel, crossings of cables with steel and pocket doors
+- There: panel and circuit schedules with breakers, cables and lengths from the routes drawn, outlets, lights and switches placed, protection to decide by place, equipment with its energy, circuit and what is open (one list for plans, checks and costs, so the water heater is never electric in one and gas in another), a load inventory, a preliminary load calculation by the optional method from the ratings entered, against the service entered, clear floor in front of the panel when it is placed, crossings of cables with steel and pocket doors
 - Missing, and remaining limits: pool and workshop loads as equipment; grounding and bonding as an own list; spare breaker spaces; other places for the panel compared
 - Files: `packages/engine/src/electrical.ts`, `packages/engine/src/wiring.ts`, `packages/engine/src/equipment.ts`, `packages/engine/src/load-estimate.ts`
 - Tests: `packages/engine/test/load-estimate.test.ts`, `tests/e2e/systems.spec.ts`
@@ -402,17 +402,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 44 HVAC system optimization
 
-- There: see section 54 of the R3 checklist: see section 12 of the directive of 2026-12-31 (hvac and conditioned area)
-- Missing, and remaining limits: a transfer grille as a drawn device; comparison of system types; dehumidifier, heat and energy recovery units as equipment of their own; per-unit noise, service access, condensate fall
-- Files: none yet
-- Tests: none yet
+- There: units, line sets, condensate, ducts and exhausts laid out with their lengths; rooms with and without air of their own, with what was decided for them; six ways side by side (as drawn, fewer indoor units, one pair for each, central with ducts, small ducted, mixed) with published prices, rooms served and limits; heat through the shell on design days; what a load calculation needs, room by room
+- Missing, and remaining limits: loads of each room, sun, people and damp air apart; capacity and part load; running costs of each way; noise of outdoor units; a price for small ducted units
+- Files: `packages/engine/src/hvac.ts`, `packages/engine/src/served.ts`, `packages/reports/src/costing/climate-ways.ts`, `apps/web/src/ui/ClimatePanel.tsx`
+- Tests: `packages/reports/test/climate-ways.test.ts`, `tests/e2e/climate.spec.ts`
 
 ## 45 Humidity and ventilation
 
-- There: see section 56 of the R3 checklist: see section 8 of the directive of 2026-12-31 (insulation and moisture modeling)
-- Missing, and remaining limits: steel temperature or dew-point calculation, effective R, air-leakage value, drying model, radiant barrier and decorative-panel classes
-- Files: none yet
-- Tests: none yet
+- There: fresh air for the home, bathrooms and kitchen by ASHRAE 62.2 (source read), rooms where damp air has no way out drawn or decided, warmth of the first cold face against the dew point of the room in winter and of outdoors in summer for each build-up, the humidity up to which it stays dry, a dehumidifier as an optional upgrade, condensate and exhaust ends on outside walls
+- Missing, and remaining limits: amounts of moisture from people, cooking and laundry; pressure between rooms; cavities without heat; drying
+- Files: `packages/engine/src/moisture.ts`, `packages/reports/src/buildplans.ts`, `apps/web/src/ui/ClimatePanel.tsx`
+- Tests: `packages/engine/test/moisture.test.ts`, `tests/e2e/climate.spec.ts`
 
 ## 46 Building envelope and insulation
 

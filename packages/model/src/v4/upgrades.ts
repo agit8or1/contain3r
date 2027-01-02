@@ -16,6 +16,7 @@ export const UPGRADES = {
   doorbell: { group: 'Network and security', label: 'Video doorbell', unit: 'each', needs: 'Its wire or a network cable at the entrance.' },
   alarmPanel: { group: 'Network and security', label: 'Alarm panel with sensors', unit: 'each', needs: 'Power with a battery, and wires to doors and windows, or radio that gets through the steel.' },
   doorReader: { group: 'Network and security', label: 'Door reader or keypad', unit: 'each', needs: 'A lock that always opens from inside without power.' },
+  dehumidifier: { group: 'Comfort and control', label: 'Dehumidifier for the whole home', unit: 'each', needs: 'A drain, an outlet, and ducts or an open plan. Cooling alone does not keep a humid home dry on mild days.' },
   speaker: { group: 'Comfort and control', label: 'Ceiling speaker', unit: 'each', needs: 'Speaker wire to the amplifier before the ceiling is closed.' },
   theater: { group: 'Comfort and control', label: 'Wiring for a theater or a television wall', unit: 'each', needs: 'An empty tube between screen and equipment, and outlets at both.' },
   smartLights: { group: 'Comfort and control', label: 'Smart light switch', unit: 'each', needs: 'A neutral wire in the switch box; a wired one where radio does not reach.' },
