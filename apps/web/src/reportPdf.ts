@@ -80,7 +80,7 @@ type Pdf = {
 /** paper of the pages of pictures, points: 17 × 11 in or A3 */
 export const PICTURE_PAGE = { imperial: [1224, 792], metric: [1190.55, 841.89] } as const;
 
-export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map(), picturePage: readonly [number, number] = PICTURE_PAGE.imperial, o: { /** rows a little closer, so that a few lines do not take a page */ close?: boolean } = {}): Promise<Blob> {
+export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, PdfFigure> = new Map(), picturePage: readonly [number, number] = PICTURE_PAGE.imperial, o: { /** rows a little closer, so that a few lines do not take a page */ close?: boolean; next?: (section: number, of: number) => Promise<void> } = {}): Promise<Blob> {
   const [JsPDF, qrcode] = await Promise.all([loadJsPdf(), loadQr()]);
   const pdf = new JsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true }) as unknown as Pdf;
   pdf.setProperties?.({ title: pdfSafe(doc.title), subject: pdfSafe(doc.subtitle ?? ''), creator: 'Contain3r' });
@@ -225,6 +225,7 @@ export async function reportPdf(doc: ReportDoc, figures: ReadonlyMap<string, Pdf
   let entry = 0;
   let first = true;
   for (const [si, s] of doc.sections.entries()) {
+    await o.next?.(si + 1, doc.sections.length);
     const next = doc.sections[si + 1];
     // a heading alone stays with the section under it
     const height = opening(s) + (!s.paragraphs?.length && !s.table && !s.figures?.length && next ? opening(next) : 0);

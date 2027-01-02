@@ -3,6 +3,7 @@
  * the script of a worker: it gets a design, works on its own copy, reports each step, and sends the result. The
  * page can end it at any moment; nothing it does reaches the design until the page applies a result.
  */
+import { buildPlans, type BuildPlansInput } from './buildplans.js';
 import { seatsOf, type Design, type Entity } from '@contain3r/model/v4';
 import { computeTakeoffV2 } from '@contain3r/engine';
 import { changingHome, type HomeWishes } from './checks/change-home.js';
@@ -33,6 +34,11 @@ export const JOBS = {
   *check(d: Design, o: Without<CorrectionOptions>) {
     yield 'the whole design';
     return designCheck(d, { ...o, takeoff: computeTakeoffV2(d) });
+  },
+  /** the pages and the drawings of the build plans; the pictures and the file are made on the page */
+  *plans(d: Design, i: Omit<BuildPlansInput, 'doc'>) {
+    yield 'the drawings';
+    return buildPlans({ ...i, doc: d });
   },
   *correct(d: Design, o: Without<CorrectionOptions>, x: Finding, before: readonly Finding[]) {
     yield x.area;

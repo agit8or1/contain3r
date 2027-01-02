@@ -103,7 +103,7 @@ export function renderPlanImage(doc: Design, index: SpatialIndex, levelId: strin
 /** One picture of the 3D view (a data URL), or null without WebGL. Loads the 3D engine on first use. */
 export const render3DImage = async (doc: Design, w: number, h: number): Promise<string | null> => (await loadView3D()).render3DImage(doc, w, h);
 /** Pictures of the design for the build plans (view3d/pictures.ts). */
-export const render3DViews = async (doc: Design, views: readonly PlanView[], render: RenderSettings, pixels: number): Promise<ViewPicture[] | null> => (views.length ? (await loadView3D()).render3DViews(doc, views, render, pixels) : null);
+export const render3DViews = async (doc: Design, views: readonly PlanView[], render: RenderSettings, pixels: number, next?: (n: number) => void): Promise<ViewPicture[] | null> => (views.length ? (await loadView3D()).render3DViews(doc, views, render, pixels, next) : null);
 
 export { safeFileName } from './format';
 

@@ -35,7 +35,7 @@ export interface ViewPicture { dataUrl: string; widthPx: number; heightPx: numbe
  * Realistic, at least at medium quality, in midday light from behind the camera so that the sides shown are
  * lit (an illustration, not a sun study). Views without the site are on white paper.
  */
-export async function render3DViews(doc: Design, views: readonly PlanView[], render: RenderSettings, pixels: number): Promise<ViewPicture[] | null> {
+export async function render3DViews(doc: Design, views: readonly PlanView[], render: RenderSettings, pixels: number, next: (n: number) => void = () => {}): Promise<ViewPicture[] | null> {
   if (!views.length || !webglAvailable()) return null;
   const canvas = document.createElement('canvas');
   const p = new Viewport3D(canvas, false);
@@ -49,6 +49,7 @@ export async function render3DViews(doc: Design, views: readonly PlanView[], ren
     await p.settled();
     const out: ViewPicture[] = [];
     for (const [n, v] of views.entries()) {
+      next(n + 1); // may throw to leave: the preview is let go all the same
       p.setViewSettings({ ...DEFAULT_VIEW3D, hidden: [...v.hidden], wallOpacity: v.wallOpacity ?? 1, explode: !!v.explode });
       p.setLevels(v.floor ? 'activeOnly' : 'all', v.floor ?? doc.levels[0]!.id);
       // compass direction of the camera (north is up the plan, -z), the sun 35° to its side

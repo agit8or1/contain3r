@@ -184,6 +184,8 @@ test('build plans: a set for one reader, no nearly empty page, contents that lea
 
 test('lettering that does not fit: the set is made once more on larger sheets, and kept only when that is better', async ({ page }) => {
   test.setTimeout(240_000);
+  // a browser without background work: the drawings are laid out on the page, where the test can stand in for it
+  await page.addInitScript(() => Object.assign(window, { Worker: undefined }));
   await start(page);
   await page.click('#start-sample-garden-studio');
   await expect.poll(async () => (await doc(page)).name).toMatch(/^Garden studio/);
@@ -201,12 +203,12 @@ test('lettering that does not fit: the set is made once more on larger sheets, a
     w.__contain3rReports = {
       ...real,
       // without the 3D pictures, which take a minute for each set where there is no graphics card
-      buildPlans: (i: any) => {
+      JOBS: { ...real.JOBS, *plans(d: any, i: any): any {
         w._papers.push(i.paper ?? 'own choice');
-        const set = real.buildPlans(i);
+        const set = yield* real.JOBS.plans(d, i);
         const refs = new Set(set.views.map((v: any) => v.ref));
         return { ...set, views: [], doc: { ...set.doc, sections: set.doc.sections.map((x: any) => (x.figures ? { ...x, figures: x.figures.filter((f: any) => !refs.has(f.ref)) } : x)) } };
-      },
+      } },
       inspectPdf: (...a: any[]) => {
         const look = real.inspectPdf(...a);
         const n = w._crowded.shift() ?? 0;

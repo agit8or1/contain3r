@@ -26,8 +26,8 @@ export interface MadePlans {
   mended: boolean;
 }
 export interface BuildPlansActions {
-  /** makes and downloads the PDF; its name and number of drawings */
-  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision, paper: string): Promise<MadePlans>;
+  /** makes and downloads the PDF; its name and number of drawings; null when it was stopped */
+  make(parts: readonly BuildPlanPart[], checks: PlanChecks, precision: DrawingPrecision, paper: string, step: (text: string) => void, stopped: () => boolean): Promise<MadePlans | null>;
   /** places outlets, switches and lights; how many */
   layOut(): Promise<number>;
   /** places heating and cooling units, range hoods and a water heater; how many */
@@ -81,6 +81,8 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state, effe
   const [precision, setPrecision] = useState<DrawingPrecision>(8);
   const [paper, setPaper] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [step, setStep] = useState('');
+  const stop = useRef(false);
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const [before, setBefore] = useState<ExportState | null>(null);
   const [plan, setPlan] = useState(memo.plan);
@@ -140,6 +142,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state, effe
         changed={before.doc !== doc}
         busy={busy !== null}
         making={busy === 'pdf'}
+        step={step}
         said={said}
         effect={(m) => effect(m, checks)}
         questions={() => download(`${safeFileName(doc.name)}-questions-for-the-engineer.txt`, new Blob([engineerQuestions(doc, before.findings, { version: ed.ui.deployment?.version ?? '', date: today() })], { type: 'text/plain' }))}
@@ -147,10 +150,13 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state, effe
         again={() => void run('state', async () => (setBefore(await state(checks)), null))}
         correct={() => openDesignCheck(ed, 'all')}
         review={() => openDesignCheck(ed, 'check')}
-        cancel={() => setBefore(null)}
+        cancel={() => (busy === 'pdf' ? void (stop.current = true) : setBefore(null))}
         make={() =>
           void run('pdf', async () => {
-            const r = await make(parts, checks, precision, paper);
+            stop.current = false;
+            setStep('');
+            const r = await make(parts, checks, precision, paper, setStep, () => stop.current);
+            if (!r) return 'Stopped. No file was made.';
             setBefore(null);
             setMade((memo.made = { ...r, doc: doc.id }));
             return `${r.name} downloaded, with ${r.sheets} drawings.${r.mended ? ' The lettering did not fit at first, so larger sheets were used.' : ''}`;
@@ -324,7 +330,7 @@ function PdfLook({ made }: { made: MadePlans }) {
 const SCOPE = 'This compares the file with the design: pages, lettering, contents, scale, counts, names and cost. It does not say that the design is safe, complete or allowed.';
 
 /** The last look before the plans are made: what is open, and four ways on. */
-function Precheck({ state, changed, busy, making, said, effect, questions, prices, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; making: boolean; said: { text: string; bad?: boolean } | null; effect(m: Mutation): Promise<AnswerEffect>; questions(): void; prices(): void; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {
+function Precheck({ state, changed, busy, making, step, said, effect, questions, prices, again, correct, review, make, cancel }: { state: ExportState; changed: boolean; busy: boolean; making: boolean; step: string; said: { text: string; bad?: boolean } | null; effect(m: Mutation): Promise<AnswerEffect>; questions(): void; prices(): void; again(): void; correct(): void; review(): void; make(): void; cancel(): void }) {
   const n = (id: string) => state.groups.find((g) => g.id === id)!.items.length;
   const doc = useStore().doc;
   const looked = useRef(state.doc);
@@ -385,9 +391,10 @@ function Precheck({ state, changed, busy, making, said, effect, questions, price
           {said.text}
         </div>
       )}
+      {making && <p role="status" id="plans-step">{step || 'Starting…'}</p>}
       <div className="actions">
-        <button className="btn" id="btn-precheck-cancel" disabled={busy} onClick={cancel}>
-          Cancel
+        <button className="btn" id="btn-precheck-cancel" disabled={busy && !making} onClick={cancel}>
+          {making ? 'Stop' : 'Cancel'}
         </button>
         <button className="btn" id="btn-precheck-review" disabled={busy} onClick={review}>
           Review issues

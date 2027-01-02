@@ -191,55 +191,78 @@ export async function planAnswer(ed: Editor, m: Mutation, checks: PlanChecks = {
 /** larger than what the plans choose by themselves: tried once when the lettering of a set does not fit */
 const LARGER = { imperial: 'archD', metric: 'a1' } as const;
 
-export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision, paper?: string): Promise<MadePlans> {
-  const { buildPlans, readPdf, inspectPdf } = await loadReports();
+class Stopped extends Error {}
+
+export async function makeBuildPlans(ed: Editor, parts: readonly BuildPlanPart[], checks: PlanChecks = {}, precision?: DrawingPrecision, paper?: string, step: (text: string) => void = () => {}, stopped: () => boolean = () => false): Promise<MadePlans | null> {
+  const { readPdf, inspectPdf } = await loadReports();
   const doc = ed.store.doc;
   const t = ed.derived.takeoff2;
   const name = doc.name || 'Untitled design';
-  const lay = (on?: string) => buildPlans({
-    project: { name, revision: t.designRevision, ...madeBy(ed.ui.deployment) },
-    at: new Date(),
-    doc,
-    takeoff: t,
-    rooms: ed.derived.rooms,
-    parts,
-    prices: priceBook(getMatching()),
-    checks,
-    ...(precision ? { precision } : {}),
-    ...(on ? { paper: on } : {}),
-  });
-  let set = lay(paper);
-  // 200 dots to the inch at the size they are printed
-  const pictures = await render3DViews(doc, set.views, ed.ui.settings.render, 1_600_000);
-  /** the file, and what is found when it is opened again and compared with the design */
-  const make = async (s: typeof set, close = false) => {
-    const figures = new Map<string, PdfFigure>([...s.sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
-    pictures?.forEach((q, n) => figures.set(s.views[n]!.ref, { kind: 'image', format: 'JPEG', ...q }));
-    const blob = await reportPdf(s.doc, figures, PICTURE_PAGE[doc.units], { close });
-    try {
-      return { blob, look: inspectPdf(await readPdf(new Uint8Array(await blob.arrayBuffer())), doc, { revision: t.designRevision, parts }), unread: null };
-    } catch (e) {
-      // the plans are given all the same: it is said that they were not looked at
-      return { blob, look: null, unread: (e as Error).message };
-    }
+  // nothing is kept of plans that were stopped, and no file is given
+  const go = (text: string) => {
+    if (stopped()) throw new Stopped();
+    step(text);
   };
-  let made = await make(set);
-  const crowded = (l: PdfInspection | null) => l?.points.filter((p) => p.layout && p.result === 'wrong').length ?? 0;
-  let mended = false;
-  if (crowded(made.look) && !paper) {
-    const larger = lay(LARGER[doc.units]);
-    const again = await make(larger);
-    if (again.look && crowded(again.look) < crowded(made.look)) [set, made, mended] = [larger, again, true];
+  const rooms = ed.derived.rooms;
+  const lay = async (on?: string) => {
+    go('Laying out the drawings…');
+    const set = await inBackground('plans', doc, [{
+      project: { name, revision: t.designRevision, ...madeBy(ed.ui.deployment) },
+      at: new Date(),
+      takeoff: t,
+      rooms,
+      parts,
+      prices: priceBook(getMatching()),
+      checks,
+      ...(precision ? { precision } : {}),
+      ...(on ? { paper: on } : {}),
+    }], undefined, stopped);
+    if (!set) throw new Stopped();
+    return set;
+  };
+  try {
+    let set = await lay(paper);
+    // 200 dots to the inch at the size they are printed
+    const pictures = await render3DViews(doc, set.views, ed.ui.settings.render, 1_600_000, (n) => go(`Picture ${n} of ${set.views.length}…`));
+    /** the file, and what is found when it is opened again and compared with the design */
+    const make = async (s: typeof set, close = false) => {
+      const figures = new Map<string, PdfFigure>([...s.sheets].map(([k, sheet]) => [k, { kind: 'sheet', sheet }]));
+      pictures?.forEach((q, n) => figures.set(s.views[n]!.ref, { kind: 'image', format: 'JPEG', ...q }));
+      const blob = await reportPdf(s.doc, figures, PICTURE_PAGE[doc.units], { close, next: async (n, of) => {
+        go(`Writing section ${n} of ${of}…`);
+        await breathe();
+      } });
+      go('Reading the finished file back…');
+      await breathe();
+      try {
+        return { blob, look: inspectPdf(await readPdf(new Uint8Array(await blob.arrayBuffer())), doc, { revision: t.designRevision, parts }), unread: null };
+      } catch (e) {
+        // the plans are given all the same: it is said that they were not looked at
+        return { blob, look: null, unread: (e as Error).message };
+      }
+    };
+    let made = await make(set);
+    const crowded = (l: PdfInspection | null) => l?.points.filter((p) => p.layout && p.result === 'wrong').length ?? 0;
+    let mended = false;
+    if (crowded(made.look) && !paper) {
+      const larger = await lay(LARGER[doc.units]);
+      const again = await make(larger);
+      if (again.look && crowded(again.look) < crowded(made.look)) [set, made, mended] = [larger, again, true];
+    }
+    // a page with a few lines: the rows closer together, when that makes the set shorter and nothing else worse
+    const wrong = (l: PdfInspection) => l.points.filter((p) => p.result === 'wrong').length;
+    if (made.look?.points.some((p) => p.reflow && p.result === 'wrong')) {
+      const again = await make(set, true);
+      if (again.look && wrong(again.look) <= wrong(made.look) && again.look.pages < made.look.pages) made = again;
+    }
+    go('Saving the file…');
+    const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
+    download(file, made.blob);
+    // the design as it was when it was started: what was changed meanwhile is not in the file
+    keepLastPlans(doc, { file, at: new Date().toISOString(), version: madeBy(ed.ui.deployment).appVersion, ...(made.look ? { wrong: made.look.points.filter((p) => p.result === 'wrong').length } : {}) });
+    return { name: file, sheets: set.sheets.size, look: made.look, unread: made.unread, mended };
+  } catch (e) {
+    if (e instanceof Stopped) return null;
+    throw e;
   }
-  // a page with a few lines: the rows closer together, when that makes the set shorter and nothing else worse
-  const wrong = (l: PdfInspection) => l.points.filter((p) => p.result === 'wrong').length;
-  if (made.look?.points.some((p) => p.reflow && p.result === 'wrong')) {
-    const again = await make(set, true);
-    if (again.look && wrong(again.look) <= wrong(made.look) && again.look.pages < made.look.pages) made = again;
-  }
-  const file = `${safeFileName(name)}-build-plans-r${t.designRevision}.pdf`;
-  download(file, made.blob);
-  // the design as it was when it was started: what was changed meanwhile is not in the file
-  keepLastPlans(doc, { file, at: new Date().toISOString(), version: madeBy(ed.ui.deployment).appVersion, ...(made.look ? { wrong: made.look.points.filter((p) => p.result === 'wrong').length } : {}) });
-  return { name: file, sheets: set.sheets.size, look: made.look, unread: made.unread, mended };
 }

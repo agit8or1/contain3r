@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 22 | 62 |
-| verification | 23 | 5 | 57 |
+| testing | 1 | 21 | 63 |
+| verification | 22 | 5 | 58 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -89,7 +89,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 74 | Export and interoperability | partial | done | done |
 | 75 | User experience and guided workflows | partial | done | done |
 | 76 | Single source of truth | partial | partial | open |
-| 77 | Performance and reliability | partial | partial | open |
+| 77 | Performance and reliability | partial | done | done |
 | 78 | Security and data protection | partial | done | done |
 | 79 | Automated testing | partial | partial | open |
 | 80 | Required cost regression tests | done | done | done |
@@ -620,9 +620,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 ## 75 User experience and guided workflows
 
 - There: project at a glance, guided steps with what is done and what comes next, wizard, find by typing for every window, section, room and container, undo and redo, automatic saving, keyboard shortcuts with a list, layout for phones and tablets, panels that fold away, explanations for three kinds of reader, long work in the background with the step it is at and a way to stop it, no invented percentages
-- Missing, and remaining limits: the recommended order of navigation as one bar (functions stand in the File menu, the tabs and Find); making the PDF cannot be stopped; runs on tablets are thinly tested
+- Missing, and remaining limits: the recommended order of navigation as one bar (functions stand in the File menu, the tabs and Find); runs on tablets are thinly tested
 - Files: `apps/web/src/places.ts`, `apps/web/src/ui/FindContent.tsx`, `apps/web/src/steps.ts`
-- Tests: `packages/editor-core/test/places.test.ts`, `tests/e2e/find.spec.ts`
+- Tests: `packages/editor-core/test/places.test.ts`, `tests/e2e/find.spec.ts`, `tests/e2e/plans-stop.spec.ts`
 
 ## 76 Single source of truth
 
@@ -633,10 +633,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 77 Performance and reliability
 
-- There: see section 95 of the R3 checklist: see section 35 of the directive of 2026-12-31 (performance and software quality)
-- Missing, and remaining limits: PDF export in the worker (buildPlans.ts lays out on the page) and a cancel button for it; user-visible generation seed; responsiveness test during export
-- Files: none yet
-- Tests: none yet
+- There: checks, corrections, generated homes, comparisons and the drawings of the plans run in a worker, with the step they are at and a way to stop; without workers the same work runs on the page in steps; a worker that hangs or fails is ended, said so, and the design is untouched; what is worked out of a design is remembered by its identity and dropped when it changes; results come home only when asked for, so a search that was left cannot change saved work; measured before and after
+- Missing, and remaining limits: the first 3D picture holds the page where there is no graphics card; a generation log the user can see (the searches use no chance, so the same wishes give the same homes)
+- Files: `packages/reports/src/background.ts`, `apps/web/src/background.ts`, `apps/web/src/buildPlans.ts`, `apps/web/src/reportPdf.ts`, `docs/PERFORMANCE-PLANS-2027-01-02.md`
+- Tests: `tests/e2e/plans-stop.spec.ts`, `tests/e2e/build-plans.spec.ts`, `tests/e2e/perf.spec.ts`, `packages/reports/test/check-speed.test.ts`
 
 ## 78 Security and data protection
 

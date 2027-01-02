@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Making the build plans says which drawing, picture or section it is at, leaves the page usable in between, and can be stopped. Nothing is saved of plans that were stopped.
 - The server checks that a document stored with a project is what it says it is (PDF, picture, text, Word, Excel), and takes no Office file with macros.
 - Find (Ctrl+K, or File → Find): type a word such as roof, budget or bathroom and go straight to the window, section, room or container.
 - Build plans can include kitchens, bathrooms and laundries enlarged at 1/2 inch to the foot (1:25), each with its plan and every wall that something stands at seen from inside, with widths, heights, windows and outlets. They are part of the architectural and the plumbing package.
