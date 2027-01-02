@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Why a wall, roof or floor layer is not settled, cause by cause: wrong as entered, only presumed, or missing. Whether the insulation goes round the whole home. Every place where water and rust start, with what is entered for it. The price of each layer for a square foot.
 - The home turned and mirrored on its lot: how much glass looks at the low sun of morning and afternoon.
 - The cost of the home over 5, 10, 20 and 30 years: upkeep, electricity and what wears out, with your own years, rates and amounts.
 - Electricity of the whole home in a year: heating, cooling, hot water, light, appliances and fans, each open until its figures are entered.

@@ -173,3 +173,23 @@ test('boxes that do not fit in a shallow wall: seen, moved to a raceway, and put
   await page.click('#btn-services');
   await expect(page.locator('#services-sum')).toContainText('Boxes: 1 do not fit');
 });
+
+test('insulation all round, and the causes behind a layer that is not settled', async ({ page }) => {
+  await openPair(page);
+  await page.click('#btn-insulation-b');
+  const warm = page.locator('#thermal-boundary');
+  const before = await warm.getAttribute('data-closed');
+  await expect(warm.locator('tbody tr')).not.toHaveCount(0);
+  await page.evaluate(() => {
+    const ed = (window as any).__contain3r.editor;
+    ed.store.execute({ label: 'floor off', recipe: (d: any) => { delete d.insulation.surfaces.floor; } });
+  });
+  await expect(warm).toHaveAttribute('data-closed', 'false');
+  await expect(warm).toContainText('cannot be called energy optimized');
+  await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
+  await expect(warm).toHaveAttribute('data-closed', before!);
+  const causes = page.locator('#envelope-causes');
+  await causes.locator('summary').click();
+  await expect(causes.locator('li').first()).toBeVisible();
+  await page.locator('#shell-attachments').screenshot({ path: 'test-results/envelope.png' });
+});

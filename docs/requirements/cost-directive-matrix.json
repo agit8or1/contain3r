@@ -760,36 +760,59 @@
    "title": "Building envelope and insulation",
    "line": 2181,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 57 of the R3 checklist: see section 7 of the directive of 2026-12-31 (complete wall assembly designer)",
-   "missing": "per-layer cost, fire documentation and installation sequence fields; kitchen-service, acoustic and roof sections as own editable assemblies; real corrugation in details (typical ribs drawn)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "build-ups for every kind of surface, outside, inside or both, with depth, nominal R, finished inside sizes, air, water and vapor layers place by place, condensation and bridges named, quantities; whether the insulation goes round the whole home, with the open side named and the words energy optimized refused until it does; price of each layer for a square foot at the rates of the estimate",
+   "missing": "effective R with bridges (no value is made up); corner posts, rails and returns as surfaces of their own; kitchen and acoustic walls as build-ups of their own",
+   "files": [
+    "packages/engine/src/envelope-check.ts",
+    "apps/web/src/ui/Insulation.tsx",
+    "packages/reports/src/construction.ts",
+    "packages/reports/src/costing/layers.ts"
+   ],
+   "tests": [
+    "packages/reports/test/envelope-check.test.ts",
+    "tests/e2e/insulation.spec.ts"
+   ]
   },
   {
    "section": 47,
    "title": "Fastening and assembly validation",
    "line": 2236,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 30 of the R3 checklist: see section 86 of the directive of 2026-12-31 (construction detail library)",
-   "missing": "revision, applicable conditions, supporting documents and review status per detail; floor assembly, courtyard edge, deck, electrical/HVAC penetration, access panel and finish details",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "cause found: the furring of the service cavity has no entry for how it is held, the check presumes screws into the steel, and the policy that holds where none is chosen allows them only with a reviewed exception; now each cause by itself (policy, water, air, corrosion, bridge, screws, hold, backing, movement, maker, review), wrong as entered apart from presumed and from missing, with the next step and the longest screw that fits; exceptions, policies and maker documents entered",
+   "missing": "attachment places set against pipes, cables and ducts one by one; incompatible materials in the walls (they are checked at joints and coatings)",
+   "files": [
+    "packages/engine/src/envelope-check.ts",
+    "apps/web/src/ui/Insulation.tsx",
+    "packages/reports/src/construction.ts"
+   ],
+   "tests": [
+    "packages/reports/test/envelope-check.test.ts",
+    "tests/e2e/insulation.spec.ts"
+   ]
   },
   {
    "section": 48,
    "title": "Waterproofing and corrosion",
    "line": 2267,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 56 of the R3 checklist: see section 8 of the directive of 2026-12-31 (insulation and moisture modeling)",
-   "missing": "steel temperature or dew-point calculation, effective R, air-leakage value, drying model, radiant barrier and decorative-panel classes",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "joints, flashing, sealants, membranes, coatings, drains, penetrations and exposure with quantities and faults between materials; every place where water and rust start with amount, what is entered, what is missing and what to look for; hidden cavities asked for a way to dry; life of sealant and paint from one published chart, paint in the cost over the years",
+   "missing": "prices for sealing and coating by joint; intervals of the makers",
+   "files": [
+    "packages/engine/src/envelope-check.ts",
+    "apps/web/src/ui/Insulation.tsx",
+    "packages/reports/src/construction.ts",
+    "packages/engine/src/weatherproofing.ts"
+   ],
+   "tests": [
+    "packages/reports/test/envelope-check.test.ts",
+    "tests/e2e/insulation.spec.ts"
+   ]
   },
   {
    "section": 49,

@@ -52,7 +52,7 @@ import {
   startInsulation,
 } from '@contain3r/editor-core';
 import { PolicyPart } from './AttachmentPolicy';
-import { attachmentText, insulationSurvey, insulationWarnings, layerR, shellOthers, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
+import { CAUSES, CAUSE_WORDS, attachmentText, boundaryText, envelopeCauses, thermalBoundary, insulationSurvey, insulationWarnings, layerR, shellOthers, shellPreview, shellSurvey, systemPerformance, wallOptions, type ShellState } from '@contain3r/engine';
 import { useEditor, useStore } from './hooks';
 import { BackingPart } from './Backing';
 import { ServicesPart } from './Services';
@@ -567,10 +567,22 @@ function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeI
   const now = useMemo(() => shellSurvey(doc), [doc]);
   const next = useMemo(() => shellPreview(doc), [doc]);
   const others = useMemo(() => shellOthers(doc), [doc]);
+  const causes = useMemo(() => envelopeCauses(doc), [doc]);
+  const warm = useMemo(() => thermalBoundary(doc), [doc]);
   if (!now) return null;
   const list = now.attachments.filter((a) => a.state === 'failed' || a.state === 'unverified' || a.exceptionId);
   return (
     <div id="shell-attachments" data-state={now.state}>
+      {warm && (
+        <div id="thermal-boundary" data-closed={warm.closed}>
+          <h3>Insulation all round</h3>
+          <p>{boundaryText(warm)}</p>
+          <table className="qty">
+            <thead><tr><th>Outside surface</th><th>Insulated</th><th>Nominal</th></tr></thead>
+            <tbody>{warm.parts.map((p) => <tr key={p.surface}><th scope="row">{SURFACE_LABELS[p.surface]}</th><td>{p.state === 'closed' ? 'all of it' : p.state === 'part' ? `${Math.round((100 * p.insulatedMm2) / p.areaMm2)}%` : 'not at all'}</td><td>{p.r}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
       <h3>Fastened to the container</h3>
       <p>
         {now.counts.failed} failed, {now.counts.unverified} not verified, {now.counts.verified} documented.
@@ -584,6 +596,12 @@ function ShellPart({ doc, run }: { doc: Design; run: (m: ReturnType<typeof freeI
             </li>
           ))}
         </ul>
+      )}
+      {causes.length > 0 && (
+        <details id="envelope-causes">
+          <summary>Why, cause by cause: {causes.filter((c) => c.status === 'confirmed').length} wrong as entered, {causes.filter((c) => c.status === 'presumed').length} presumed, {causes.filter((c) => c.status === 'missing').length} missing</summary>
+          <ul>{causes.map((c, i) => <li key={i} data-status={c.status}><b>{CAUSE_WORDS[c.status]}:</b> {c.layer}, {SURFACE_LABELS[c.surface].toLowerCase()}. {CAUSES[c.cause]}. {c.text} {c.next}</li>)}</ul>
+        </details>
       )}
       {next && !open && (
         <button className="btn small" id="btn-shell-preview" onClick={() => setOpen(true)}>

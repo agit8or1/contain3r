@@ -101,6 +101,7 @@ import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
 import { upgradePlan } from './costing/upgrades.js';
+import { layerCosts } from './costing/layers.js';
 import { LIFE_SOURCE, lifecycle } from './costing/lifecycle.js';
 import { climateWays } from './costing/climate-ways.js';
 import { regionOf } from './costs.js';
@@ -945,6 +946,14 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           columns: [col('u', 'Upgrade', 30), col('q', 'How many', 12), col('e', 'For one', 12), col('s', 'Together', 12), col('r', 'Range', 20), col('n', 'Needs', 54)],
           rows: wanted.map((l) => [l.label, `${Number(l.quantity.toFixed(1)).toLocaleString('en-US')}${l.unit === 'each' ? '' : ` ${l.unit}`}`, l.eachCents === null ? 'no price' : `$${(l.eachCents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}${l.own ? ', yours' : ''}`, money(l.cents), l.cents === null || l.own ? '—' : `${money(l.lowCents)} to ${money(l.highCents)}`, l.needs]),
         },
+      });
+    const layers = layerCosts(d, cost);
+    if (layers.length)
+      sections.push({
+        heading: 'What each layer of the walls and roof costs',
+        level: 2,
+        paragraphs: ['For one square foot, at the rates of the estimate above, and for the whole surface less its openings. It explains the estimate; do not add it. A layer without a price has none in the estimate either.'],
+        table: { columns: [col('m', 'Mark', 9), col('s', 'Surface', 26), col('l', 'Layer', 40), col('a', 'Area', 16), col('r', 'A sq ft', 14), col('c', 'Together', 18)], rows: layers.map((x): string[] => [x.mark, x.surface, x.name, formatArea(x.areaSf * 92903.04, d.units), x.cents === null ? 'no price' : `$${(x.cents / 100).toFixed(2)}`, x.cents === null ? '—' : money(Math.round(x.cents * x.areaSf))]) },
       });
     const life = lifecycle(d, cost);
     sections.push({

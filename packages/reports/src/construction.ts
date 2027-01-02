@@ -7,6 +7,12 @@
 import {
   CHECKLIST_NOTE,
   assemblySchedule,
+  CAUSES,
+  CAUSE_WORDS,
+  boundaryText,
+  envelopeCauses,
+  thermalBoundary,
+  wetPlaces,
   CONTROLS,
   CONTROL_LABELS,
   CONTROL_WORDS,
@@ -273,6 +279,18 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
     top(key, { paragraphs: [l.length ? note : none], ...(l.length ? { table: itemTable(l) } : {}) });
   };
   if (want('waterproofing')) group('waterproofing', 'Joints, flashing, sealants, membranes and coatings.', 'No weatherproofing is designed yet.', 'waterproofing', 'corrosion');
+  const wet = want('waterproofing') ? wetPlaces(doc) : [];
+  if (wet.length)
+    sub('Places where water and rust start', {
+      paragraphs: [
+        'Every such place this home has, what is entered for it and what is not. An entry says that something is chosen, not that it works. Each is looked at before it is covered, and then once a year and after a storm.',
+        'How long it lasts: the life expectancy chart of InterNACHI (2025-01-08) gives caulking 5 to 10 years and outside paint 7 to 10. The maker of each product and a coast nearby can ask for less.',
+      ],
+      table: {
+        columns: [col('p', 'Place', 32), col('a', 'Amount', 14), col('e', 'Entered', 34), col('m', 'Missing', 26), col('l', 'Look for', 30)],
+        rows: wet.map((x): Cell[] => [x.place, x.amount.of === 'places' ? String(x.amount.n) : x.amount.of === 'mm' ? formatLength(x.amount.n, doc.units) : formatArea(x.amount.n, doc.units), x.entered.join('; ') || 'nothing', x.missing.join('; ') || '—', x.look]),
+      },
+    });
   const holes = want('waterproofing') ? passageList(doc) : null;
   if (holes?.passages.length)
     sub('Holes that pipes, cables and ducts need', {
@@ -366,6 +384,24 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
         table: {
           columns: [col('m', 'Mark', 7), col('n', 'No.', 5), col('l', 'Layer', 28), col('t', 'Thickness', 11), col('h', 'How it is held', 26), col('s', 'Support', 13), col('o', 'Open', 40)],
           rows: builds.flatMap((b) => b.layers.map((x, n): Cell[] => [b.mark, String(n + 1), x.name, x.layer.thicknessMm ? len(x.layer.thicknessMm) : x.thin ? '' : 'not entered', x.how, SUPPORT_WORDS[x.state], x.text])),
+        },
+      });
+    const causes = envelopeCauses(doc);
+    if (causes.length)
+      sub('Why a layer is not settled, cause by cause', {
+        paragraphs: ['“Wrong as entered” is a fault in what the design says. “Presumed” is a fault only if it is built the usual way, which nobody has entered. “Missing” is no fault: somebody has to enter or design it. Screws in the steel are not wrong in themselves; the policy of the project decides, and the engineer where they go.'],
+        table: {
+          columns: [col('m', 'Mark', 7), col('l', 'Layer', 24), col('c', 'Cause', 18), col('s', 'State', 16), col('t', 'What', 38), col('n', 'Next', 32)],
+          rows: causes.map((x): Cell[] => [x.mark, x.layer, CAUSES[x.cause], CAUSE_WORDS[x.status], x.text, x.next]),
+        },
+      });
+    const shellAll = thermalBoundary(doc);
+    if (shellAll)
+      sub('Does the insulation go round the whole home?', {
+        paragraphs: [boundaryText(shellAll)],
+        table: {
+          columns: [col('s', 'Outside surface', 30), col('a', 'Area', 14), col('i', 'Insulated', 14), col('r', 'Nominal', 14), col('o', 'Open', 50)],
+          rows: shellAll.parts.map((x): Cell[] => [SURFACE_LABELS[x.surface], formatArea(x.areaMm2, doc.units), formatArea(x.insulatedMm2, doc.units), x.r, x.text]),
         },
       });
     if (doc.attachmentPolicy) {

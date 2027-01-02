@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 46 | 38 |
-| verification | 47 | 4 | 34 |
+| testing | 1 | 43 | 41 |
+| verification | 44 | 4 | 37 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -58,9 +58,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 43 | Low-voltage and smart home options | partial | done | done |
 | 44 | HVAC system optimization | partial | done | done |
 | 45 | Humidity and ventilation | partial | done | done |
-| 46 | Building envelope and insulation | partial | partial | open |
-| 47 | Fastening and assembly validation | partial | partial | open |
-| 48 | Waterproofing and corrosion | partial | partial | open |
+| 46 | Building envelope and insulation | partial | done | done |
+| 47 | Fastening and assembly validation | partial | done | done |
+| 48 | Waterproofing and corrosion | partial | done | done |
 | 49 | Energy performance engine | partial | done | done |
 | 50 | Building shape and compactness | partial | done | done |
 | 51 | Solar orientation and passive design | partial | done | done |
@@ -416,24 +416,24 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 46 Building envelope and insulation
 
-- There: see section 57 of the R3 checklist: see section 7 of the directive of 2026-12-31 (complete wall assembly designer)
-- Missing, and remaining limits: per-layer cost, fire documentation and installation sequence fields; kitchen-service, acoustic and roof sections as own editable assemblies; real corrugation in details (typical ribs drawn)
-- Files: none yet
-- Tests: none yet
+- There: build-ups for every kind of surface, outside, inside or both, with depth, nominal R, finished inside sizes, air, water and vapor layers place by place, condensation and bridges named, quantities; whether the insulation goes round the whole home, with the open side named and the words energy optimized refused until it does; price of each layer for a square foot at the rates of the estimate
+- Missing, and remaining limits: effective R with bridges (no value is made up); corner posts, rails and returns as surfaces of their own; kitchen and acoustic walls as build-ups of their own
+- Files: `packages/engine/src/envelope-check.ts`, `apps/web/src/ui/Insulation.tsx`, `packages/reports/src/construction.ts`, `packages/reports/src/costing/layers.ts`
+- Tests: `packages/reports/test/envelope-check.test.ts`, `tests/e2e/insulation.spec.ts`
 
 ## 47 Fastening and assembly validation
 
-- There: see section 30 of the R3 checklist: see section 86 of the directive of 2026-12-31 (construction detail library)
-- Missing, and remaining limits: revision, applicable conditions, supporting documents and review status per detail; floor assembly, courtyard edge, deck, electrical/HVAC penetration, access panel and finish details
-- Files: none yet
-- Tests: none yet
+- There: cause found: the furring of the service cavity has no entry for how it is held, the check presumes screws into the steel, and the policy that holds where none is chosen allows them only with a reviewed exception; now each cause by itself (policy, water, air, corrosion, bridge, screws, hold, backing, movement, maker, review), wrong as entered apart from presumed and from missing, with the next step and the longest screw that fits; exceptions, policies and maker documents entered
+- Missing, and remaining limits: attachment places set against pipes, cables and ducts one by one; incompatible materials in the walls (they are checked at joints and coatings)
+- Files: `packages/engine/src/envelope-check.ts`, `apps/web/src/ui/Insulation.tsx`, `packages/reports/src/construction.ts`
+- Tests: `packages/reports/test/envelope-check.test.ts`, `tests/e2e/insulation.spec.ts`
 
 ## 48 Waterproofing and corrosion
 
-- There: see section 56 of the R3 checklist: see section 8 of the directive of 2026-12-31 (insulation and moisture modeling)
-- Missing, and remaining limits: steel temperature or dew-point calculation, effective R, air-leakage value, drying model, radiant barrier and decorative-panel classes
-- Files: none yet
-- Tests: none yet
+- There: joints, flashing, sealants, membranes, coatings, drains, penetrations and exposure with quantities and faults between materials; every place where water and rust start with amount, what is entered, what is missing and what to look for; hidden cavities asked for a way to dry; life of sealant and paint from one published chart, paint in the cost over the years
+- Missing, and remaining limits: prices for sealing and coating by joint; intervals of the makers
+- Files: `packages/engine/src/envelope-check.ts`, `apps/web/src/ui/Insulation.tsx`, `packages/reports/src/construction.ts`, `packages/engine/src/weatherproofing.ts`
+- Tests: `packages/reports/test/envelope-check.test.ts`, `tests/e2e/insulation.spec.ts`
 
 ## 49 Energy performance engine
 

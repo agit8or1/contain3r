@@ -19,6 +19,7 @@ export * from './linear.js';
 export { parse as parseFormula, evaluate as evaluateFormula, variables as formulaVariables, ExprError } from './takeoff2/expr.js';
 export * from './insulation.js';
 export * from './shell.js';
+export * from './envelope-check.js';
 export * from './shell-others.js';
 export * from './control-layers.js';
 export * from './passages.js';
