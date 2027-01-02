@@ -29,7 +29,7 @@ describe('faults of the R3 build plans', () => {
   });
   it('the drain schedule names pipes, not fixtures', () => {
     const t = set(home());
-    expect(t).toContain('Main drain to P1');
+    expect(t).toMatch(/Main drain to P\d+/);
     expect(t).not.toMatch(/\["P\d+","(1|2|3|4)[^"]* in"/);
   });
   it('the floor of all containers together is the finished floor of the home', () => {

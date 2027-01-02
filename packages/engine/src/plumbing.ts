@@ -152,7 +152,14 @@ export function plumbingPlan(d: Design): PlumbingPlan {
 function facingAny(d: Design, parts: readonly Entity[]): PlumbingPlan {
   // by its name, not by its place in the file: the same home gives the same pipes
   const first = parts.filter((e) => e.kind === 'container' && e.levelId === d.levels[0]?.id).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))[0];
-  const quarters = first?.kind === 'container' ? first.rot / 90 : 0;
+  const own = first?.kind === 'container' ? first.rot / 90 : 0;
+  const one = facing(d, parts, own);
+  // drains of an upper floor that are led another way round corners may hang less far under the rooms below
+  if (!hangs(one)) return one;
+  return [1, 2, 3].map((n) => facing(d, parts, (own + n) % 4)).reduce((best, other) => (hangs(other) < hangs(best) - 1 ? other : best), one);
+}
+/** the plan as if the home were turned back by so many quarters, and turned to its place again */
+function facing(d: Design, parts: readonly Entity[], quarters: number): PlumbingPlan {
   if (!quarters) return planned(d);
   const spin = (p: Pt, n: number): Pt => { for (let i = 0; i < n; i++) p = { x: 0 - p.y, y: p.x }; return p; };
   const flat = (e: Entity): Entity => {
