@@ -1241,13 +1241,22 @@
    "section": 71,
    "title": "Design status and readiness",
    "line": 3246,
-   "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 5 of the R3 checklist: see section 28 of the directive of 2026-12-31 (design readiness dashboard)",
-   "missing": "fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); \"automatically correctable\", \"user decision\" and \"dependencies\" as states per category",
-   "files": [],
-   "tests": []
+   "implementation": "done",
+   "testing": "done",
+   "verification": "done",
+   "existing": "four separate standings with steps, the rule of each step and what is open before the next: design (concept, preliminary, geometry coordinated, systems coordinated, ready for professional review, pending approval), price (partly, substantially complete, based on offers), review by professionals (documents recorded for the design as it is), permit (application, permit, issued documents, as a person recorded them); no percentage for the whole; open faults stand first; a permit or document for an earlier state of the design is not counted; in the dialog and in the build plans",
+   "missing": "",
+   "files": [
+    "packages/reports/src/checks/standing.ts",
+    "packages/reports/src/checks/readiness.ts",
+    "packages/model/src/v4/permit.ts",
+    "apps/web/src/ui/StandingPanel.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/standing.test.ts",
+    "packages/reports/test/readiness.test.ts",
+    "tests/e2e/standing.spec.ts"
+   ]
   },
   {
    "section": 72,

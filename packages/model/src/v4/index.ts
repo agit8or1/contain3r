@@ -37,6 +37,7 @@ export * from './foundation.js';
 export * from './conditions.js';
 export * from './property.js';
 export * from './reviews.js';
+export * from './permit.js';
 export * from './schedule.js';
 export * from './crossings.js';
 export * from './energy.js';

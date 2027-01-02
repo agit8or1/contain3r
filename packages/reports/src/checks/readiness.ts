@@ -81,6 +81,7 @@ export interface ReadinessInput {
 export const DOCUMENT_CLASSES = {
   concept: 'Concept design',
   preliminary: 'Preliminary design',
+  geometry: 'Preliminary design, geometry coordinated',
   coordinated: 'Coordinated preliminary plans',
   review: 'Professional review package',
   pending: 'Construction documentation pending professional approval',
@@ -89,10 +90,21 @@ export type DocumentClassId = keyof typeof DOCUMENT_CLASSES;
 /** what each class needs beyond the one before it: areas in which none of these states is left */
 const CLASS_NEEDS: readonly (readonly [Exclude<DocumentClassId, 'concept'>, readonly ReadyAreaId[], readonly NeedState[]])[] = [
   ['preliminary', ['geometry', 'architecture'], ['error']],
-  ['coordinated', ['geometry', 'architecture', 'electrical', 'plumbing', 'hvac'], ['error', 'warning', 'missing', 'assumed']],
+  ['geometry', ['geometry', 'architecture'], ['error', 'warning', 'missing', 'assumed']],
+  ['coordinated', ['electrical', 'plumbing', 'hvac'], ['error', 'warning', 'missing', 'assumed']],
   ['review', ['site', 'foundation', 'roofing', 'weatherproofing', 'insulation', 'takeoff'], ['error', 'warning', 'missing', 'assumed']],
   ['pending', ['structure', 'code', 'drawings'], ['error', 'warning', 'missing', 'assumed', 'review']],
 ];
+export const CLASS_ORDER = Object.keys(DOCUMENT_CLASSES) as DocumentClassId[];
+/** the same in words; standing.ts shows them beside each step */
+export const CLASS_RULES: Readonly<Record<DocumentClassId, string>> = {
+  concept: 'A design is begun.',
+  preliminary: 'Containers and rooms are drawn, without a fault in either.',
+  geometry: 'Nothing is open in the geometry and the rooms.',
+  coordinated: 'Nothing is open in the electrical, plumbing and heating and cooling plans, conflicts between them included.',
+  review: 'Site, foundation, roof, weatherproofing, insulation and quantities are entered, with nothing open.',
+  pending: 'Structure, code screening and drawings have nothing open, and nothing there waits for a professional.',
+};
 export interface DocumentClass {
   id: DocumentClassId;
   label: string;

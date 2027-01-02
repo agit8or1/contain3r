@@ -124,6 +124,7 @@ import { laborOf } from './costing/labor.js';
 import { jobMoney } from './costing/job.js';
 import { roomCosts } from './costing/rooms.js';
 import { briefSections } from './brief.js';
+import { standingFaults, standingSection, standings } from './checks/standing.js';
 import { bathroomsText } from './checks/counts.js';
 import { roofAreaSection, shapeSection } from './shape.js';
 import { serviceSection } from './service-places.js';
@@ -744,7 +745,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   const ready = readiness({ doc: d, takeoff: i.takeoff, prices: i.prices ?? null, now: i.at, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) });
   const blockers = snap.containers.length ? openBlockers(ready, state.findings) : [];
   const noted = issueSection(d, state.findings);
-  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready)), blockers), readySection(ready), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) })), ...(noted ? [noted] : [])] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
+  const sections: Section[] = [...(snap.containers.length ? [summary(snap, d, state, cost, classText(documentClass(ready)), blockers), readySection(ready), standingSection(standings(d, ready, planCost(d), state.findings), standingFaults(state.findings)), healthSection(designHealth(d, { takeoff: i.takeoff, findings: state.findings, ...(i.checks?.code ? { permitDate: i.checks.code.permitDate, reviews: i.checks.code.reviews } : {}) })), ...(noted ? [noted] : [])] : []), ...stateSections(state), ...checkSections(i.doc, i.takeoff, i.checks ?? {})];
   const len = printed(d, i.precision);
   const es = Object.values(d.entities);
   const containers = es.filter((e): e is ContainerEntity => e.kind === 'container');

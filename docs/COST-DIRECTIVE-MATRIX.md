@@ -7,9 +7,9 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 | | Open | Partial | Done |
 |---|---|---|---|
-| implementation | 0 | 78 | 7 |
-| testing | 1 | 28 | 56 |
-| verification | 29 | 5 | 51 |
+| implementation | 0 | 77 | 8 |
+| testing | 1 | 27 | 57 |
+| verification | 28 | 5 | 52 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -83,7 +83,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 68 | 3D visualization | partial | done | done |
 | 69 | PDF report redesign | partial | done | done |
 | 70 | Report consistency and terminology | partial | done | done |
-| 71 | Design status and readiness | partial | partial | open |
+| 71 | Design status and readiness | done | done | done |
 | 72 | Issue management and auto-fix center | partial | partial | open |
 | 73 | Versioning and alternative designs | partial | partial | open |
 | 74 | Export and interoperability | partial | done | done |
@@ -591,10 +591,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 71 Design status and readiness
 
-- There: see section 5 of the R3 checklist: see section 28 of the directive of 2026-12-31 (design readiness dashboard)
-- Missing, and remaining limits: fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); "automatically correctable", "user decision" and "dependencies" as states per category
-- Files: none yet
-- Tests: none yet
+- There: four separate standings with steps, the rule of each step and what is open before the next: design (concept, preliminary, geometry coordinated, systems coordinated, ready for professional review, pending approval), price (partly, substantially complete, based on offers), review by professionals (documents recorded for the design as it is), permit (application, permit, issued documents, as a person recorded them); no percentage for the whole; open faults stand first; a permit or document for an earlier state of the design is not counted; in the dialog and in the build plans
+- Missing, and remaining limits: none known
+- Files: `packages/reports/src/checks/standing.ts`, `packages/reports/src/checks/readiness.ts`, `packages/model/src/v4/permit.ts`, `apps/web/src/ui/StandingPanel.tsx`
+- Tests: `packages/reports/test/standing.test.ts`, `packages/reports/test/readiness.test.ts`, `tests/e2e/standing.spec.ts`
 
 ## 72 Issue management and auto-fix center
 

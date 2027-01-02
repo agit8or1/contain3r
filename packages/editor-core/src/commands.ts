@@ -57,6 +57,11 @@ import { inText,
   type TaskTime,
   MAX_REVIEWS,
   reviewBasis,
+  permitBasis,
+  permitSchema,
+  PERMIT_STEP_IDS,
+  type PermitRecord,
+  type PermitStep,
   reviewSchema,
   type ReviewRecord,
   type Property,
@@ -2814,6 +2819,27 @@ export function removeReview(id: string): Mutation {
       const rest = (d.reviews ?? []).filter((x) => x.id !== id);
       if (rest.length) d.reviews = rest;
       else delete d.reviews;
+    },
+  };
+}
+/** What a paper of the building department or the designer says, for the design as it is now. */
+export function savePermit(p: Omit<PermitRecord, 'fingerprint'>): Mutation {
+  return {
+    label: 'Permit record',
+    recipe: (d) => {
+      const r = permitSchema.safeParse({ ...p, fingerprint: permitBasis(d) });
+      if (!r.success) throw new CommandError(`The record: ${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+      d.permits = [...(d.permits ?? []).filter((x) => x.step !== p.step), r.data as PermitRecord].sort((a, b) => PERMIT_STEP_IDS.indexOf(a.step) - PERMIT_STEP_IDS.indexOf(b.step));
+    },
+  };
+}
+export function removePermit(step: PermitStep): Mutation {
+  return {
+    label: 'Permit record removed',
+    recipe: (d) => {
+      const rest = (d.permits ?? []).filter((x) => x.step !== step);
+      if (rest.length) d.permits = rest;
+      else delete d.permits;
     },
   };
 }

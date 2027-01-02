@@ -161,7 +161,9 @@ describe('readiness', () => {
     const r = ready(full(sampleDesign('pinwheel-eight')!));
     const c = documentClass(r);
     expect(c.id).toBe('preliminary');
-    expect(c.next!.open.map((o) => o.label)).toEqual(expect.arrayContaining(['Geometry', 'Plumbing']));
+    expect(c.next!.open.map((o) => o.label)).toContain('Geometry');
+    // the systems come after the geometry they stand in
+    expect(c.next!.open.map((o) => o.label)).not.toContain('Plumbing');
     // with an error left it is only a concept, whatever else is entered
     const worse = { ...r, areas: r.areas.map((a) => (a.id === 'geometry' ? { ...a, needs: [{ state: 'error' as const, text: 'x' }, ...a.needs] } : a)) };
     expect(documentClass(worse).id).toBe('concept');

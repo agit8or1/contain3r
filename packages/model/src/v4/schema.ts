@@ -47,6 +47,7 @@ import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { parseProperty } from './property.js';
 import { parseReviews } from './reviews.js';
+import { parsePermits } from './permit.js';
 import { parseCrossings } from './crossings.js';
 import { scheduleSchema, type BuildSchedule } from './schedule.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
@@ -761,6 +762,11 @@ export function validateDesign(input: unknown): ValidateResult {
     const r = parseCrossings(root.crossings);
     if (Object.keys(r.crossings).length) design.crossings = r.crossings;
     if (r.bad) warn('crossings', `${r.bad} could not be read and ${r.bad === 1 ? 'was' : 'were'} left out`);
+  }
+  if (root.permits !== undefined) {
+    const r = parsePermits(root.permits);
+    if (r.permits.length) design.permits = r.permits;
+    if (r.bad) warn('permits', `${r.bad} could not be read and ${r.bad === 1 ? 'was' : 'were'} left out`);
   }
   if (root.reviews !== undefined) {
     const r = parseReviews(root.reviews);

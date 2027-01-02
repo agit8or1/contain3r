@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- “What do I need to finish?” and the build plans show where the project stands in four separate lines: design, price, review by professionals and permit, each with its steps, what a step needs and what is open before it. An application, a permit and issued documents can be recorded from their papers; when the design changes, the record says so.
 - Bathrooms are told apart everywhere (“2 full, 1 half”), and a half bathroom keeps its price under any name; before, renaming it “Powder room” priced it as a full one. Areas of floor, roof and walls are checked to be the same in every table.
 - Build plans for one reader each: a homeowner summary that shows the home, its picture and plan before any list of what is open, and packages for budget, structure, electrical, plumbing, heating and cooling, and purchasing.
 - Water pipes, drains, ducts and cables as layers over the plan and the 3D view, drains at the depth their slope takes them to; rooms in colors by what they cost for each square foot.

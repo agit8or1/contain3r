@@ -372,6 +372,8 @@ export interface Design {
   property?: import('./property.js').Property;
   /** Documents of engineers, trades and makers (reviews.ts); never changes geometry, quantities or costs. */
   reviews?: import('./reviews.js').ReviewRecord[];
+  /** Application, permit and issued documents as a person recorded them (permit.ts); changes nothing else. */
+  permits?: import('./permit.js').PermitRecord[];
   /** Who leads the work and how long its tasks take (schedule.ts); never changes quantities or costs. */
   schedule?: import('./schedule.js').BuildSchedule;
   /** What is settled for each place where a service passes steel or floor, by the id of the crossing (crossings.ts); never changes quantities or costs. */

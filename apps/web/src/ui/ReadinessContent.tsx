@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { NEED_STATES, READINESS_NOTICE, classText, documentClass, type Need, type NeedState, type Readiness, type ReadyArea, type RuleReview } from '@contain3r/reports';
 import { loadReviews } from './BuildPlansContent';
+import { StandingPanel } from './StandingPanel';
 import { goToSection } from './goto';
 import { useEditor, useStore } from './hooks';
 
@@ -47,6 +48,8 @@ export function ReadinessContent({ load }: ReadinessActions) {
   return (
     <div id="readiness">
       <p id="document-class">{classText(documentClass(r))}</p>
+      <StandingPanel r={r} />
+      <h3>What is known and what is open</h3>
       <p className="fine">{READINESS_NOTICE}</p>
       <p role="status" id="readiness-counts">
         {STATES.filter((s) => r.counts[s]).map((s) => `${NEED_STATES[s]}: ${r.counts[s]}`).join(' · ')}
