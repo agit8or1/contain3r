@@ -374,6 +374,8 @@ export interface Design {
   reviews?: import('./reviews.js').ReviewRecord[];
   /** Who leads the work and how long its tasks take (schedule.ts); never changes quantities or costs. */
   schedule?: import('./schedule.js').BuildSchedule;
+  /** What is settled for each place where a service passes steel or floor, by the id of the crossing (crossings.ts); never changes quantities or costs. */
+  crossings?: Record<string, import('./crossings.js').CrossingEntry>;
   /** Corrections applied to the design, oldest first (corrections.ts); never change quantities. */
   corrections?: import('./corrections.js').CorrectionRecord[];
   /** The frozen estimate of approved products (pricing update controls). */

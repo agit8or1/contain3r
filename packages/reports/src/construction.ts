@@ -25,6 +25,7 @@ import {
   crossingPlace,
   passageList,
   passageRegister,
+  crossingBook,
   jointCrossings,
   overOpenGround,
   CHECKLIST_PHASES,
@@ -46,7 +47,7 @@ import {
   type TakeoffV2,
   policyRegister,
 } from '@contain3r/engine';
-import { inText,
+import { CROSSING_STATES, inText,
   CONNECTION_METHOD_LABELS,
   COST_CATEGORIES,
   MEMBER_ROLE_LABELS,
@@ -306,6 +307,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       },
     });
   const crossings = holes ? passageRegister(doc) : [];
+  const book = crossings.length ? crossingBook(doc, crossings) : null;
   if (crossings.length) {
     const { most, least } = crossingHoles(crossings);
     const len = (mm: number) => crossingPlace(mm, doc);
@@ -315,7 +317,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       paragraphs: [
         `${most} crossings that what is drawn needs. They are not holes yet: none is in the design until it is entered under Weatherproofing. ${least < most ? `Refrigerant lines and the condensate drain of one unit come out within ${len(CROSSING_NEAR.shareMm)} of each other in ${most - least} places; sharing a hole there leaves ${least}, if both trades agree.` : ''}`.trim(),
         'Before the dash stands the mark of the fixture or unit on the plans of its trade. The place is where the drawing puts the fixture or the way out, measured on the outside faces of the container, west and north as on the plan. The hole is larger than the pipe.',
-        `“Near” names corner posts within ${len(CROSSING_NEAR.cornerMm)} and bottom rails within ${len(CROSSING_NEAR.railMm)}: planning distances of this program. The members under the floor are not known to it: look at the container before a place is fixed. Sleeve, seal against water and air, insulation, rust and fire protection, inspection and approval are open for every one of them.`,
+        `“Near” names corner posts within ${len(CROSSING_NEAR.cornerMm)} and bottom rails within ${len(CROSSING_NEAR.railMm)}: planning distances of this program. The members under the floor are not known to it: look at the container before a place is fixed. Settled by the entries: ${book!.settled} of ${crossings.length}${book!.problems ? `; ${book!.problems} do not fit` : ''}. What is not entered is open.`,
       ],
       table: {
         columns: [col('m', 'Mark', 9), col('s', 'Service', 23), col('o', 'For', 23), col('c', 'Container', 9), col('t', 'Through', 10), col('p', 'Place', 29), col('h', 'Height', 8), col('d', 'Pipe', 7), col('n', 'Near, or may share with', 28)],
@@ -323,6 +325,15 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       },
     });
   }
+  const noted = book?.list.filter((s) => Object.keys(s.entry).length || s.problems.length) ?? [];
+  if (noted.length)
+    sub('What is settled for the crossings', {
+      paragraphs: ['As entered by the owner from what the trades and the engineer said. It is a record, not an approval.'],
+      table: {
+        columns: [col('m', 'Mark', 9), col('h', 'Hole', 9), col('w', 'Sleeve, water, air, rust, fire', 50), col('s', 'State', 26), col('o', 'Still open', 30), col('p', 'Does not fit', 32)],
+        rows: noted.map((s): Cell[] => [s.x.mark, s.entry.holeIn === undefined ? 'open' : `${s.entry.holeIn} in`, [s.entry.sleeve, s.entry.water, s.entry.air, s.entry.rust, s.entry.fire].map((t) => t ?? '—').join('; '), [CROSSING_STATES[s.entry.state ?? 'open'], s.entry.by, s.entry.date].filter(Boolean).join(', '), s.open.join(', ') || 'nothing', s.problems.join('; ')]),
+      },
+    });
   const joints = holes ? jointCrossings(doc) : [];
   const apart = holes ? overOpenGround(doc) : [];
   if (joints.length) {

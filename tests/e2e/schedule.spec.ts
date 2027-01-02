@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 test('a waiting time on the longest chain moves the end, and can be undone', async ({ page }) => {
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.click('#btn-file-menu');
   await page.click('#menu-schedule');
   const all = page.locator('#schedule');

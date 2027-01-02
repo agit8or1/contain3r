@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 test('a document is recorded for a discipline, goes out of date with the design, and can be undone', async ({ page }) => {
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.click('#rtab-checks');
   const all = page.locator('#design-reviews');
   if (!(await all.count())) await page.locator('#btn-check').click();

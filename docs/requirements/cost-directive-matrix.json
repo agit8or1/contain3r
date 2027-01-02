@@ -1029,12 +1029,22 @@
    "title": "Penetration schedule",
    "line": 2779,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 65 of the R3 checklist: see section 15 of the directive of 2026-12-31 (unified penetration register)",
-   "missing": "per crossing: sleeve, fire stopping, installation and inspection state as entries; pipes and ducts between floors; crossings drawn on a plan from the register",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "one register from the drawings of all trades: mark, service, what needs it, container, side or floor, place, height, pipe size, near posts and rails; for each the hole, sleeve, water, air, rust and fire protection, state, who and when, in one step for all of them where wanted; holes used together are checked for services that do not go together and for places apart; a hole smaller than its pipe and a place that moved since are named; entries without their fixture are shown; one drawing for all trades and a table in the plans, the same in the construction schedules; crossings between containers by place",
+   "missing": "vents and flues through the roof (no place is known); pipes and ducts between floors; places of crossings moved by hand",
+   "files": [
+    "packages/engine/src/passage-register.ts",
+    "packages/engine/src/crossing-state.ts",
+    "packages/model/src/v4/crossings.ts",
+    "apps/web/src/ui/Crossings.tsx",
+    "packages/reports/src/buildplans.ts"
+   ],
+   "tests": [
+    "packages/editor-core/test/crossings.test.ts",
+    "packages/reports/test/passage-register.test.ts",
+    "tests/e2e/crossings.spec.ts"
+   ]
   },
   {
    "section": 61,

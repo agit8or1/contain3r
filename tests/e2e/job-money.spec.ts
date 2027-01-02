@@ -8,7 +8,7 @@ test('two quotes compared, one chosen, an order and a deposit against the kept e
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'allowances' }));
   const box = page.locator('#job-money');
   const costing = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.costing ?? null);
@@ -58,7 +58,7 @@ test('a change of prices makes the plans of Optimize Design out of date', async 
   test.setTimeout(150_000);
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   const ui = (modal: string) => page.evaluate((m) => (window as any).__contain3r.editor.setUi({ modal: m }), modal);
   await ui('optimize');
   await page.click('#optimize-mode-best');

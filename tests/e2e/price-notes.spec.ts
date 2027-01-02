@@ -7,7 +7,7 @@ test('prices read from a file: shown first, used after yes, removed again; nothi
   page.on('request', (r) => { if (r.method() !== 'GET') sent.push(r.url()); });
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'allowances' }));
   const box = page.locator('#price-notes');
   const total = () => page.locator('#cost-choices-total b').innerText();

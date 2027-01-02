@@ -16,7 +16,7 @@ import * as background from './background';
 import * as version from './version';
 import { scriptUrl } from './version';
 
-export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'RoofingSection' | 'SiteSection' | 'SystemsSection' | 'EnergySection' | 'FoundationSection' | 'TradeRecordsSection' | 'ContainerSupplySection' | 'ContractorsSection' | 'RatesSection' | 'CostDashboardSection' | 'AlternativesSection' | 'ChecklistSection' | 'InspectorSection' | 'CostBar';
+export type ConstructionPanelName = 'InsulationSection' | 'StructureSection' | 'WeatherproofingSection' | 'CrossingsSection' | 'RoofingSection' | 'SiteSection' | 'SystemsSection' | 'EnergySection' | 'FoundationSection' | 'TradeRecordsSection' | 'ContainerSupplySection' | 'ContractorsSection' | 'RatesSection' | 'CostDashboardSection' | 'AlternativesSection' | 'ChecklistSection' | 'InspectorSection' | 'CostBar';
 type Panels = Record<ConstructionPanelName, ComponentType>;
 type Global = { __contain3rConstructionPanels?: Panels; __contain3rShared?: Record<string, unknown> };
 

@@ -7,7 +7,7 @@ test('the interior one way or the other, the level, own work, and a price that m
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'allowances' }));
   const box = page.locator('#cost-choices');
   await expect(box).toBeVisible();

@@ -26,7 +26,7 @@ describe('build plans', () => {
     for (const h of Object.values(BUILD_PLAN_PARTS)) if (h !== BUILD_PLAN_PARTS.framing) expect(r.doc.sections.some((s) => s.heading === h), h).toBe(true);
     const refs = r.doc.sections.flatMap((s) => s.figures ?? []).map((f) => f.ref);
     expect([...refs].sort()).toEqual([...r.sheets.keys(), ...r.views.map((v) => v.ref)].sort());
-    const numbers = [...r.sheets.values()].map((s) => texts(s).find((t) => /^[AEMSP]-\d{3}$/.test(t)));
+    const numbers = [...r.sheets.values()].map((s) => texts(s).find((t) => /^[AEMSPX]-\d{3}$/.test(t)));
     expect(new Set(numbers).size).toBe(r.sheets.size);
     for (const [ref, s] of r.sheets) {
       expect(off(s), `${ref} off the paper`).toEqual([]);

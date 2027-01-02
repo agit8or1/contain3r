@@ -48,6 +48,10 @@ import { inText,
   foundationProblem,
   parseCondition,
   parseProperty,
+  CROSSING_KEY,
+  MAX_CROSSINGS,
+  crossingSchema,
+  type CrossingEntry,
   scheduleSchema,
   type BuildSchedule,
   type TaskTime,
@@ -2733,6 +2737,26 @@ export function setProperty(p: Property | null): Mutation {
     },
   };
 }
+/** What is settled for places where services pass the steel, by the id of the crossing; null or an empty entry clears it. */
+export function settleCrossings(p: Readonly<Record<string, CrossingEntry | null>>): Mutation {
+  return {
+    label: 'Passage of a service',
+    recipe: (d) => {
+      const all = { ...d.crossings };
+      for (const [id, e] of Object.entries(p)) {
+        const r = crossingSchema.safeParse(JSON.parse(JSON.stringify(e ?? {})));
+        if (!r.success || !CROSSING_KEY.test(id)) throw new CommandError(`The passage: ${r.success ? 'no such place' : r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+        const entry = r.data as CrossingEntry;
+        if (Object.keys(entry).length && e) all[id] = entry;
+        else delete all[id];
+      }
+      if (Object.keys(all).length > MAX_CROSSINGS) throw new CommandError(`no more than ${MAX_CROSSINGS} passages`);
+      if (Object.keys(all).length) d.crossings = all;
+      else delete d.crossings;
+    },
+  };
+}
+export const setCrossing = (id: string, e: CrossingEntry | null): Mutation => settleCrossings({ [id]: e });
 /** Who leads the work, when it begins and with how many; a field set to undefined is cleared. */
 export function setSchedule(p: Partial<Omit<BuildSchedule, 'tasks'>>): Mutation {
   return { label: 'Time of the work', recipe: (d) => writeSchedule(d, { ...d.schedule, ...p }) };

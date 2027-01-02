@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 test('a lot is drawn, then read from a survey; setbacks, a tree, a place that fits, undo', async ({ page }) => {
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.click('#rtab-qty');
   await page.click('#btn-property');
   const lot = () => page.evaluate(() => (window as any).__contain3r.editor.store.doc.property);
@@ -49,7 +49,7 @@ test('a lot is drawn, then read from a survey; setbacks, a tree, a place that fi
 test('two visits of the crane as offered take the place of the assumed one', async ({ page }) => {
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'allowances' }));
   await page.getByLabel('Visits of the crane').fill('2');
   await page.getByLabel('Visits of the crane').blur();

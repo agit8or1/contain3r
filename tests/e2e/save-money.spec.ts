@@ -8,7 +8,7 @@ test('a budget that is short, proposals with what they give up, two together, tr
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   const open = () => page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'allowances' }));
   await open();
   const box = page.locator('#save-money');

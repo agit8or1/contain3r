@@ -386,8 +386,8 @@ export class Editor {
       return;
     }
     this.store.load(r.design);
-    await this.repo.setSetting('lastProject', r.design.id).catch(() => {});
     this.setUi({ modal: null, tool: { kind: 'select' } });
+    await this.repo.setSetting('lastProject', r.design.id).catch(() => {});
     if (r.issues.length) this.showRepairs(r.issues, r.design.name, r.raw);
   }
 
@@ -396,9 +396,9 @@ export class Editor {
     await this.saver.flush();
     const d = emptyDesign(name);
     this.store.load(d);
+    this.setUi({ modal: null, tool: { kind: 'select' } });
     this.saver.markDirty();
     await this.repo.setSetting('lastProject', d.id).catch(() => {});
-    this.setUi({ modal: null, tool: { kind: 'select' } });
   }
 
   /** Open a fresh copy of a sample design as a new project (the sample itself never changes). */
@@ -448,10 +448,10 @@ export class Editor {
     d.id = newId();
     await this.saver.flush();
     this.store.load(d);
+    this.setUi({ modal: null, tool: { kind: 'select' } });
     this.saver.markDirty();
     await this.saver.flush();
     await this.repo.setSetting('lastProject', d.id).catch(() => {});
-    this.setUi({ modal: null, tool: { kind: 'select' } });
     this.toast(message);
   }
 

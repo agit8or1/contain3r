@@ -87,8 +87,12 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   AIR_STATE_LABELS,
   AIR_STATE_NOTES,
   servedFloor,
+  CROSSING_SERVICES,
+  CROSSING_SIDES,
+  crossingBook,
+  crossingPlace,
 } from '@contain3r/engine';
-import { lotArea, inText, counted, ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { CROSSING_STATES, lotArea, inText, counted, ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, wrapMm, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -1701,6 +1705,48 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         table: { columns: [col('d', 'Device', 40), col('l', 'Floor', 14), col('w', 'What is missing', 60)], rows: loose.map(({ device: e, why }) => [deviceDef(e.type).label, levelName.get(e.levelId) ?? '', why === 'product' ? isPowerDevice(e.type) ? 'The product: breaker, wire and switching follow from its data plate and the electrician’s design' : d.energy?.water ? `The product (${ENERGIES[d.energy.water].toLowerCase()}, as chosen): its supply follows from its data plate` : 'The product: electric or gas, its breaker, wire and vent follow from its data plate' : 'A circuit: choose one in its properties, or lay out electrical again']) },
       });
   }
+  /** Every place where a service passes the steel or the floor, on one drawing for all trades: from the register the lists are made of. */
+  function passages() {
+    const book = crossingBook(d);
+    if (!book.list.length) return;
+    const marks = snap.marks.containers;
+    const color = { plumbing: WASTE, electrical: INK, hvac: COLD } as const;
+    const points = (levelId: string) => (P: (x: number, y: number) => Pt): Prim[] => {
+      // what belongs to one fixture or unit at one place has one label
+      const spots = new Map<string, { at: Pt; name: string; letters: string[]; trade: keyof typeof color }>();
+      for (const { x } of book.list) {
+        if (x.levelId !== levelId || !x.at) continue;
+        const [name, ...rest] = x.mark.split('-');
+        const key = `${name} ${Math.round(x.at.x / 300)} ${Math.round(x.at.y / 300)}`;
+        const s = spots.get(key) ?? { at: P(x.at.x, x.at.y), name: name!, letters: [], trade: x.trade };
+        s.letters.push(rest.join('-'));
+        spots.set(key, s);
+      }
+      const out: Prim[] = [];
+      const placed: Pt[] = [...spots.values()].map((s) => s.at);
+      for (const s of spots.values()) {
+        const at = [7, 11, 15, 19].flatMap((far) => Array.from({ length: 8 }, (_, k) => ({ x: s.at.x + Math.cos((k * Math.PI) / 4) * far, y: s.at.y + Math.sin((k * Math.PI) / 4) * far }))).find((q) => placed.every((m) => m === s.at ? Math.hypot(m.x - q.x, m.y - q.y) > 5 : Math.hypot(m.x - q.x, m.y - q.y) > 7.5)) ?? s.at;
+        placed.push(at);
+        out.unshift({ t: 'poly', pts: [s.at, at], closed: false, w: 0.18, stroke: color[s.trade] });
+        out.push({ t: 'poly', pts: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: s.at.x + Math.cos((k * Math.PI) / 4) * 0.8, y: s.at.y + Math.sin((k * Math.PI) / 4) * 0.8 })), closed: true, w: 0.3, stroke: color[s.trade] }, ...badge(at, s.name, color[s.trade]));
+      }
+      return out;
+    };
+    const place = (x: (typeof book.list)[number]['x']) => (!x.at ? 'not known' : [x.fromWestMm === null ? '' : `${crossingPlace(x.fromWestMm, d)} from west`, x.fromNorthMm === null ? '' : `${crossingPlace(x.fromNorthMm, d)} from north`].filter(Boolean).join(', '));
+    sections.push({
+      heading: 'Where services pass the steel and the floor',
+      level: 2,
+      pageBreak: true,
+      paragraphs: [
+        `${book.list.length} places for all trades on one drawing; ${book.settled} ${book.settled === 1 ? 'is' : 'are'} settled by what is entered${book.problems ? `, ${book.problems} do not fit` : ''}. They are not holes yet: the trade gives the size, the structural engineer agrees to the place before steel is cut. The mark on the drawing is the part before the dash.`,
+      ],
+      table: {
+        columns: [col('m', 'Mark', 9), col('s', 'Service', 22), col('c', 'Container', 9), col('t', 'Through', 11), col('p', 'Place on it', 27), col('d', 'Pipe', 7), col('h', 'Hole', 7), col('a', 'State', 18), col('o', 'Near, or does not fit', 32)],
+        rows: book.list.map(({ x, entry, problems }) => [x.mark, CROSSING_SERVICES[x.service], (x.containerId && marks.get(x.containerId)) ?? '—', x.side ? CROSSING_SIDES[x.side] : x.through, place(x), x.pipeIn === null ? 'open' : `${x.pipeIn} in`, entry.holeIn === undefined ? 'open' : `${entry.holeIn} in`, CROSSING_STATES[entry.state ?? 'open'], [...problems, ...x.near].join('; ')]),
+      },
+      figures: floors('crossings', 'X', levels.filter((l) => book.list.some(({ x }) => x.at && x.levelId === l.id)), 'Services through steel and floor', (l) => ({ openingDims: false, clear: 9, furniture: 'outline', overlay: points(l.id), key: [{ label: 'Plumbing', w: 0.5, color: WASTE }, { label: 'Electrical', w: 0.5, color: INK }, { label: 'Heating, cooling, air', w: 0.5, color: COLD }] }), { enlarged: 'Enlarged plan of services through steel' }),
+    });
+  }
   function plumbing() {
     const w = (water ??= plumbingPlan(d));
     if (!w.fixtures.length) {
@@ -1747,6 +1793,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       paragraphs: ['The same pipes as on the plans, seen at an angle with the floors above each other, not to scale. Water and drains are apart. Vents are not designed: every trap needs one, so each drain is marked. ' + (drainSpace(d, w, len)?.outside ? 'Whether the drains have enough fall to the sewer or septic inlet is said below, from the elevations entered.' : 'Whether the drains have enough fall is not known: the height of the floor, of the ground and of the sewer or septic inlet, and the way to it, are not all entered.')],
       figures: figuresOf('riser', compose({ parts: [riserPart(d, w, 'supply'), riserPart(d, w, 'drain')], scales: NO_SCALE, readable: Infinity, notice: PLUMBING_NOTICE, number: (n) => `P-${201 + n}`, title: (ids) => (ids.length > 1 ? 'Water and drain riser diagrams' : ids[0] === 'supply' ? 'Water riser diagram' : 'Drain riser diagram') })),
     });
+    passages();
     const run = (k: 'cold' | 'hot' | 'drain') => {
       const all = w.runs.filter((r) => r.system === k);
       const out = all.reduce((t, r) => t + (r.outdoorsMm ?? 0), 0);

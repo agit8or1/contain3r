@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 36 | 48 |
-| verification | 37 | 5 | 43 |
+| testing | 1 | 35 | 49 |
+| verification | 36 | 5 | 44 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 57 | Florida-specific design profile | partial | done | done |
 | 58 | Professional engineering workflow | partial | done | done |
 | 59 | Unified 3D coordination and clash detection | partial | partial | open |
-| 60 | Penetration schedule | partial | partial | open |
+| 60 | Penetration schedule | partial | done | done |
 | 61 | Construction sequencing | partial | done | done |
 | 62 | Project dashboard | partial | done | done |
 | 63 | Design comparison dashboard | partial | partial | open |
@@ -514,10 +514,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 60 Penetration schedule
 
-- There: see section 65 of the R3 checklist: see section 15 of the directive of 2026-12-31 (unified penetration register)
-- Missing, and remaining limits: per crossing: sleeve, fire stopping, installation and inspection state as entries; pipes and ducts between floors; crossings drawn on a plan from the register
-- Files: none yet
-- Tests: none yet
+- There: one register from the drawings of all trades: mark, service, what needs it, container, side or floor, place, height, pipe size, near posts and rails; for each the hole, sleeve, water, air, rust and fire protection, state, who and when, in one step for all of them where wanted; holes used together are checked for services that do not go together and for places apart; a hole smaller than its pipe and a place that moved since are named; entries without their fixture are shown; one drawing for all trades and a table in the plans, the same in the construction schedules; crossings between containers by place
+- Missing, and remaining limits: vents and flues through the roof (no place is known); pipes and ducts between floors; places of crossings moved by hand
+- Files: `packages/engine/src/passage-register.ts`, `packages/engine/src/crossing-state.ts`, `packages/model/src/v4/crossings.ts`, `apps/web/src/ui/Crossings.tsx`, `packages/reports/src/buildplans.ts`
+- Tests: `packages/editor-core/test/crossings.test.ts`, `packages/reports/test/passage-register.test.ts`, `tests/e2e/crossings.spec.ts`
 
 ## 61 Construction sequencing
 

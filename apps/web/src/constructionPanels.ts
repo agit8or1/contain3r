@@ -7,6 +7,7 @@
  */
 export { InsulationSection } from './ui/Insulation';
 export { StructureSection } from './ui/Structure';
+export { CrossingsSection } from './ui/Crossings';
 export { WeatherproofingSection } from './ui/Weatherproofing';
 export { RoofingSection } from './ui/Roofing';
 export { SiteSection } from './ui/Site';

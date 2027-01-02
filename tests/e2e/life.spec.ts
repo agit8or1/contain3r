@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 test('totals over the years follow the rates entered and can be undone', async ({ page }) => {
   await page.goto('/apps/web/dist/index.html');
   await page.click('#start-sample-two-bedroom');
-  await page.waitForFunction(() => (window as any).__contain3r?.plan);
+  await page.waitForFunction(() => (window as any).__contain3r?.plan && Object.keys((window as any).__contain3r.editor.store.doc.entities).length > 0);
   await page.evaluate(() => (window as any).__contain3r.editor.setUi({ modal: 'allowances' }));
   const box = page.locator('#life');
   await box.locator('summary').click();
