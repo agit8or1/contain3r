@@ -66,6 +66,9 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   SERVICE_POINT_LABELS,
   servicePoints,
   hotWaits,
+  turnings,
+  turnName,
+  COMPASS,
   energyYear,
   steelTemps,
   dampRooms,
@@ -1293,6 +1296,14 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           ...(all.freshAirKwh !== null ? [`Fresh air at the rate of ASHRAE 62.2 takes along about ${Math.round(all.freshAirKwh).toLocaleString('en-US')} kWh of heat in a heating season; a unit with heat recovery keeps part of it. It is in none of the lines.`] : []),
         ],
         table: { columns: [col('w', 'What', 34), col('k', 'kWh a year', 18), col('h', 'How, or what is missing', 88)], rows: all.lines.map((l): string[] => [l.label, l.kwh === null ? 'Not known' : Math.round(l.kwh).toLocaleString('en-US'), l.kwh === null ? `Not entered: ${l.missing.join(', ')}` : l.how]) },
+      });
+    const sun = turnings(d);
+    if (sun)
+      sections.push({
+        heading: 'Which way the home stands',
+        level: 2,
+        paragraphs: [`Windows and outside doors toward the low sun of morning (east) and afternoon (west), which comes in under a roof, and the same home turned or mirrored on the lot.${sun.known ? '' : ' Which way the plan faces is not entered: its top is taken to face north.'} Geometry only: no weather, trees or shade of its own. The building costs the same whichever way it stands; the way in, pipes and setbacks can change.`],
+        table: { columns: [col('h', 'Home', 50), col('n', 'North', 18), col('e', 'East', 18), col('s', 'South', 18), col('w', 'West', 18)], rows: [sun.now, ...sun.all.filter((t) => t !== sun.now).slice(0, 4)].map((t, n): string[] => [n ? `${turnName(t)[0]!.toUpperCase()}${turnName(t).slice(1)}` : 'As it stands', ...COMPASS.map((k) => formatArea(t.sf[k] * 92903.04, d.units))]) },
       });
     const fresh = freshAirNeed(d);
     const damp = dampRooms(d);

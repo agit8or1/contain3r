@@ -834,12 +834,19 @@
    "title": "Solar orientation and passive design",
    "line": 2401,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)",
-   "missing": "monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "facing entered with the site, sun and shadows in the 3D view for place, date and hour, shade over each window by roofs and decks, warning for glass to the west, daylight and openings of rooms, sixteen ways to turn and mirror the home compared by the glass toward low sun",
+   "missing": "energy of each turning; trees as shade; wind and cross ventilation; the generator turning a home within the setbacks by itself for the sun",
+   "files": [
+    "packages/engine/src/turnings.ts",
+    "packages/render3d/src/solar.ts",
+    "packages/reports/src/checks/shade.ts"
+   ],
+   "tests": [
+    "packages/engine/test/turnings.test.ts",
+    "tests/e2e/climate.spec.ts"
+   ]
   },
   {
    "section": 52,

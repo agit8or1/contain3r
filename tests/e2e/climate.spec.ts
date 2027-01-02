@@ -14,5 +14,6 @@ test('the ways side by side, with what has no price and what is not settled', as
   await expect(box.locator('[data-way="ducted"]')).toContainText('no price');
   await expect(page.locator('#climate-fresh')).toContainText('ASHRAE 62.2');
   await expect(box).toContainText('the winter design temperature outside');
+  await expect(page.locator('#climate-sun tbody tr')).toHaveCount(4);
   await box.screenshot({ path: 'test-results/climate.png' });
 });

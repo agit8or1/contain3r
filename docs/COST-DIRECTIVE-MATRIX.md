@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 47 | 37 |
-| verification | 48 | 4 | 33 |
+| testing | 1 | 46 | 38 |
+| verification | 47 | 4 | 34 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 48 | Waterproofing and corrosion | partial | partial | open |
 | 49 | Energy performance engine | partial | done | done |
 | 50 | Building shape and compactness | partial | done | done |
-| 51 | Solar orientation and passive design | partial | partial | open |
+| 51 | Solar orientation and passive design | partial | done | done |
 | 52 | Solar, battery and backup power | partial | done | partial |
 | 53 | Maintenance and lifecycle costs | partial | done | done |
 | 54 | Acoustic design | partial | partial | open |
@@ -451,10 +451,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 51 Solar orientation and passive design
 
-- There: see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)
-- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
-- Files: none yet
-- Tests: none yet
+- There: facing entered with the site, sun and shadows in the 3D view for place, date and hour, shade over each window by roofs and decks, warning for glass to the west, daylight and openings of rooms, sixteen ways to turn and mirror the home compared by the glass toward low sun
+- Missing, and remaining limits: energy of each turning; trees as shade; wind and cross ventilation; the generator turning a home within the setbacks by itself for the sun
+- Files: `packages/engine/src/turnings.ts`, `packages/render3d/src/solar.ts`, `packages/reports/src/checks/shade.ts`
+- Tests: `packages/engine/test/turnings.test.ts`, `tests/e2e/climate.spec.ts`
 
 ## 52 Solar, battery and backup power
 
