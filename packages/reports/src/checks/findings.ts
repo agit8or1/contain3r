@@ -366,7 +366,7 @@ export function ruleInfo(rule: string): RuleInfo | null {
   return null;
 }
 
-const hash = (s: string) => {
+export const hash = (s: string) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return ((h ^ (h >>> 24)) & 0xffffff).toString(16).toUpperCase().padStart(6, '0');

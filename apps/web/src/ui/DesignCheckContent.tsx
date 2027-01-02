@@ -49,6 +49,10 @@ import {
   type FindingSeverity,
   type Proposal,
   type RuleReview,
+  SUBJECTS,
+  SUBJECT_IDS,
+  subjectOf,
+  type Subject,
   closedIssues,
   issueCount,
   issueView,
@@ -131,6 +135,8 @@ interface Session {
   resolved: { of: string; list: Finding[] };
   /** the part of the design health whose findings are listed */
   part: HealthAreaId | null;
+  /** only findings about this */
+  subject: Subject | null;
   group: Group;
   prefer: CorrectionPreference;
   /** extra room at a toilet beyond the minimum, mm; null: what goes with the preference */
@@ -148,7 +154,7 @@ interface Session {
 }
 const FIRE_ORDER: readonly FireItem['state'][] = ['look', 'open', 'seen', 'none'];
 const FIRE_LABELS: Readonly<Record<FireItem['state'], string>> = { look: 'Look at this first', open: 'Information missing', seen: 'Nothing stands out', none: 'Not in the design' };
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, wiring: null, fire: null, deliveries: null, request: null };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, subject: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, wiring: null, fire: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -404,7 +410,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
   const count = (f: Filter) => of(f).length;
   const part = v.check?.health.find((h) => h.id === v.part);
   const mine = part && new Set(part.findings);
-  const listed = of(v.filter).filter((x) => !mine || v.filter === 'resolved' || mine.has(x.id));
+  const before = of(v.filter).filter((x) => !mine || v.filter === 'resolved' || mine.has(x.id));
+  const listed = before.filter((x) => !v.subject || subjectOf(x) === v.subject);
+  // what no drawing shows: there is no room or container to ask for it by, and nothing the program can correct
+  const onPaper = (v.filter === 'all' || v.filter === 'missing') && !at && !mine ? (v.check?.papers ?? []) : [];
+  const papers = onPaper.filter((x) => !v.subject || x.subject === v.subject);
+  const about = (k: Subject) => before.filter((x) => subjectOf(x) === k).length + onPaper.filter((x) => x.subject === k).length;
   const groups = grouped(listed, v.group, doc);
   const chosen = [...v.selected].filter((id) => fs.some((x) => x.id === id && fixable(x)));
   const history = [...(doc.corrections ?? [])].reverse();
@@ -578,6 +589,18 @@ export function DesignCheckContent(a: DesignCheckActions) {
               ))}
             </select>
           </label>
+          <label className="line">
+            About{' '}
+            <select id="check-subject" value={v.subject ?? ''} onChange={(e) => set({ subject: (e.target.value || null) as Subject | null })}>
+              <option value="">every subject</option>
+              {SUBJECT_IDS.map((k) => (
+                <option key={k} value={k}>
+                  {SUBJECTS[k]} ({about(k)})
+                </option>
+              ))}
+            </select>
+          </label>
+          {v.subject && !listed.length && !papers.length && <p className="fine" id="check-subject-none">Nothing is listed about this here. That does not mean it is complete.</p>}
           {v.filter === 'resolved' && <p className="fine">Found by an earlier check since this page was opened, and no longer there. What was corrected is also under “Corrections applied”.</p>}
           <label className="line">
             Group by{' '}
@@ -627,6 +650,25 @@ export function DesignCheckContent(a: DesignCheckActions) {
             </ul>
           )}
           {!fs.length && <p>Nothing was found. That does not mean the design is safe, complete or allowed.</p>}
+          {papers.length > 0 && (
+            <details className="find-group" id="check-papers" open={!!v.subject}>
+              <summary>
+                <b>Prices, code and documents</b> <span className="fine">{papers.length}</span>
+              </summary>
+              <ul className="checks">
+                {papers.map((x, i) => (
+                  <li key={x.id} data-paper={x.id} data-subject={x.subject}>
+                    <b>{SUBJECTS[x.subject]}.</b> {x.text} <span className="fine">{papers.findIndex((y) => y.why === x.why) === i ? `${x.why} ` : ''}{x.id}</span>{' '}
+                    {x.ids.length > 0 && <button className="btn small" disabled={busy} onClick={() => { const e = doc.entities[x.ids[0]!]; if (e) { ed.store.setActiveLevel(e.levelId); ed.store.setSelection(x.ids.filter((id) => doc.entities[id]?.levelId === e.levelId)); } }}>Show</button>}{' '}
+                    {x.open === 'rates' && <button className="btn small" onClick={() => ed.setUi({ modal: 'allowances' })}>Enter prices</button>}
+                    {x.open === 'reviews' && <button className="btn small" onClick={() => { const e = document.getElementById('design-reviews'); if (e instanceof HTMLDetailsElement) { e.open = true; e.scrollIntoView({ block: 'start' }); } }}>Record a document</button>}
+                    {x.open === 'readiness' && <button className="btn small" onClick={() => ed.setUi({ modal: 'readiness' })}>Permit</button>}
+                    {x.url && <a href={x.url} target="_blank" rel="noreferrer noopener">Source</a>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {groups.map((g) => (
             <details key={g.key} className="find-group" data-group={g.key} open={g.list.some((x) => x.severity === 'critical' || x.severity === 'warning' || fixable(x)) || v.filter !== 'all'}>
               <summary>

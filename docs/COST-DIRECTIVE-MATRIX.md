@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 27 | 57 |
-| verification | 28 | 5 | 52 |
+| testing | 1 | 26 | 58 |
+| verification | 27 | 5 | 53 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -84,7 +84,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 69 | PDF report redesign | partial | done | done |
 | 70 | Report consistency and terminology | partial | done | done |
 | 71 | Design status and readiness | done | done | done |
-| 72 | Issue management and auto-fix center | partial | partial | open |
+| 72 | Issue management and auto-fix center | partial | done | done |
 | 73 | Versioning and alternative designs | partial | partial | open |
 | 74 | Export and interoperability | partial | done | done |
 | 75 | User experience and guided workflows | partial | partial | open |
@@ -598,10 +598,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 72 Issue management and auto-fix center
 
-- There: see section 6 of the R3 checklist: see section 29 of the directive of 2026-12-31 (professional review workflow); see section 68 of the directive of 2026-12-31 (automatic correction engine)
-- Missing, and remaining limits: documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision in which a finding first appeared (the date of its notes is kept); files attached to a finding
-- Files: none yet
-- Tests: none yet
+- There: one list with lasting numbers, subject, severity, parts and place, text, reason, what is missing, correction with its cost on trial, whether the program or a professional settles it, state and notes with dates, corrections applied with their cost and a way back; filters by what it is, by subject, by room, container and floor; prices, code and documents in the same list; shown on the plan and in 3D; correcting several at once and checking again; the same problem in several places grouped with each place to click
+- Missing, and remaining limits: the revision in which a finding first appeared (the date of its notes is kept); files attached to a finding; the cost of a correction before it is tried
+- Files: `packages/reports/src/checks/subjects.ts`, `packages/reports/src/checks/check.ts`, `apps/web/src/ui/DesignCheckContent.tsx`
+- Tests: `packages/reports/test/subjects.test.ts`, `tests/e2e/issue-subjects.spec.ts`, `tests/e2e/design-check.spec.ts`
 
 ## 73 Versioning and alternative designs
 

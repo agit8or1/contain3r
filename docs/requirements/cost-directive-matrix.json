@@ -1263,12 +1263,20 @@
    "title": "Issue management and auto-fix center",
    "line": 3276,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 6 of the R3 checklist: see section 29 of the directive of 2026-12-31 (professional review workflow); see section 68 of the directive of 2026-12-31 (automatic correction engine)",
-   "missing": "documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision in which a finding first appeared (the date of its notes is kept); files attached to a finding",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "one list with lasting numbers, subject, severity, parts and place, text, reason, what is missing, correction with its cost on trial, whether the program or a professional settles it, state and notes with dates, corrections applied with their cost and a way back; filters by what it is, by subject, by room, container and floor; prices, code and documents in the same list; shown on the plan and in 3D; correcting several at once and checking again; the same problem in several places grouped with each place to click",
+   "missing": "the revision in which a finding first appeared (the date of its notes is kept); files attached to a finding; the cost of a correction before it is tried",
+   "files": [
+    "packages/reports/src/checks/subjects.ts",
+    "packages/reports/src/checks/check.ts",
+    "apps/web/src/ui/DesignCheckContent.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/subjects.test.ts",
+    "tests/e2e/issue-subjects.spec.ts",
+    "tests/e2e/design-check.spec.ts"
+   ]
   },
   {
    "section": 73,

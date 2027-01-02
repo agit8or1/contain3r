@@ -12,6 +12,7 @@ import { designHealth, type HealthArea } from './health.js';
 import { areaStates, type AreaState } from './states.js';
 import { needStates, type AskedState } from './intent.js';
 import { planCheck } from './plan.js';
+import { paperIssues, type PaperIssue } from './subjects.js';
 import type { CheckItem } from './types.js';
 import { easyRoutes, narrowPlaces, swingClashes } from './ways.js';
 
@@ -22,6 +23,8 @@ export interface DesignCheck {
   health: HealthArea[];
   /** eight separate answers: what is seen on the drawing, and what someone else has to say */
   states: AreaState[];
+  /** what is open and on no drawing: prices, rules of the code, papers */
+  papers: PaperIssue[];
   /** areas looked at where nothing was found */
   passed: CheckItem[];
   /** what the owner asked for, and what there is of it */
@@ -34,7 +37,7 @@ export function designCheck(d: Design, o: FindingOptions = {}): DesignCheck {
   const rows = codeCheck(d, editionFor(o.permitDate ?? '9999-12-31'), o.reviews, facts);
   const n = (r: string) => rows.filter((x) => x.result === r).length;
   const list = findings(d, { ...o, facts });
-  return { doc: d, needs: needStates(facts), findings: list, health: designHealth(d, { ...o, facts, findings: list }), states: areaStates(d, list), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none'), short: rows.filter((r) => r.screening === 'short').map((r) => ({ section: r.rule.section, topic: r.rule.topic, text: r.rule.text, url: r.rule.sourceUrl, places: r.measured.filter((m) => m.short).map((m) => ({ text: m.text, ids: m.ids ?? [] })) })) } };
+  return { doc: d, needs: needStates(facts), findings: list, papers: paperIssues(d, list, rows), health: designHealth(d, { ...o, facts, findings: list }), states: areaStates(d, list), passed: planCheck(d, facts).filter((i) => i.status === 'clear'), rules: { unverified: n('compare'), meets: n('meets'), none: n('none'), short: rows.filter((r) => r.screening === 'short').map((r) => ({ section: r.rule.section, topic: r.rule.topic, text: r.rule.text, url: r.rule.sourceUrl, places: r.measured.filter((m) => m.short).map((m) => ({ text: m.text, ids: m.ids ?? [] })) })) } };
 }
 
 export interface CostDifference {
