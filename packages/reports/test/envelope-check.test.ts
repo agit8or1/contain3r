@@ -2,8 +2,8 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SAMPLE_DESIGNS, sampleDesign, type Design } from '@contain3r/model/v4';
-import { assemblySchedule, boundaryText, computeTakeoffV2, envelopeCauses, thermalBoundary, wetPlaces } from '@contain3r/engine';
-import { constructionReport, layerCosts, planCost } from '../src/index.js';
+import { assemblySchedule, boundaryText, computeTakeoffV2, envelopeCauses, insulationSurvey, thermalBoundary, wetPlaces } from '@contain3r/engine';
+import { constructionReport, layerCosts, planCost, withConstruction } from '../src/index.js';
 
 const home = (id = 'pinwheel-eight-c'): Design => structuredClone(sampleDesign(id, new Date(0))!);
 const cavity = (d: Design, change: Record<string, unknown>) => {
@@ -58,6 +58,28 @@ describe('the warm shell', () => {
     expect(boundaryText(t)).toMatch(/floor.*cannot be called energy optimized/);
     for (const p of t.parts.filter((x) => x.state !== 'closed')) d.insulation!.surfaces[p.surface] = d.insulation!.surfaces['exterior-wall']!;
     expect(thermalBoundary(d)!.closed).toBe(true);
+  });
+});
+describe('a home that is made new', () => {
+  const make = (foundation: 'piers' | 'slab', insulation: 'A' | 'B') => withConstruction({ ...home('two-bedroom') }, { insulation, foundation } as never);
+  it('has its floor insulated from below, and the rooms keep their height', () => {
+    for (const k of ['A', 'B'] as const) {
+      const d = make('piers', k);
+      expect(thermalBoundary(d)!.closed, k).toBe(true);
+      const bare = { ...d, insulation: { ...d.insulation!, surfaces: { ...d.insulation!.surfaces, floor: null } } };
+      expect(insulationSurvey(d).finishedMm2).toBe(insulationSurvey(bare).finishedMm2);
+      expect(insulationSurvey(d).containers.map((c) => c.finished)).toEqual(insulationSurvey(bare).containers.map((c) => c.finished));
+      const foam = (x: Design) => computeTakeoffV2(x).records.filter((r) => r.itemKey === 'insulation.spray-foam').reduce((t, r) => t + (r.required ?? 0), 0);
+      const sf = thermalBoundary(d)!.parts.find((p) => p.surface === 'floor')!.areaMm2 / 92903.04;
+      // it lies under the whole container, the area above is that of the floor inside
+      const share = (foam(d) - foam(bare)) / (sf * (51 / 25.4));
+      expect(share).toBeGreaterThan(1);
+      expect(share).toBeLessThan(1.08);
+      expect(planCost(d).totalCents).toBeGreaterThan(planCost(bare).totalCents);
+    }
+  });
+  it('on a slab the floor stays open and is named', () => {
+    expect(boundaryText(thermalBoundary(make('slab', 'A'))!)).toMatch(/floor/);
   });
 });
 describe('wet places', () => {

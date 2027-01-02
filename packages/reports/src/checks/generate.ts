@@ -5,7 +5,7 @@
  * drew are never put through this: theirs are corrected only when they ask (correct-all.ts).
  */
 import { offTheWalls } from './off-walls.js';
-import { type Climate, type EnergyChoices, presetDesign, starterFoundation, starterRoofing, factoryRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
+import { type Climate, type EnergyChoices, presetDesign, withFloorInsulated, starterFoundation, starterRoofing, factoryRoofing, starterWeatherproofing, type Design, type FoundationSystem, type RoofingDesign } from '@contain3r/model/v4';
 import { withElectrical, withHvac } from '@contain3r/engine';
 import { correctAll } from './correct-all.js';
 import { canCorrect, findings, type Finding } from './findings.js';
@@ -53,7 +53,7 @@ export function withConstruction(d: Design, s: HomeSystems): Design {
   const roofing = (): RoofingDesign => (!has('roofPitched') && !has('roofFlat') ? factoryRoofing() : { ...starterRoofing(), ...(has('roofPitched') ? { system: 'over-roof', config: 'gable', overRoofCovering: 'standing-seam' } : { system: 'tpo' }) });
   return {
     ...d,
-    ...(s.insulation ? { insulation: { ...presetDesign(s.insulation), ...(s.climate ? { climate: s.climate } : {}) } } : {}),
+    ...(s.insulation ? { insulation: { ...(s.foundation === 'slab' ? presetDesign(s.insulation) : withFloorInsulated(presetDesign(s.insulation))), ...(s.climate ? { climate: s.climate } : {}) } } : {}),
     ...(s.weatherproofing ? { weatherproofing: starterWeatherproofing() } : {}),
     ...(s.roofing ? { roofing: roofing() } : {}),
     ...(s.energy && Object.keys(s.energy).length ? { energy: { ...d.energy, ...s.energy } } : {}),

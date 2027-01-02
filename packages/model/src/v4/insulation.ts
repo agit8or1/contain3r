@@ -240,12 +240,13 @@ export interface InsulationDesign {
 
 /* ------------------------------------------------------------------ presets */
 
-export type PresetId = 'A' | 'A-roof' | 'B' | 'finish-only';
+export type PresetId = 'A' | 'A-roof' | 'B' | 'finish-only' | 'under-floor';
 export const PRESET_LABELS: Readonly<Record<PresetId, string>> = {
   A: 'Preset A: exterior continuous insulation',
   'A-roof': 'Preset A, roof: continuous insulation above the steel',
   B: 'Preset B: exposed container exterior, interior spray foam',
   'finish-only': 'Finish only (no insulation)',
+  'under-floor': 'Floor: spray foam under the steel, coated',
 };
 
 let seq = 0;
@@ -280,6 +281,8 @@ export function presetLayers(id: PresetId): InsulationLayer[] {
         lay('thermal-barrier', { barrier: 'gypsum', thicknessMm: 13 }),
         lay('interior-finish'),
       ];
+    case 'under-floor':
+      return [lay('exterior-coating'), lay('spray-foam-closed', { thicknessMm: 51 }), lay('container-steel', { prepared: true })];
     case 'finish-only':
       return [lay('container-steel'), lay('service-cavity', { framing: 'wood-furring', thicknessMm: 19, spacingIn: 24 }), lay('drywall', { thicknessMm: 13 }), lay('interior-finish')];
   }
@@ -303,6 +306,12 @@ export function presetDesign(main: 'A' | 'B'): InsulationDesign {
       'floor-shared': null,
     },
   };
+}
+
+/** The same design with the exposed floor insulated from below, which takes nothing from the height of the rooms. Only where no floor is chosen yet. */
+export function withFloorInsulated(d: InsulationDesign): InsulationDesign {
+  if (d.surfaces.floor || d.systems.floor) return d;
+  return { ...d, systems: { ...d.systems, floor: { id: 'floor', name: PRESET_LABELS['under-floor'], preset: 'under-floor', layers: presetLayers('under-floor') } }, surfaces: { ...d.surfaces, floor: 'floor' } };
 }
 
 /** the system a container uses for a surface class (its own choice, else the project's) */
