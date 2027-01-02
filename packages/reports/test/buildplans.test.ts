@@ -5,7 +5,7 @@ import { containerRect, detectRooms, detectSpaces, openingPlacement, wallLength 
 import { IMPERIAL_SCALES, PAPER, composeSheets, planSheet, type Part, type Prim, type Sheet } from '@contain3r/render2d';
 import { CUT, STEEL } from '../src/sheetparts.js';
 import { elevationParts, gableAt, sectionCuts, sectionParts } from '../src/elevations.js';
-import { finishHome, BUILD_PLAN_PARTS, BUILD_PLAN_PROFILES, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
+import { finishHome, BUILD_PLAN_PARTS, EXTRA_PLAN_PARTS, BUILD_PLAN_PROFILES, buildPlans, contentsEntries, openingMarks, planViews, wallFraming } from '../src/index.js';
 import { drawnBefore } from './drawn-before.js';
 
 const at = new Date('2026-12-22T00:00:00Z');
@@ -357,7 +357,7 @@ describe('the summary and the sets for one reader', () => {
     expect(s.find((x) => x.heading === 'What is still open')!.table!.rows.some((r) => r[1] === 'Information')).toBe(false);
   });
   it('every set names parts that exist; the full one has them all', () => {
-    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect(Object.keys(BUILD_PLAN_PARTS)).toContain(x);
+    for (const p of Object.values(BUILD_PLAN_PROFILES)) for (const x of p.parts) expect([...Object.keys(BUILD_PLAN_PARTS), ...Object.keys(EXTRA_PLAN_PARTS)]).toContain(x);
     expect(BUILD_PLAN_PROFILES.full!.parts).toHaveLength(Object.keys(BUILD_PLAN_PARTS).length);
   });
 });

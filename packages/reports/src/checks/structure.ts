@@ -3,6 +3,7 @@
  * cut away and where, and what the engineer still has to design. It never says a part is strong
  * enough: a container's walls brace it, and every cut changes that (CLAUDE.md: preliminary engineering).
  */
+import { inFlorida } from './place-profile.js';
 import { OUTDOOR_DEFS, containerDims, containerLabel, formatLength, type ContainerEntity, type Design } from '@contain3r/model/v4';
 import { SpatialIndex, containerRect, interiorRect, intersectionArea, supportCheck, type WallRect } from '@contain3r/geometry';
 import { designSnapshot, designSteelCuts, foundationWarnings, interiorSize, structureReport, type TakeoffV2 } from '@contain3r/engine';
@@ -150,7 +151,7 @@ export function structureCheck(d: Design, takeoff: Pick<TakeoffV2, 'records'>): 
   /* foundation */
   if (!d.foundation) say('unknown', 'structure.foundation.none', 'Foundation', 'No foundation is chosen. It depends on the soil and the loads: choose a type under Construction, then have it designed.');
   else for (const w of foundationWarnings(d)) say(w.severity === 'warning' ? 'professional' : 'look', 'structure.foundation.warning', 'Foundation', w.message, w.containerId ? [w.containerId] : undefined);
-  say('unknown', 'structure.loads', 'Loads', 'Wind, flood, seismic and soil loads were not checked. In Florida, wind usually decides the tie-downs and the framing.');
+  say('unknown', 'structure.loads', 'Loads', `Wind, flood, seismic and soil loads were not checked.${inFlorida(d) ? ' In Florida, wind usually decides the tie-downs and the framing.' : ''}`);
 
   /* what has been entered of the engineer's design */
   const flags = structureReport(d, takeoff).flags;

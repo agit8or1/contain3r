@@ -74,7 +74,7 @@ After, as well: [electrical](screenshots/reference-home/electrical-after.png), [
 - No foundation is chosen. It depends on the soil and the loads: choose a type under Construction, then have it designed.
 - Not entered for the building site: location, soil, slope of the ground, ground elevation at the house, finished floor elevation, flood zone, design wind speed, wind exposure category, where rain water goes, water, sewer, electricity, truck and crane access.
 - Which way the home faces is not entered: which windows get morning, noon and evening sun is not known, so shade cannot be planned.
-- Wind, flood, seismic and soil loads were not checked. In Florida, wind usually decides the tie-downs and the framing.
+- Wind, flood, seismic and soil loads were not checked.
 
 ### For a professional
 

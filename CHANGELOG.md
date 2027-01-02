@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Build plans for one reader each: a homeowner summary that shows the home, its picture and plan before any list of what is open, and packages for budget, structure, electrical, plumbing, heating and cooling, and purchasing.
 - Water pipes, drains, ducts and cables as layers over the plan and the 3D view, drains at the depth their slope takes them to; rooms in colors by what they cost for each square foot.
 - Files for other programs: the plans at true size as DXF for CAD, and the 3D model as GLB or OBJ. Each says what it does not carry.
 - Devices and equipment are compared in all three directions with doors, windows, corner posts, furniture and each other. An alarm is no longer placed over a light or under the blades of a fan.

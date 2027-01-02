@@ -440,7 +440,7 @@ export function insulationWarnings(d: InsulationDesign, present: ReadonlySet<Sur
     if (exposed && cladding && !outside.some((l) => l.kind === 'air-water-barrier' || l.airBarrier)) w('air-barrier', 'warning', surface, sys, 'cladding without an air and water control layer behind it: incomplete air barrier.');
     else if (exposed && !air) w('air-barrier', 'info', surface, sys, 'the container steel is the only air barrier: seal cut edges, container joints and penetrations (sealing assemblies).');
   }
-  if (!d.climate) out.push({ code: 'climate', severity: 'info', text: 'Choose the climate for the moisture checks (for Jacksonville, Florida: hot-humid).' });
+  if (!d.climate) out.push({ code: 'climate', severity: 'info', text: 'Choose the climate for the moisture checks.' });
   out.push({ code: 'energy-targets', severity: 'info', text: 'No energy target is checked here: mandatory targets come only from verified, applicable code sources (the code pack).' });
   return out;
 }

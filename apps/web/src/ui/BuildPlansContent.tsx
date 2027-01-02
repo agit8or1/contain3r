@@ -166,7 +166,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state, effe
       </p>
       <label className="line">
         Made for{' '}
-        <select id="build-plans-profile" value={profile} onChange={(e) => setParts(PARTS.filter((p) => BUILD_PLAN_PROFILES[e.target.value]?.parts.includes(p)))}>
+        <select id="build-plans-profile" value={profile} onChange={(e) => setParts(ALL.filter((p) => BUILD_PLAN_PROFILES[e.target.value]?.parts.includes(p)))}>
           {Object.entries(BUILD_PLAN_PROFILES).map(([k, p]) => (
             <option key={k} value={k}>
               {p.label}
@@ -175,7 +175,7 @@ export function BuildPlansContent({ make, layOut, layOutHvac, check, state, effe
           {profile === 'custom' && <option value="custom">Your own selection</option>}
         </select>
       </label>
-      <p className="fine">A summary, what is still open and the corrections made are in every set.</p>
+      <p className="fine">A summary, what is still open and the corrections made are in every set. In the homeowner summary they come last. Plans side by side are in “Optimize design” and in the list of versions.</p>
       <fieldset id="build-plans-parts">
         <legend>Include</legend>
         {ALL.map((p) => (

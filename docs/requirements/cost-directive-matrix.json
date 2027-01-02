@@ -1206,12 +1206,18 @@
    "title": "PDF report redesign",
    "line": 3142,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 75 of the R3 checklist: see section 26 of the directive of 2026-12-31 (pdf organization)",
-   "missing": "design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "twelve packages: homeowner summary, budget, contractor bidding, architectural, structural, electrical, plumbing, heating and cooling, purchasing, engineering coordination, the full set, and plans side by side as a report of its own; the homeowner summary begins with the home, its picture and plans, then money, strengths, what matters most, advice, upkeep and next steps, and has the long lists last; cover, contents with links, bookmarks, page numbers, repeated table heads, list of drawings, revision and model state, paper sizes in inches and ISO",
+   "missing": "links from text and tables to the sheets they name; one list of all issues (conflicts, readiness and findings are separate lists)",
+   "files": [
+    "packages/reports/src/brief.ts",
+    "packages/reports/src/buildplans.ts"
+   ],
+   "tests": [
+    "packages/reports/test/brief.test.ts",
+    "tests/e2e/homeowner-summary.spec.ts"
+   ]
   },
   {
    "section": 70,

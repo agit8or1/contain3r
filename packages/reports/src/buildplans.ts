@@ -123,6 +123,7 @@ import { about, costSections, planCost, type PlanCost } from './costs.js';
 import { laborOf } from './costing/labor.js';
 import { jobMoney } from './costing/job.js';
 import { roomCosts } from './costing/rooms.js';
+import { briefSections } from './brief.js';
 import { roofAreaSection, shapeSection } from './shape.js';
 import { serviceSection } from './service-places.js';
 import { networkSections, powerSections } from './systems-sheets.js';
@@ -148,6 +149,7 @@ export const BUILD_PLAN_PARTS = {
 } as const;
 /** Drawings made when asked for: they show again, for one reader, much of what the full package has already. */
 export const EXTRA_PLAN_PARTS = {
+  brief: 'The home in short, for its owner',
   dimensions: 'Dimensioned plans: the clear sizes of the rooms',
   ceilings: 'Ceiling plans with lights and switches',
   details: 'Wall, floor edge and ceiling details',
@@ -156,10 +158,16 @@ export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS | keyof typeof EXTRA_P
 /** Sets for one reader each. The summary, what is still open and the corrections made are in every one of them. */
 export const BUILD_PLAN_PROFILES: Readonly<Record<string, { label: string; parts: readonly BuildPlanPart[] }>> = {
   full: { label: 'Full technical package', parts: Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[] },
-  owner: { label: 'Owner overview', parts: ['costs', 'views', 'plans'] },
-  concept: { label: 'Architectural concept', parts: ['views', 'plans', 'roof', 'elevations', 'schedules'] },
-  budget: { label: 'Contractor budgeting', parts: ['costs', 'plans', 'elevations', 'electrical', 'plumbing', 'hvac', 'schedules', 'cuts', 'materials'] },
+  owner: { label: 'Homeowner summary', parts: ['views', 'plans', 'brief'] },
+  money: { label: 'Budget and cost estimate', parts: ['costs'] },
+  concept: { label: 'Architectural package', parts: ['views', 'plans', 'roof', 'elevations', 'schedules'] },
+  budget: { label: 'Contractor bidding', parts: ['costs', 'plans', 'elevations', 'electrical', 'plumbing', 'hvac', 'schedules', 'cuts', 'materials'] },
   engineering: { label: 'Engineering coordination', parts: ['plans', 'foundation', 'roof', 'elevations', 'containers', 'framing', 'electrical', 'plumbing', 'hvac', 'systems', 'steps'] },
+  structure: { label: 'Structural review', parts: ['plans', 'foundation', 'roof', 'elevations', 'containers', 'framing', 'systems', 'steps'] },
+  power: { label: 'Electrical package', parts: ['plans', 'electrical', 'ceilings'] },
+  water: { label: 'Plumbing package', parts: ['plans', 'foundation', 'plumbing'] },
+  air: { label: 'Heating, cooling and ventilation package', parts: ['plans', 'hvac', 'ceilings'] },
+  purchasing: { label: 'Material purchasing', parts: ['schedules', 'cuts', 'materials'] },
 };
 
 /** A 3D picture for the set: where from (x east, y up, z south) and what is left out. The app draws it. */
@@ -977,13 +985,19 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     if (kinds) sections.push(kinds);
   }
 
-  const views = parts.has('views') ? planViews(d) : [];
-  if (views.length)
+  const pictures = parts.has('views') || parts.has('brief') ? planViews(d) : [];
+  // the first one is on the page of the home in short
+  const views = parts.has('views') ? pictures : pictures.slice(0, 1);
+  const later = parts.has('brief') ? views.slice(1) : views;
+  // the owner sees the home before the lists of what is open: these follow at the end
+  const brief = parts.has('brief') && containers.length ? briefSections(d, snap, state.findings, planCost(d), views[0] ? { ref: views[0].ref, caption: `${views[0].caption} (not to scale)` } : null) : null;
+  const lists = brief ? sections.splice(0, sections.length, brief.home) : [];
+  if (later.length)
     sections.push({
       heading: BUILD_PLAN_PARTS.views,
       pageBreak: true,
       paragraphs: ['Pictures of the design as drawn in the app, not to scale. Take dimensions from the plans, elevations and sections.'],
-      figures: views.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
+      figures: later.map((v) => ({ ref: v.ref, caption: `${v.caption} (not to scale)` })),
     });
   if (parts.has('plans')) {
     const lotPart = propertyPart(d);
@@ -1879,6 +1893,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
     sections.push(fittingsTable(w.fittings));
   }
 
+  if (brief) sections.push(...brief.rest, ...lists.map((s, n) => (n ? s : { ...s, pageBreak: true })));
   for (const c of sections) if (c.heading === 'Conflicts between trades') for (const r of c.table?.rows ?? []) r[6] = [...new Set(String(r[6]).split(', ').map((x) => moved.get(x) ?? x))].join(', ');
   for (const c of sections) if (c.table) sayOnce(c);
   const maker = makerLabel(i.project);

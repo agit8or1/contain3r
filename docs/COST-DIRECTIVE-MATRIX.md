@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 30 | 54 |
-| verification | 31 | 5 | 49 |
+| testing | 1 | 29 | 55 |
+| verification | 30 | 5 | 50 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 66 | Actual versus estimated costs | done | done | done |
 | 67 | Professional 2D drawings | partial | partial | open |
 | 68 | 3D visualization | partial | done | done |
-| 69 | PDF report redesign | partial | partial | open |
+| 69 | PDF report redesign | partial | done | done |
 | 70 | Report consistency and terminology | partial | partial | open |
 | 71 | Design status and readiness | partial | partial | open |
 | 72 | Issue management and auto-fix center | partial | partial | open |
@@ -577,10 +577,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 69 PDF report redesign
 
-- There: see section 75 of the R3 checklist: see section 26 of the directive of 2026-12-31 (pdf organization)
-- Missing, and remaining limits: design comparison, purchasing, sequencing and professional review packages; separate structural and MEP packages; links from text and tables to the sheets they name (contents, list of drawings and bookmarks are links already); one master issue register (conflicts, health, readiness and findings are separate lists)
-- Files: none yet
-- Tests: none yet
+- There: twelve packages: homeowner summary, budget, contractor bidding, architectural, structural, electrical, plumbing, heating and cooling, purchasing, engineering coordination, the full set, and plans side by side as a report of its own; the homeowner summary begins with the home, its picture and plans, then money, strengths, what matters most, advice, upkeep and next steps, and has the long lists last; cover, contents with links, bookmarks, page numbers, repeated table heads, list of drawings, revision and model state, paper sizes in inches and ISO
+- Missing, and remaining limits: links from text and tables to the sheets they name; one list of all issues (conflicts, readiness and findings are separate lists)
+- Files: `packages/reports/src/brief.ts`, `packages/reports/src/buildplans.ts`
+- Tests: `packages/reports/test/brief.test.ts`, `tests/e2e/homeowner-summary.spec.ts`
 
 ## 70 Report consistency and terminology
 
