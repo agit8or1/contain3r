@@ -4,12 +4,12 @@
  * and what the owner locked stay. One that would only leave work out is none. Several together are worked out together.
  */
 import { factoryRoofing, presetLayers, type Design, type FinishId, type Finishes, type FinishLevel } from '@contain3r/model/v4';
-import { shellSurvey } from '@contain3r/engine';
+import { designSnapshot, shellSurvey } from '@contain3r/engine';
 import { planCost, unpricedWork, type PlanCost } from '../costs.js';
 import { CONTAINER_PRICES, CONTAINER_PRICES_READ } from '../costing/container-prices.js';
 import { costTotals, scopeLines, scopeTrust, type ScopeTrust } from '../costing/scopes.js';
 import { newProblems } from './correct.js';
-import { countChanges, homeCounts } from './counts.js';
+import { bathroomsText, countChanges, homeCounts } from './counts.js';
 import { designFacts } from './facts.js';
 import { insulatedAbove } from './roof-options.js';
 import { findings } from './findings.js';
@@ -223,7 +223,7 @@ export const budgetChoices = (d: Design): string[] => {
   return [
     `The ${c.containers} containers: fewer of them, or shorter ones, is another design. Optimize Design makes some with the same rooms.`,
     ...(c.bedrooms > 1 ? [`${c.bedrooms} bedrooms: one less is your decision, and never made for you.`] : []),
-    ...(c.bathrooms > 1 ? [`${c.bathrooms} bathrooms: each costs pipes, fixtures, tile and a fan.`] : []),
+    ...(c.bathrooms > 1 ? [`${c.bathrooms} bathrooms (${bathroomsText(designSnapshot(d))}): each costs pipes, fixtures, tile and a fan.`] : []),
     `The budget itself, or building in stages: the cost to reach each stage stands above.`,
   ];
 };

@@ -1224,12 +1224,18 @@
    "title": "Report consistency and terminology",
    "line": 3201,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 4 of the R3 checklist: see section 24 of the directive of 2026-12-31 (area and quantity reconciliation)",
-   "missing": "wall and roof areas come from other services (roofing.ts, takeoff2); circulation defined twice (snapshot and space/account.ts); no reconciliation test across walls, roofs and site coverage",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "floor, roof, wall and ground areas come from the same measurements in the area table, the estimate, the shape of the building, the roof plan and the use of the floor; checked on every sample; halls are named for what they count (whole rooms in the table of areas, without stairs and closets in the use of the floor); bathrooms as full, with a shower only, and half; cost rows and groups add up to the total to the cent; the steps from the roof seen from above to the covering that is priced are shown; repeated notes are said once in each table",
+   "missing": "the material list and the estimate of walls are not compared with the outline by a test; no list of all legitimate differences in one place",
+   "files": [
+    "packages/reports/src/checks/counts.ts",
+    "packages/reports/src/costs.ts",
+    "packages/reports/src/space/account.ts"
+   ],
+   "tests": [
+    "packages/reports/test/measures.test.ts"
+   ]
   },
   {
    "section": 71,

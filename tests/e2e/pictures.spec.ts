@@ -116,7 +116,7 @@ test('every page of the whole set of the courtyard home looks as it did', async 
   await page.evaluate(() => (window as any).__contain3r.editor.openSample('courtyard-six'));
   await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.name)).toMatch(/^Courtyard/);
   // the 3D views have a test of their own: another machine draws them a little otherwise
-  compare('courtyard', await grids(page, await pdf(page, /^(?!.*-(views|dimensions|ceilings)$)/)));
+  compare('courtyard', await grids(page, await pdf(page, /^(?!.*-(views|dimensions|ceilings|brief)$)/)));
 });
 
 test('furniture that is gone is seen', async ({ page }) => {

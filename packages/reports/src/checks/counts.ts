@@ -2,7 +2,7 @@
  * What the owner asked for in numbers (directive R2 2026-12-27, sections 1 and 20): a correction that would
  * change any of these without being asked is not made, and one that is offered says so.
  */
-import { bedsIn, type Design } from '@contain3r/model/v4';
+import { bathroomCount, bathroomSort, bedsIn, type Design } from '@contain3r/model/v4';
 import type { Facts } from './facts.js';
 
 export interface HomeCounts {
@@ -33,6 +33,12 @@ const lockedRooms = (f: Facts): HomeCounts['locked'] => {
 };
 /** “Bath is locked and would change.”, for each locked room that would not stay as it is */
 export const lockedChanges = (a: HomeCounts, b: HomeCounts): string[] => Object.entries(a.locked ?? {}).filter(([k, r]) => b.locked?.[k]?.is !== r.is).map(([, r]) => `${r.name} is locked and would change.`);
+
+/** “2 full, 1 half”: what the bathrooms of the home are, the same on every screen and in every document */
+export const bathroomsText = (s: { rooms: readonly { use: string; furniture: readonly { type: string }[] }[] }): string => {
+  const sorts = s.rooms.filter((r) => r.use === 'bathroom').map((r) => bathroomSort(r.furniture.map((e) => e.type)));
+  return sorts.length ? bathroomCount(sorts) : 'none';
+};
 
 export function homeCounts(f: Facts): HomeCounts {
   const es = Object.values(f.d.entities);

@@ -19,7 +19,7 @@ export const FLOOR_USES = {
   bathroom: { label: 'Bathrooms', about: 'Bathrooms without closets and shelves.' },
   storage: { label: 'Storage', about: 'Closets, pantries and storage rooms, and the floor under closets and shelves elsewhere.' },
   utility: { label: 'Laundry and equipment', about: 'Laundry, water heater, heating and cooling, mudroom.' },
-  hall: { label: 'Hallways', about: 'Rooms that are only there to walk through.' },
+  hall: { label: 'Hallways', about: 'Rooms that are only there to walk through, without the stairs, closets and spare floor in them: those are counted on their own lines here. The table of areas counts such a room whole.' },
   through: { label: 'Ways through rooms', about: 'Strips people walk through in rooms that serve something else as well.' },
   stairs: { label: 'Stairs and landings', about: 'Floor under a flight, and the free floor at its foot and head.' },
   unassigned: { label: 'Free, without a use', about: 'Floor beyond the generous size of a room, and rooms nothing says the use of.' },

@@ -13,7 +13,7 @@ import { inText, FOUNDATION_LABELS, ROOF_SYSTEM_LABELS, formatArea, formatLength
 import { designFacts } from './checks/facts.js';
 import { livabilityRemarks } from './checks/livability.js';
 import { findings, type Finding } from './checks/findings.js';
-import { homeCounts } from './checks/counts.js';
+import { bathroomsText, homeCounts } from './checks/counts.js';
 import { steelMeasure } from './checks/steel.js';
 import { planCost, type PlanCost } from './costs.js';
 import type { Cell, Column, ReportDoc, Section } from './doc.js';
@@ -85,7 +85,7 @@ export function comparisonFigures(p: PlanToCompare): ComparisonFigure[] {
   area('free', 'Finished floor with nothing on it', s.total.freeMm2);
   area('thermal', 'Inside the insulated shell', served.thermalMm2);
   area('served', 'With heating and cooling in the room', served.total.undecided || !served.rooms.length ? null : served.total.direct, 'no unit or grille is drawn');
-  area('circulation', 'Halls and ways through rooms', s.total.circulationMm2);
+  area('circulation', 'Halls, landings and ways through rooms', s.total.circulationMm2);
   number('circulation-share', 'Of the finished floor', s.total.finishedMm2 ? (100 * s.total.circulationMm2) / s.total.finishedMm2 : null, (v) => `${v.toFixed(0)} %`);
   length('perimeter', 'Outer walls, all around every floor', sum(d.levels.filter((l) => s.containers.some((c) => c.levelId === l.id)).map((l) => envelope(d, l.id).outerPerimeterMm)) || null);
   area('outside', 'Decks, patios and courtyards', s.total.deckMm2 + s.total.courtyardMm2);
@@ -96,7 +96,7 @@ export function comparisonFigures(p: PlanToCompare): ComparisonFigure[] {
   const largest = lived.reduce<(typeof lived)[number] | null>((a, r) => (!a || r.usableMm2 > a.usableMm2 ? r : a), null);
   const small = beds.reduce<(typeof beds)[number] | null>((a, r) => (!a || r.areaMm2 < a.areaMm2 ? r : a), null);
   plain('bedrooms', 'Bedrooms', counts.bedrooms);
-  plain('bathrooms', 'Bathrooms', counts.bathrooms);
+  out.push({ id: 'bathrooms', group, label: 'Bathrooms', value: counts.bathrooms, text: bathroomsText(s), diff: String });
   area('largest', 'Largest room', largest?.usableMm2 ?? null, 'no room');
   area('bedroom', 'Smallest bedroom', small?.areaMm2 ?? null, 'no bedroom');
 

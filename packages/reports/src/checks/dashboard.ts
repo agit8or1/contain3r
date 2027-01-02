@@ -2,7 +2,8 @@
  * The project at a glance (cost directive, section 62): each figure from the one place that works it out, with the way there.
  * A figure that is not known says so and counts as no zero.
  */
-import { bathroomCount, bathroomSort, formatArea, formatLength, type Design } from '@contain3r/model/v4';
+import { bathroomsText } from './counts.js';
+import { formatArea, formatLength, type Design } from '@contain3r/model/v4';
 import { designSnapshot, energyYear } from '@contain3r/engine';
 import { planCost, unpricedWork, type PlanCost } from '../costs.js';
 import { laborOf } from '../costing/labor.js';
@@ -37,7 +38,6 @@ export function dashboard(d: Design, list: readonly Finding[] = findings(d), c: 
   const life = lifecycle(d, c);
   const steel = snap.marks.containers.size ? steelMeasure(d) : null;
   const beds = snap.rooms.filter((r) => r.use === 'bedroom').length;
-  const baths = snap.rooms.filter((r) => r.use === 'bathroom').flatMap((r) => bathroomSort(r.furniture.map((f) => f.type)) ?? []);
   const hours = laborOf(d, c);
   const time = buildSchedule(d, c);
   const desks = reviewDesks(d, list);
@@ -58,7 +58,7 @@ export function dashboard(d: Design, list: readonly Finding[] = findings(d), c: 
         item('containers', 'Containers', String(c.containers), 'rooms', `${sf(c.grossSf)} outside`),
         item('finished', 'Finished floor', sf(c.finishedSf), 'rooms', `${Math.round((100 * c.finishedSf) / Math.max(1, c.grossSf))}% of the outside area`, 'plain', c.finishedSf / Math.max(1, c.grossSf)),
         item('conditioned', 'Floor with heating and cooling', c.servedSf > 0 ? sf(c.servedSf) : null, 'rooms', c.servedSf > 0 ? 'rooms with a unit or grille of their own' : 'no heating or cooling is drawn', 'plain', c.servedSf > 0 ? c.servedSf / Math.max(1, c.finishedSf) : undefined),
-        item('rooms', 'Bedrooms and bathrooms', `${beds} and ${baths.length ? bathroomCount(baths) : '0'}`, 'rooms'),
+        item('rooms', 'Bedrooms and bathrooms', `${beds} and ${bathroomsText(snap)}`, 'rooms'),
         item('kept', 'Steel walls kept', steel ? `${Math.round(100 * (1 - steel.share))}%` : null, 'steel', steel ? `${area(steel.removedMm2)} taken out, longest opening ${formatLength(steel.longestMm, d.units)}` : '', 'plain', steel ? 1 - steel.share : undefined),
         item('cuts', 'Openings in steel', steel ? String(steel.openings) : null, 'steel', steel ? `${steel.affected} of ${steel.containers} containers are cut` : ''),
       ] },

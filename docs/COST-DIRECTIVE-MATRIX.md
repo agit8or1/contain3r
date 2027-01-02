@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 29 | 55 |
-| verification | 30 | 5 | 50 |
+| testing | 1 | 28 | 56 |
+| verification | 29 | 5 | 51 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -82,7 +82,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 67 | Professional 2D drawings | partial | partial | open |
 | 68 | 3D visualization | partial | done | done |
 | 69 | PDF report redesign | partial | done | done |
-| 70 | Report consistency and terminology | partial | partial | open |
+| 70 | Report consistency and terminology | partial | done | done |
 | 71 | Design status and readiness | partial | partial | open |
 | 72 | Issue management and auto-fix center | partial | partial | open |
 | 73 | Versioning and alternative designs | partial | partial | open |
@@ -584,10 +584,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 70 Report consistency and terminology
 
-- There: see section 4 of the R3 checklist: see section 24 of the directive of 2026-12-31 (area and quantity reconciliation)
-- Missing, and remaining limits: wall and roof areas come from other services (roofing.ts, takeoff2); circulation defined twice (snapshot and space/account.ts); no reconciliation test across walls, roofs and site coverage
-- Files: none yet
-- Tests: none yet
+- There: floor, roof, wall and ground areas come from the same measurements in the area table, the estimate, the shape of the building, the roof plan and the use of the floor; checked on every sample; halls are named for what they count (whole rooms in the table of areas, without stairs and closets in the use of the floor); bathrooms as full, with a shower only, and half; cost rows and groups add up to the total to the cent; the steps from the roof seen from above to the covering that is priced are shown; repeated notes are said once in each table
+- Missing, and remaining limits: the material list and the estimate of walls are not compared with the outline by a test; no list of all legitimate differences in one place
+- Files: `packages/reports/src/checks/counts.ts`, `packages/reports/src/costs.ts`, `packages/reports/src/space/account.ts`
+- Tests: `packages/reports/test/measures.test.ts`
 
 ## 71 Design status and readiness
 

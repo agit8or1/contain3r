@@ -20,7 +20,7 @@ A plan whose sum leaves out work that another plan has a price for is not placed
 | 2 | B: less steel removed | 1.0 | 1.0 | 1.0 | 1.7 | 2.3 | nothing | nothing |
 | 3 | E: most for living in | 2.3 | 1.0 | 1.0 | 1.0 | 2.0 | nothing | nothing |
 | 4 | C: lowest estimate | 1.0 | 1.0 | 1.0 | 1.7 | 2.8 | nothing | nothing |
-| 5 | R3, first drawing | 2.3 | 1.0 | 1.0 | 2.3 | 2.0 | rooms to live in: 1,816.5 sq ft; halls and ways through rooms: 243.3 sq ft | conflicts found between trades: 3; advice about living in it: 6 |
+| 5 | R3, first drawing | 2.3 | 1.0 | 1.0 | 2.3 | 2.0 | rooms to live in: 1,816.5 sq ft; halls, landings and ways through rooms: 243.3 sq ft | conflicts found between trades: 3; advice about living in it: 6 |
 
 ## Size
 
@@ -36,7 +36,7 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Finished floor with nothing on it | 1,801.4 sq ft | 1,805.1 sq ft (+3.7 sq ft) | 1,799 sq ft (−2.4 sq ft) | 1,799 sq ft (−2.4 sq ft) | 1,805.1 sq ft (+3.7 sq ft) |
 | Inside the insulated shell | 2,377.3 sq ft | 2,377.1 sq ft (−0.3 sq ft) | 2,371 sq ft (−6.4 sq ft) | 2,371 sq ft (−6.4 sq ft) | 2,377.1 sq ft (−0.3 sq ft) |
 | With heating and cooling in the room | 2,084.3 sq ft | 2,077.8 sq ft (−6.4 sq ft) | 2,101.8 sq ft (+17.6 sq ft) | 2,101.8 sq ft (+17.6 sq ft) | 2,077.8 sq ft (−6.4 sq ft) |
-| Halls and ways through rooms | 243.3 sq ft | 350.1 sq ft (+106.8 sq ft) | 383.8 sq ft (+140.5 sq ft) | 383.8 sq ft (+140.5 sq ft) | 357.8 sq ft (+114.5 sq ft) |
+| Halls, landings and ways through rooms | 243.3 sq ft | 350.1 sq ft (+106.8 sq ft) | 383.8 sq ft (+140.5 sq ft) | 383.8 sq ft (+140.5 sq ft) | 357.8 sq ft (+114.5 sq ft) |
 | Of the finished floor | 10 % | 15 % (+4 %) | 16 % (+6 %) | 16 % (+6 %) | 15 % (+5 %) |
 | Outer walls, all around every floor | 223'-11 7/8" | 223'-11 7/8" | 223'-11 7/8" | 223'-11 7/8" | 223'-11 7/8" |
 | Decks, patios and courtyards | 1,151.6 sq ft | 1,151.6 sq ft | 1,151.6 sq ft | 1,151.6 sq ft | 1,151.6 sq ft |
@@ -46,7 +46,7 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | What | R3, first drawing | A: corrected original | B: less steel removed | C: lowest estimate | E: most for living in |
 |---|---|---|---|---|---|
 | Bedrooms | 3 | 3 | 3 | 3 | 3 |
-| Bathrooms | 3 | 3 | 3 | 3 | 3 |
+| Bathrooms | 2 full (1 with a shower only), 1 half | 2 full (1 with a shower only), 1 half | 2 full (1 with a shower only), 1 half | 2 full (1 with a shower only), 1 half | 2 full (1 with a shower only), 1 half |
 | Largest room | 980.1 sq ft | 973.6 sq ft (−6.4 sq ft) | 999.7 sq ft (+19.6 sq ft) | 999.7 sq ft (+19.6 sq ft) | 973.6 sq ft (−6.4 sq ft) |
 | Smallest bedroom | 131 sq ft | 131 sq ft | 131 sq ft | 131 sq ft | 131 sq ft |
 

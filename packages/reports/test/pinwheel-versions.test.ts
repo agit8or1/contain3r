@@ -99,7 +99,7 @@ describe('the pinwheel home and its versions', () => {
       '| | First drawing | A: easier to live in | B: less steel cut | C: less energy and upkeep |', '|---|---|---|---|---|',
       row('Finished floor', (m) => m2(m.s.total.finishedMm2)),
       row('Habitable floor', (m) => m2(m.s.total.habitableMm2)),
-      row('Halls and ways through rooms', (m) => m2(m.s.total.circulationMm2)),
+      row('Halls, landings and ways through rooms', (m) => m2(m.s.total.circulationMm2)),
       row('Container walls cut away, length over all', (m) => `${Math.round(m.steelMm / 304.8)} ft`),
       row('Container walls cut away, area, and share of all container walls', (m) => { const x = steelMeasure(m.d); return `${m2(x.removedMm2)}, ${Math.round(100 * x.share)} %`; }),
       row('Edges to cut in the steel', (m) => `${Math.round(steelMeasure(m.d).cutLengthMm / 304.8)} ft`),

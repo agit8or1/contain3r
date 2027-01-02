@@ -92,7 +92,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   crossingBook,
   crossingPlace,
 } from '@contain3r/engine';
-import { CROSSING_STATES, lotArea, inText, counted, ROOM_AIR, bathroomCount, bathroomSort, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
+import { CROSSING_STATES, lotArea, inText, counted, ROOM_AIR, DEFAULT_PRECISION, ROOM_SORTS, atPrecision, type SpaceUse, ENERGIES, CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCE_LABELS, conditionFiles, conditionProblems, conditionText, DEVICE_DEFS, FOUNDATION_LABELS, FURNITURE_DEFS, OPENING_DEFS, UNIT_WORKS, clearOf, type OpeningClear, type UnitPaper, WALL_DEFS, containerDims, containerLabel, deviceDef, isPowerDevice, formatArea, formatLength, type ContainerEntity, type Design, type DeviceType, type DrawingPrecision, type WallEntity } from '@contain3r/model/v4';
 import { ASSUMED_CEILING_MM, ASSUMED_LINING_MM, containerRect, entityRect, facing, openingHost, openingPlacement, unionRect, wallKey, type Pt, type Room, type Rect, pocketCavity, rectsIntersect, wallObstacle } from '@contain3r/geometry';
 import { brokenAtLettering, drawingFaults, type PaperSize, DRAWING_NOTICE, IMPERIAL_SCALES, METRIC_SCALES, PAPER, acrossBoxes, atOne, buildingExtents, chooseFrame, composeSheets, designExtents, deviceSymbol, dimensionString, isSite, keyPlan, lettersFor, magnified, makerLabel, planFoot, planParts, primBox, planSheet, shifted, stampMaker, textWidthMm, upright, wrapMm, type ComposeInput, type Composed, type KeyItem, type Part, type PlanPart, type Prim, type Sheet, type SheetOptions } from '@contain3r/render2d';
 import { constructionReport, type ConstructionInput, type ConstructionSection } from './construction.js';
@@ -124,6 +124,7 @@ import { laborOf } from './costing/labor.js';
 import { jobMoney } from './costing/job.js';
 import { roomCosts } from './costing/rooms.js';
 import { briefSections } from './brief.js';
+import { bathroomsText } from './checks/counts.js';
 import { roofAreaSection, shapeSection } from './shape.js';
 import { serviceSection } from './service-places.js';
 import { networkSections, powerSections } from './systems-sheets.js';
@@ -492,7 +493,7 @@ const AREAS: readonly [AreaKey, string, string][] = [
   ['finishedMm2', 'Finished usable floor', 'All rooms, between the finished faces, less openings over stairs'],
   ['thermalMm2', 'Inside the insulated shell', 'Finished floor of the containers not marked as unheated (the thermal envelope); which rooms a unit serves is below'],
   ['habitableMm2', 'Habitable', 'Part of the finished floor: living, sleeping, eating, cooking and working, without the halls through these rooms'],
-  ['circulationMm2', 'Halls and entries', 'Part of the finished floor: hallways, landings, mudrooms, and the halls through open rooms'],
+  ['circulationMm2', 'Halls, landings and entries', 'Part of the finished floor: these rooms whole, with the stairs, closets and spare floor in them, and the halls through open rooms'],
   ['wetMm2', 'Bathrooms and laundry', 'Part of the finished floor'],
   ['storageMm2', 'Storage and closets', 'Part of the finished floor'],
   ['mechanicalMm2', 'Equipment rooms', 'Part of the finished floor'],
@@ -540,7 +541,7 @@ const drainName = (r: { fixture?: string; main?: boolean }) => `${r.main ? 'Main
 /** “2 full, 1 half: Bathroom 1, Half bathroom, Bathroom 2” */
 function bathrooms(s: Snapshot): string {
   const list = s.rooms.filter((r) => r.use === 'bathroom');
-  return list.length ? `${bathroomCount(list.map((r) => bathroomSort(r.furniture.map((e) => e.type))))}: ${list.map((r) => r.name).join(', ')}` : 'None found in the drawing';
+  return list.length ? `${bathroomsText(s)}: ${list.map((r) => r.name).join(', ')}` : 'None found in the drawing';
 }
 /** The floor inside the shell by what serves it; nothing is called heated because its container is insulated. */
 function airRows(d: Design, levels: readonly string[], area: (mm2: number) => string): string[][] {

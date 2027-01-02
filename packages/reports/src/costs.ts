@@ -6,7 +6,7 @@
  * (products, labour, contractors) are a second view and are not added to it.
  */
 import { hvacPlan, courtyardWater, shellSurvey, computeTakeoff, designSnapshot, foundationSurvey, plumbingPlan, gutterFeet, roofAreaParts, roofingSurvey, servedFloor, type ProjectEstimate, type QuantityLine, type RoofAreaParts } from '@contain3r/engine';
-import { PLACING_WAYS, FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
+import { bathroomSort, PLACING_WAYS, FINISH_LEVELS, INTERIOR_METHODS, atLevel, ownTrades, type FinishLevel, BUILD_WAYS, type BuildWay, PRICE_REACH, pickPrice, priceAmount, reachOf, type CostScope, type InteriorMethod, type SteelMethod, type WorkTrade, inText, WATER_HEATERS, isLowVoltage, isPowerDevice, CONDITION_SOURCE_LABELS, COST_CATEGORIES, FOUNDATION_LABELS, FURNITURE_DEFS, PREP_ITEMS, PREP_ITEM_IDS, SUPPLY_KINDS, supplyTotals, supplySizeLabel, MARKET_AVERAGES, MARKET_REGION, OPENING_DEFS, RATE_CATEGORIES, allowanceSourceText, type ContainerEntity, type Design, type FurnitureEntity, type MarketAverage, type RoofSystem } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, joinCut, openingNeighbour, rectsIntersect, sharedFace } from '@contain3r/geometry';
 import { deliveryRate, OWN_SUMS, OWN_SUM_KEYS, PLAN_AVERAGES, PLAN_GROUPS, PLAN_RESEARCHED, wallRemovedRate, type PlanAverage, type PlanRateKey } from './cost-averages.js';
 import { formatMoney, type Cell, type Column, type Section } from './doc.js';
@@ -281,7 +281,8 @@ export function planCost(d: Design): PlanCost {
   // the averages are for a bathroom or a kitchen, however far its pipes run; a rate by the foot on top would count pipe twice
   const pipeMm = (drain: boolean) => sum(water.pipe.filter((q) => (q.system === 'drain') === drain).map((q) => q.lengthMm));
   if (water.pipe.length) no('Extra for long pipe runs', `about ${Math.round(pipeMm(false) / 304.8)} ft of water pipe and ${Math.round(pipeMm(true) / 304.8)} ft of drain as drawn. The averages are by the room, not by length: ask the plumber to price these runs`);
-  const half = Math.min(kindOf('toilet').length, designSnapshot(d).rooms.filter((r) => r.name.startsWith('Half bathroom')).length);
+  // by what stands in the room, never by its name: a “Powder room” costs what a half bathroom costs
+  const half = Math.min(kindOf('toilet').length, designSnapshot(d).rooms.filter((r) => r.use === 'bathroom' && bathroomSort(r.furniture.map((e) => e.type)) === 'half').length);
   put('plan.roughBath', kindOf('toilet').length - half);
   put('plan.roughHalf', half);
   put('plan.roughKitchen', kindOf('sink').length);
