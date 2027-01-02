@@ -888,3 +888,12 @@ Read on 2027-01-02.
 - Dehumidifier for the whole home: Carrier, a maker (October 27, 2026) $1,000 to $2,800; ThePricer (July 30, 2026) $1,300 to $2,800; Homewyse (May 2026) $2,774 to $3,285. Mean of the middles 2,325. Bob Vila (2023) not used: it calls the same range installed and unit only. https://www.carrier.com/us/en/residential/hvac-resources/dehumidifiers/cost-whole-house-dehumidifier/ https://www.thepricer.org/whole-house-dehumidifier-cost/ https://www.homewyse.com/services/cost_to_install_whole_house_dehumidifier.html
 - No price could be read for a hidden ducted mini-split.
 - Fresh air, ASHRAE 62.2: 0.03 cfm a square foot and 7.5 for each bedroom and one more; bathroom 50 cfm on demand or 20 always; kitchen 100 on demand. US Department of Energy. https://www.energy.gov/sites/default/files/2014/12/f19/ba_innovations_2014_ASHRAE%2062_2.pdf
+
+## Service lives and upkeep
+
+Read on 2027-01-02.
+
+- Service lives in years: InterNACHI, Standard Estimated Life Expectancy Chart for Homes (changed January 8, 2025): heat pump 10 to 15; conventional water heater 6 to 12, on demand 10; refrigerator 9 to 13; electric range 13 to 15, gas 15 to 17; dishwasher 9; washing machine 5 to 15; dryer 13; range hood 14; smoke detector under 10; paint outside 7 to 10, inside 10 to 15; carpet 8 to 10; laminate 15 to 25; vinyl 25; TPO 7 to 20, EPDM 15 to 25; metal roof 40 to 80. Not in it: heat pump water heater, fresh air unit, bathroom fan. https://www.nachi.org/life-expectancy.htm
+- Service of heating and cooling: Fixr (January 30, 2026) $150 to $350, about $275. https://www.fixr.com/costs/hvac-maintenance
+- Pest prevention by the year: Fixr (January 31, 2025) $471 to $867; the middle, $669. https://www.fixr.com/costs/pest-control
+- No figure could be read for sealing joints again or for cleaning drains.

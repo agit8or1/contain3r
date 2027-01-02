@@ -11,6 +11,7 @@ import { PriceNotes } from './PriceNotes';
 import { JobMoneyPanel } from './JobMoneyPanel';
 import { SystemsPanel } from './SystemsPanel';
 import { UpgradesPanel } from './UpgradesPanel';
+import { LifePanel } from './LifePanel';
 import { ClimatePanel } from './ClimatePanel';
 import { SaveMoney } from './SaveMoney';
 import { CostScopesPanel } from './CostScopesPanel';
@@ -237,6 +238,7 @@ export function AllowancesContent() {
       <SaveMoney />
       <UpgradesPanel />
       <ClimatePanel />
+      <LifePanel />
       <SystemsPanel />
       <CostChoices />
       <PriceNotes />

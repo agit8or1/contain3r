@@ -208,7 +208,18 @@ export interface Placing {
   /** loads the hauler charges for; without it one for every container */
   loads?: number;
 }
+/** upkeep and wear over the years; nothing here is filled in by the program */
+export interface LifeChoices {
+  inflationPct?: number;
+  energyPct?: number;
+  discountPct?: number;
+  /** years a line of the estimate lasts, by its key */
+  lives?: Record<string, number>;
+  /** cents a year */
+  yearly?: { hvac?: number; pests?: number; water?: number; other?: number };
+}
 export interface Costing {
+  life?: LifeChoices;
   /** wanted besides what the home needs; priced apart */
   upgrades?: Partial<Record<UpgradeId, UpgradeChoice>>;
   placing?: Placing;
@@ -256,7 +267,14 @@ const job = jobSchemas(keysOf(COST_SCOPES));
 const alone = <T extends { id: string }>(x: readonly T[]) => new Set(x.map((y) => y.id)).size === x.length;
 /** two chosen quotes never pay for the same part */
 const apart = (x: readonly Bid[]) => { const s = x.filter((b) => b.chosen).flatMap((b) => b.scopes); return new Set(s).size === s.length; };
+const percent = z.optional(z.number().check(z.minimum(0), z.maximum(20)));
+const amount = z.optional(z.int().check(z.minimum(0), z.maximum(100_000_000)));
 export const costingSchema = z.object({
+  life: z.optional(z.object({
+    inflationPct: percent, energyPct: percent, discountPct: percent,
+    lives: z.optional(z.record(z.string().check(z.regex(PRICE_KEY)), z.number().check(z.minimum(1), z.maximum(200)))),
+    yearly: z.optional(z.object({ hvac: amount, pests: amount, water: amount, other: amount })),
+  })),
   upgrades: z.optional(z.partialRecord(keysOf(UPGRADES), z.object({ count: z.optional(z.number().check(z.minimum(0), z.maximum(1_000_000))), cents: z.optional(z.int().check(z.minimum(0), z.maximum(100_000_000))) }))),
   placing: z.optional(z.object({ way: z.optional(keysOf(PLACING_WAYS)), visits: z.optional(z.int().check(z.minimum(1), z.maximum(100))), loads: z.optional(z.int().check(z.minimum(1), z.maximum(500))) })),
   interior: z.optional(keysOf(INTERIOR_METHODS)),

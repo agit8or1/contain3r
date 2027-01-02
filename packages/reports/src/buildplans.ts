@@ -98,6 +98,7 @@ import { elevationSet, sectionCuts, sectionLines } from './elevations.js';
 import { riserPart } from './riser.js';
 import { detailNotice, DETAIL_SCALES, detailSections, wallDetails } from './details.js';
 import { upgradePlan } from './costing/upgrades.js';
+import { LIFE_SOURCE, lifecycle } from './costing/lifecycle.js';
 import { climateWays } from './costing/climate-ways.js';
 import { regionOf } from './costs.js';
 import { heights, postPlaces, supportText } from './checks/heights.js';
@@ -942,6 +943,17 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           rows: wanted.map((l) => [l.label, `${Number(l.quantity.toFixed(1)).toLocaleString('en-US')}${l.unit === 'each' ? '' : ` ${l.unit}`}`, l.eachCents === null ? 'no price' : `$${(l.eachCents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}${l.own ? ', yours' : ''}`, money(l.cents), l.cents === null || l.own ? '—' : `${money(l.lowCents)} to ${money(l.highCents)}`, l.needs]),
         },
       });
+    const life = lifecycle(d, cost);
+    sections.push({
+      heading: 'What the home costs over the years',
+      level: 2,
+      paragraphs: [
+        `Built, used and kept up: ${life.totals.map((t) => `${t.years} years at least ${money(t.cents)}${t.presentCents === null ? '' : ` (${money(t.presentCents)} in today’s value)`}`).join('; ')}. ${life.rates.inflation || life.rates.energy ? `Prices rise by ${life.rates.inflation}% a year and electricity by ${life.rates.energy}%, as entered` : 'At the prices of today; no rise is entered'}${life.rates.discount === null ? '' : `, discounted at ${life.rates.discount}%`}.`,
+        `To lay aside each year for upkeep and what wears out: about ${money(life.reserveCents)}. ${life.yearly.map((y) => `${y.label} ${money(y.cents)}${y.source ? ` (${y.source.title}, ${y.source.date})` : ', as entered'}`).join('; ')}. ${life.energyCents === null ? '' : `Electricity ${money(life.energyCents)} a year${life.energyOpen.length ? ', as far as it is known' : ''}.`}`,
+        `Not counted: ${life.open.join('; ')}. Service lives are the middle of ${LIFE_SOURCE.title} (${LIFE_SOURCE.date}), a guide and no promise. It compares designs with the same things entered, and names none the cheapest to keep.`,
+      ],
+      ...(life.items.length ? { table: { columns: [col('i', 'Wears out', 44), col('y', 'Lasts, years', 16), col('a', 'As in the chart', 34), col('c', 'Anew, today', 18), col('t', 'Times in 30 years', 20)], rows: life.items.map((i): string[] => [i.label, `${i.years}${i.own ? ', yours' : ''}`, i.as, money(i.cents), String(i.times)]) } } : {}),
+    });
     const value = containerValueSection(d, cost);
     if (value) sections.push(value);
     const kinds = containerSupplySection(d);
@@ -1263,12 +1275,12 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         heading: 'Ways to heat and cool this home',
         level: 2,
         paragraphs: [
-          `By published national averages, installed; nothing is sized, because that takes a load calculation.${ways.peak.heatBtuh !== null ? ` Through walls, windows and leaks about ${Math.round(ways.peak.heatBtuh / 100) * 100} Btu/h leave it on the coldest design day${ways.peak.coolBtuh !== null ? ` and ${Math.round(ways.peak.coolBtuh / 100) * 100} enter on the hottest, before sun, people and damp air` : ''}: a size to talk about.` : ''}`,
+          `${cost ? 'By published national averages, installed; nothing' : 'What each costs is in the cost pages, when they are chosen. Nothing'} is sized, because that takes a load calculation.${ways.peak.heatBtuh !== null ? ` Through walls, windows and leaks about ${Math.round(ways.peak.heatBtuh / 100) * 100} Btu/h leave it on the coldest design day${ways.peak.coolBtuh !== null ? ` and ${Math.round(ways.peak.coolBtuh / 100) * 100} enter on the hottest, before sun, people and damp air` : ''}: a size to talk about.` : ''}`,
           ...(ways.indirect.length ? [`Without air of their own as drawn: ${ways.indirect.join(', ')}. That is no fault by itself: it needs a way for the air that somebody decided on, and an open door is none.`] : []),
         ],
         table: {
-          columns: [col('w', 'Way', 20), col('o', 'What', 34), col('p', 'Average', 11), col('r', 'Range', 18), col('g', 'For it', 32), col('b', 'Against it', 40)],
-          rows: ways.ways.map((w) => [w.label, w.what, w.cents ? usd(w.cents.mid) : 'No price', w.cents ? `${usd(w.cents.low)} to ${usd(w.cents.high)}` : '—', w.good, w.bad]),
+          columns: [col('w', 'Way', 20), col('o', 'What', 34), ...(cost ? [col('p', 'Average', 11), col('r', 'Range', 18)] : []), col('g', 'For it', 32), col('b', 'Against it', 40)],
+          rows: ways.ways.map((w) => [w.label, w.what, ...(cost ? [w.cents ? usd(w.cents.mid) : 'No price', w.cents ? `${usd(w.cents.low)} to ${usd(w.cents.high)}` : '—'] : []), w.good, w.bad]),
         },
       });
     const all = energyYear(d);
@@ -1277,7 +1289,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
         heading: 'Electricity in a year',
         level: 2,
         paragraphs: [
-          `${all.open.length ? 'At least' : 'About'} ${Math.round(all.kwh).toLocaleString('en-US')} kWh${all.dollars !== null ? `, $${Math.round(all.dollars).toLocaleString('en-US')} at $${d.energyFigures!.priceKwh} a kWh` : ''}${all.eui !== null ? `, ${all.eui.toFixed(1)} kBtu for each square foot of finished floor` : ''}. Worked out from the figures entered, by degree days: a screening to compare plans with, no simulation, no proof for an energy code, and no ground to call the home efficient.${all.open.length ? ` Not known: ${all.open.join(', ')}.` : ''}`,
+          `${all.open.length ? 'At least' : 'About'} ${Math.round(all.kwh).toLocaleString('en-US')} kWh${cost && all.dollars !== null ? `, $${Math.round(all.dollars).toLocaleString('en-US')} at $${d.energyFigures!.priceKwh} a kWh` : ''}${all.eui !== null ? `, ${all.eui.toFixed(1)} kBtu for each square foot of finished floor` : ''}. Worked out from the figures entered, by degree days: a screening to compare plans with, no simulation, no proof for an energy code, and no ground to call the home efficient.${all.open.length ? ` Not known: ${all.open.join(', ')}.` : ''}`,
           ...(all.freshAirKwh !== null ? [`Fresh air at the rate of ASHRAE 62.2 takes along about ${Math.round(all.freshAirKwh).toLocaleString('en-US')} kWh of heat in a heating season; a unit with heat recovery keeps part of it. It is in none of the lines.`] : []),
         ],
         table: { columns: [col('w', 'What', 34), col('k', 'kWh a year', 18), col('h', 'How, or what is missing', 88)], rows: all.lines.map((l): string[] => [l.label, l.kwh === null ? 'Not known' : Math.round(l.kwh).toLocaleString('en-US'), l.kwh === null ? `Not entered: ${l.missing.join(', ')}` : l.how]) },

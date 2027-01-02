@@ -80,3 +80,4 @@ export { heights, postPlaces, supportClasses, supportText, type Heights } from '
 export { UPGRADE_PRICES, upgradePlan, type UpgradePlan, type UpgradeLine } from './costing/upgrades.js';
 export { regionOf } from './costs.js';
 export { climateWays, type ClimateWays, type ClimateWay } from './costing/climate-ways.js';
+export { LIFE_SOURCE, LIVES, lifecycle, type Lifecycle } from './costing/lifecycle.js';

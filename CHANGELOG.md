@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The cost of the home over 5, 10, 20 and 30 years: upkeep, electricity and what wears out, with your own years, rates and amounts.
 - Electricity of the whole home in a year: heating, cooling, hot water, light, appliances and fans, each open until its figures are entered.
 - Heating and cooling: six ways side by side with their prices and limits; a central heat pump and its ducts now have a price. Fresh air by ASHRAE 62.2, rooms where damp air has no way out, and whether it condenses on the steel, from the figures entered.
 - Electrical: a preliminary load calculation from the ratings entered, as a least value while one is missing, against the service entered.

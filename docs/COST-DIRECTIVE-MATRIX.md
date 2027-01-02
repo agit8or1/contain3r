@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 48 | 36 |
-| verification | 49 | 4 | 32 |
+| testing | 1 | 47 | 37 |
+| verification | 48 | 4 | 33 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 50 | Building shape and compactness | partial | done | done |
 | 51 | Solar orientation and passive design | partial | partial | open |
 | 52 | Solar, battery and backup power | partial | done | partial |
-| 53 | Maintenance and lifecycle costs | partial | partial | open |
+| 53 | Maintenance and lifecycle costs | partial | done | done |
 | 54 | Acoustic design | partial | partial | open |
 | 55 | Fire and life safety screening | partial | partial | open |
 | 56 | Building code engine | partial | partial | open |
@@ -465,10 +465,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 53 Maintenance and lifecycle costs
 
-- There: see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)
-- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
-- Files: none yet
-- Tests: none yet
+- There: 5, 10, 20 and 30 year totals and their value today; service of heating, pest prevention, electricity, water and other yearly amounts; replacement of heating units, water heater, appliances, paint, floors, roof and alarms at the prices of the estimate and the lives of one published chart; rise of prices and of electricity, discount rate, lives and yearly amounts of the owner; what to lay aside a year; what has no figure named; no design is called the cheapest to keep
+- Missing, and remaining limits: prices for sealing joints again, drain cleaning, filters and rust repair (none could be read); taking out what is replaced; two designs side by side over the years
+- Files: `packages/reports/src/costing/lifecycle.ts`, `apps/web/src/ui/LifePanel.tsx`, `packages/model/src/v4/costing.ts`
+- Tests: `packages/reports/test/lifecycle.test.ts`, `tests/e2e/life.spec.ts`
 
 ## 54 Acoustic design
 
