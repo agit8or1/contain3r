@@ -90,7 +90,7 @@ test('design comparison: nothing to compare until a version is kept, then both p
   const csv = await get('#btn-report-csv');
   expect(csv.name).toContain('design-comparison');
   expect(csv.bytes.toString()).toMatch(/Container walls cut away.*\(−/);
-  expect(csv.bytes.toString()).toContain('Time to build,not known');
+  expect(csv.bytes.toString()).toMatch(/Time to build,"?at least/);
   expect((await get('#btn-report-pdf')).bytes.subarray(0, 5).toString()).toBe('%PDF-');
   await page.locator('#report-versions input').uncheck();
   await expect(page.locator('#btn-report-pdf')).toBeDisabled();

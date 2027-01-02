@@ -1017,12 +1017,19 @@
    "title": "Unified 3D coordination and clash detection",
    "line": 2730,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 64 of the R3 checklist: see section 17 of the directive of 2026-12-31 (three-dimensional clash detection)",
-   "missing": "general 3D volume test; studs, crossmembers, roof penetrations, reinforcement envelopes; professional-review and preference classes; clash highlighting, isolation or rerouting in 3D (generic section box only)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "furniture with walls, stairs, open doors and each other in the 3D model; devices and equipment with doors, windows, corner posts, furniture and each other in all three directions; pocket cavities; drains with supports, rails, beams, ducts, stairs and the height of rooms at their slope; ducts, pipes and cables with beams, posts and stairs; room in front of the panel; pipes over each other; each with its nature (intersection, clearance, installation, maintenance, missing, unverified route, required penetration) and a list of what is and is not tested; shown in the plan and in 3D; drains, pipes and cables led around supports and posts",
+   "missing": "studs, cross members, roof penetrations and the steel an engineer designs are not in the design and are named as not tested; ducts are not led around obstacles",
+   "files": [
+    "packages/reports/src/checks/volumes.ts",
+    "packages/reports/src/checks/conflicts.ts",
+    "packages/reports/src/checks/clash-kinds.ts"
+   ],
+   "tests": [
+    "packages/reports/test/volumes.test.ts",
+    "packages/reports/test/readiness.test.ts"
+   ]
   },
   {
    "section": 60,

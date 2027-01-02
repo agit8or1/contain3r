@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 33 | 51 |
-| verification | 34 | 5 | 46 |
+| testing | 1 | 32 | 52 |
+| verification | 33 | 5 | 47 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 56 | Building code engine | partial | done | partial |
 | 57 | Florida-specific design profile | partial | done | done |
 | 58 | Professional engineering workflow | partial | done | done |
-| 59 | Unified 3D coordination and clash detection | partial | partial | open |
+| 59 | Unified 3D coordination and clash detection | partial | done | done |
 | 60 | Penetration schedule | partial | done | done |
 | 61 | Construction sequencing | partial | done | done |
 | 62 | Project dashboard | partial | done | done |
@@ -507,10 +507,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 59 Unified 3D coordination and clash detection
 
-- There: see section 64 of the R3 checklist: see section 17 of the directive of 2026-12-31 (three-dimensional clash detection)
-- Missing, and remaining limits: general 3D volume test; studs, crossmembers, roof penetrations, reinforcement envelopes; professional-review and preference classes; clash highlighting, isolation or rerouting in 3D (generic section box only)
-- Files: none yet
-- Tests: none yet
+- There: furniture with walls, stairs, open doors and each other in the 3D model; devices and equipment with doors, windows, corner posts, furniture and each other in all three directions; pocket cavities; drains with supports, rails, beams, ducts, stairs and the height of rooms at their slope; ducts, pipes and cables with beams, posts and stairs; room in front of the panel; pipes over each other; each with its nature (intersection, clearance, installation, maintenance, missing, unverified route, required penetration) and a list of what is and is not tested; shown in the plan and in 3D; drains, pipes and cables led around supports and posts
+- Missing, and remaining limits: studs, cross members, roof penetrations and the steel an engineer designs are not in the design and are named as not tested; ducts are not led around obstacles
+- Files: `packages/reports/src/checks/volumes.ts`, `packages/reports/src/checks/conflicts.ts`, `packages/reports/src/checks/clash-kinds.ts`
+- Tests: `packages/reports/test/volumes.test.ts`, `packages/reports/test/readiness.test.ts`
 
 ## 60 Penetration schedule
 

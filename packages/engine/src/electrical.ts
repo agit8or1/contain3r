@@ -136,11 +136,15 @@ export function electricalLayout(d: Design): DeviceEntity[] {
     };
     const taken = (p: Pt, min: number) => out.some((e) => e.levelId === L && deviceDef(e.type).mount === 'wall' && Math.hypot(e.cx - p.x, e.cy - p.y) < min);
     const test = placeTest(d, L);
-    /** Beside the middle of a room, where its light is: on whichever side the ceiling of this room still is. */
+    /** what hangs from the ceiling: laid out here, or there already (an alarm is added to lights that stay) */
+    const overhead = () => [...out, ...all].filter((e): e is DeviceEntity => e.kind === 'device' && e.levelId === L && e.type !== 'smokeAlarm' && deviceDef(e.type).mount === 'ceiling');
+    /** Beside the middle of a room, where its light is: on whichever side the ceiling of this room still is, clear of what hangs there. */
     const alarmAt = (room: Room, aside: number): Pt => {
       const c = room.labelAt;
       const on = (p: Pt) => roomOf(here, L, p) === room && !test({ type: 'smokeAlarm', cx: Math.round(p.x), cy: Math.round(p.y), rot: 0, heightMm: DEVICE_DEFS.smokeAlarm.heightMm });
-      return [1, 0.5].flatMap((k) => [[aside, 300], [-aside, 300], [aside, -300], [-aside, -300]].map(([x, y]) => ({ x: c.x + k * x!, y: c.y + k * y! }))).find(on) ?? { x: c.x, y: c.y };
+      const clear = (p: Pt) => overhead().every((e) => { const [w, , deep] = deviceDef(e.type).size; return Math.hypot(e.cx - p.x, e.cy - p.y) > Math.max(w, deep) / 2 + 170; });
+      const spots = [1, 0.5, 1.4, 1.8].flatMap((k) => [[aside, 300], [-aside, 300], [aside, -300], [-aside, -300]].map(([x, y]) => ({ x: c.x + k * x!, y: c.y + k * y! })));
+      return spots.find((p) => on(p) && clear(p)) ?? spots.find(on) ?? { x: c.x, y: c.y };
     };
     /** the nearest place to `t` on a wall where a device can be built, seen and reached */
     const placeOn = (type: DeviceType, w: WallRunPiece, t: number, heightMm: number = DEVICE_DEFS[type].heightMm): number | null => {

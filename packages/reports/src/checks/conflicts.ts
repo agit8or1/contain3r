@@ -8,6 +8,7 @@ import { SUPPORT_CLEAR_MM, circuits, designSnapshot, hvacPlan, plumbingPlan, sup
 import { inText, FURNITURE_DEFS, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, formatLength, resolveDoor, splitAtSteel, systemFor, type Design, type DeviceEntity, type Entity, type FurnitureEntity } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, expand, facing, furnitureRect, hostSpan, inTheWay, intersectionArea, openingHost, openingPlacement, pocketCavity, type Pt, type Rect } from '@contain3r/geometry';
 import { furnitureClashes } from '@contain3r/render3d';
+import { volumeClashes } from './volumes.js';
 
 export const CONFLICT_SEVERITY = { error: 'Error', warning: 'Warning', note: 'For the trades' } as const;
 export type ConflictSeverity = keyof typeof CONFLICT_SEVERITY;
@@ -333,6 +334,19 @@ export function conflicts(d: Design): Conflict[] {
 
   /* devices on two circuits’ worth of one name, or none, are the electrical check’s; here: 240 V equipment sharing a circuit */
   for (const c of cs) if (c.poles === 2 && c.devices.length > 1 && c.name !== 'Unassigned') say({ on: 'E', severity: 'warning', kind: 'Equipment on one circuit', ids: c.devices.map((e) => e.id), levelId: c.devices[0]!.levelId, at: { x: c.devices[0]!.cx, y: c.devices[0]!.cy }, text: `${c.devices.length} pieces of 240 V equipment share the circuit “${c.name}”.`, need: 'The rating plates of the equipment', fix: 'Give each its own circuit.' });
+
+  /* parts with a place and a size in all three directions, in each other */
+  for (const c of volumeClashes(d)) {
+    const [x, y] = [d.entities[c.a.id]!, d.entities[c.b.id]!];
+    const high = `between ${formatLength(Math.round(c.z0), d.units)} and ${formatLength(Math.round(c.z1), d.units)} above the floor`;
+    const base = { ids: [c.a.id, c.b.id], levelId: c.a.levelId, at: c.at, need: 'The place of one of them, and the size of the product chosen.' };
+    // a pocket or barn door has tests of its own for what hangs on its wall
+    if (c.a.kind === 'blades') say({ ...base, on: 'AE', severity: 'warning', kind: 'Fan blades and a part beside them', text: `The blades of the ${name(x)} meet the ${name(y)}${where(c.a.levelId, c.at)}, ${high}.`, fix: 'Move the fan or the other part, or choose a smaller fan.' });
+    else if (c.b.kind === 'opening') say({ ...base, on: 'AE', severity: 'error', kind: 'Device and opening', text: `The ${name(x)} hangs in the ${name(y)}${where(c.a.levelId, c.at)}, ${high}.`, fix: 'Move the device beside or above the opening.' });
+    else if (c.b.kind === 'post') say({ ...base, on: 'AE', severity: 'warning', kind: 'Device and corner post', text: `The ${name(x)} stands in a corner post of the container${where(c.a.levelId, c.at)}: the post is not cut or drilled.`, fix: 'Move the device away from the corner.' });
+    else if (c.b.kind === 'furniture') say({ ...base, on: 'AE', severity: 'warning', kind: 'Device and furniture', text: `The ${name(x)} and the ${name(y)} take the same space${where(c.a.levelId, c.at)}, ${high}.`, fix: 'Move one of them, or choose a lower piece.' });
+    else say({ ...base, on: 'E', severity: 'warning', kind: 'Two devices in one place', text: `The ${name(x)} and the ${name(y)} take the same space${where(c.a.levelId, c.at)}, ${high}.`, fix: 'Move one of them.' });
+  }
 
   const rank: Record<ConflictSeverity, number> = { error: 0, warning: 1, note: 2 };
   return [...byId.values()].sort((a, b) => rank[a.severity] - rank[b.severity] || (storey.get(a.levelId) ?? 0) - (storey.get(b.levelId) ?? 0) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
