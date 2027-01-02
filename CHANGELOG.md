@@ -5,6 +5,9 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- The home in a single 20′ container has a refrigerator, and a full bed one can get into. Before, a king bed filled the room and the refrigerator was missing. Saved designs stay as they are.
+- A floor lower than the height asked for above the flood elevation is said in the check.
+- A one-room guest house is named Studio, and its bed is no longer called a bed standing in the open.
 - Making the build plans says which drawing, picture or section it is at, leaves the page usable in between, and can be stopped. Nothing is saved of plans that were stopped.
 - The server checks that a document stored with a project is what it says it is (PDF, picture, text, Word, Excel), and takes no Office file with macros.
 - Find (Ctrl+K, or File → Find): type a word such as roof, budget or bathroom and go straight to the window, section, room or container.

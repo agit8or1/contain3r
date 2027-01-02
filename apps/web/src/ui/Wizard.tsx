@@ -393,7 +393,7 @@ export function WizardContent() {
         ))}
       </div>
       {tiny && o.length === 20 && (
-        <p className="fine">A 20′ container has room for a shower room or half bath, and no desk.</p>
+        <p className="fine">A 20′ container has room for one full or twin bed beside its kitchen, a shower room or half bath, and no desk.</p>
       )}
       {kinds.bathrooms.slice(0, tiny ? 1 : undefined).every((t) => t === 'half') && (
         <p className="fine" id="wizard-no-shower">

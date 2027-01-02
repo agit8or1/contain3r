@@ -104,9 +104,10 @@ export const conditionFiles = (c: SiteConditions): DocumentFile[] => [...new Map
 /** What the entries say against each other; compared only when both are entered. */
 export function conditionProblems(c: SiteConditions): string[] {
   const n = (id: ConditionId) => (typeof c[id]?.value === 'number' ? (c[id]!.value as number) : null);
-  const [floor, grade, flood] = [n('floorFt'), n('gradeFt'), n('floodFt')];
+  const [floor, grade, flood, above] = [n('floorFt'), n('gradeFt'), n('floodFt'), n('freeboardFt')];
   const out: string[] = [];
   if (floor !== null && grade !== null && floor <= grade) out.push('The finished floor is not above the ground at the house.');
   if (floor !== null && flood !== null && floor < flood) out.push('The finished floor is below the design flood elevation.');
+  else if (floor !== null && flood !== null && above && floor < flood + above) out.push(`The finished floor is ${Math.round((floor - flood) * 100) / 100} ft above the design flood elevation; ${above} ft are asked for.`);
   return out;
 }

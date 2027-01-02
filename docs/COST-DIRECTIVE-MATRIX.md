@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 21 | 63 |
-| verification | 22 | 5 | 58 |
+| testing | 1 | 20 | 64 |
+| verification | 21 | 5 | 59 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 79 | Automated testing | partial | partial | open |
 | 80 | Required cost regression tests | done | done | done |
 | 81 | Reference design acceptance test | partial | done | done |
-| 82 | Additional sample projects | partial | partial | open |
+| 82 | Additional sample projects | partial | done | done |
 | 83 | Documentation and GitHub | partial | partial | open |
 | 84 | Implementation order | partial | partial | open |
 | 85 | Final acceptance criteria | partial | partial | open |
@@ -668,10 +668,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 82 Additional sample projects
 
-- There: see section 2 of the R3 checklist: see section 36 of the directive of 2026-12-31 (regression fixtures)
-- Missing, and remaining limits: of the R3 list still to go through: water-heater fuel, HVAC coverage, kitchen triangle and theater rows; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture
-- Files: none yet
-- Tests: none yet
+- There: all nineteen projects are made, go through the fifteen steps of the template gate and through thirty-one other functions (reports, estimate, schedule, energy, steel, value ideas, comparison) without a stop or a value left out; the narrow, sloped, flood, low-budget and Florida projects show what makes them so; what stays open is named project by project
+- Missing, and remaining limits: the hybrid home is a container home compared with a framed shell: framed parts are not drawn as rooms of their own; the garage is a room called so, without a garage door or a slab; the wizard draws the accessible home with the usual plan and says what does not fit; not offered as samples in the program
+- Files: `packages/reports/test/nineteen-projects.ts`, `packages/reports/test/nineteen-functions.ts`, `packages/model/src/v4/wizard-buildings.ts`, `packages/geometry/src/buildings.ts`
+- Tests: `packages/reports/test/nineteen-projects-1.test.ts`, `packages/reports/test/nineteen-projects-2.test.ts`, `packages/reports/test/nineteen-projects-3.test.ts`
 
 ## 83 Documentation and GitHub
 

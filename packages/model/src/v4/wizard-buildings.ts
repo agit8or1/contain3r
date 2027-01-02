@@ -8,7 +8,7 @@ import { FURNITURE_DEFS } from './catalog.js';
 import { SampleBuilder } from './samples.js';
 import type { SpecId } from './specs.js';
 import type { Entity } from './types.js';
-import { BATHROOM_TYPES, BEDROOM_TYPES, SAUNA_DOOR, endRoom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
+import { BATHROOM_TYPES, SAUNA_DOOR, endRoom, roomName, type BathroomType, type BedroomType, type RoomSpec } from './wizard-rooms.js';
 
 export const DESIGN_TYPES = {
   home: { label: 'Family home', about: 'One home with the rooms chosen below.' },
@@ -37,13 +37,14 @@ export interface SmallInput {
 }
 
 const bathOf = (i: SmallInput): BathroomType => (i.kind === 'office' ? 'half' : i.short && i.bath !== 'half' ? 'shower' : i.bath);
-const bedOf = (i: SmallInput): BedroomType => (i.short && i.bed === 'queenDesk' ? 'queen' : i.bed);
+/** 20′ long: beside a kitchen with a fridge stands a full bed at most, and one twin where two were wished for; the list of rooms says so */
+const shortBed = (i: SmallInput) => (i.bed === 'twin' || i.bed === 'twoTwins' ? ({ type: 'bedTwin', name: 'twin' } as const) : ({ type: 'bedFull', name: 'full' } as const));
 
 export function smallRooms(i: SmallInput): string[] {
   if (i.kind === 'workshop') return ['Workshop'];
   const bath = BATHROOM_TYPES[bathOf(i)].name;
   if (i.kind === 'office') return ['Office', bath];
-  return i.short ? ['Kitchen', `Bed (${BEDROOM_TYPES[bedOf(i)].name})`, bath] : ['Kitchen', 'Sitting corner', roomName({ type: bedOf(i) }), bath];
+  return i.short ? ['Kitchen', `Bed (${shortBed(i).name})`, bath] : ['Kitchen', 'Sitting corner', roomName({ type: i.bed }), bath];
 }
 
 /** Move the door of the cross wall just drawn to a fraction of the container's width from its north side. */
@@ -80,7 +81,8 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   }
 
   const bath = bathOf(i);
-  const bathLen = i.short ? 1960 : BATH_LEN[bath];
+  // 20′ long: as short as its fixtures allow, so that a fridge, a range and a full bed stand in the room
+  const bathLen = i.short ? 1780 : BATH_LEN[bath];
   const main = bathLen + WALL_T; // where the main room starts, from the west end
   endRoom(b, box, r.minX + bathLen + WALL_T / 2, 'W', { type: bath });
   shiftDoor(b, bath === 'sauna' ? SAUNA_DOOR : 0.47, 813); // between the vanity and the fridge
@@ -104,16 +106,13 @@ export function smallBuilding(i: SmallInput, name: string, now: Date): { b: Samp
   }
 
   if (i.short) {
-    const bed = bedOf(i);
-    b.kitchen(box, main + 50, 'S', ['sink', 'stove']);
-    b.opening(box, 'E', 0, 'window');
-    if (bed === 'twoTwins') {
-      b.furn(box, 'bedTwin', 90, [GAP], GAP);
-      b.furn(box, 'bedTwin', 90, [GAP], [GAP]);
-    } else b.furn(box, bed === 'king' ? 'bedKing' : bed === 'twin' ? 'bedTwin' : 'bedQueen', 90, [GAP], [GAP]);
+    b.kitchen(box, main + 20, 'S', ['fridge', 'sink', 'stove']);
+    // the bed across the end wall, its side free; the window between it and the door
+    b.furn(box, shortBed(i).type, 0, [GAP], GAP);
+    b.opening(box, 'N', Math.round(r.minX + main + 1800), 'window');
     return { b, doorX };
   }
-  const bedroom: RoomSpec = { type: bedOf(i) };
+  const bedroom: RoomSpec = { type: i.bed };
   endRoom(b, box, r.maxX - BED_LEN - WALL_T / 2, 'E', bedroom);
   shiftDoor(b, 0.4); // clear of the loveseat
   b.opening(box, 'E', 0, 'window');

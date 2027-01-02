@@ -4,7 +4,7 @@
  * through walls, stairs or door leaves, and rooms that make no sense. Pure; drawn geometry only.
  */
 import { isBedroomUse, OPENING_DEFS, isSiteItem, containerDims, doorOperation, levelElevationsMm, openingFrame, type Design, type Entity, type FurnitureEntity, type OpeningEntity } from '@contain3r/model/v4';
-import { containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
+import { buildingsOf, containerRect, detectRooms, detectSpaces, entityRect, openingHost, openingPlacement, type Room } from '@contain3r/geometry';
 import { roomMix, roomOf } from '@contain3r/engine';
 import { DEFAULT_WALK, buildCollisionWorld, findStart, startPlaces, onBox, type Collider, type CollisionWorld } from './walk.js';
 
@@ -482,9 +482,11 @@ export function homeProblems(d: Design): HomeProblem[] {
   for (const r of toilets) if (!has(r, /^vanity/)) say(`toilet without a basin`, r);
   for (const r of rooms) if (has(r, 'stove') || has(r, 'fridge')) for (const t of ['stove', 'fridge', 'sink']) if (!has(r, t)) say(`kitchen without ${t}`, r);
   const mix = new Map(rooms.map((r) => [r, roomMix(inside.get(r)!, r.areaMm2)]));
-  // a small home of one room is a studio: its bed belongs there
-  const studio = beds.length === 1 && beds[0]!.areaMm2 <= 15e6;
-  for (const r of beds) if (mix.get(r)!.openBeds && !isBedroomUse(r.tag.use) && r.tag.use !== 'multi' && !studio) say(`bed standing in the open`, r);
+  // a small building of one room is a studio: its bed belongs there, whatever else stands on the lot
+  const building = buildingsOf(d);
+  const on = (r: Room) => building.get(r.containerIds[0]!);
+  const studio = (r: Room) => r.areaMm2 <= 15e6 && !beds.some((o) => o !== r && on(o) === on(r));
+  for (const r of beds) if (mix.get(r)!.openBeds && !isBedroomUse(r.tag.use) && r.tag.use !== 'multi' && !studio(r)) say(`bed standing in the open`, r);
   for (const r of rooms) if (mix.get(r)!.openToilet) say(`toilet without a room of its own`, r);
   // people who sleep apart: a room for each bedroom, and each bed that stands in the open
   const sleepers = beds.reduce((n, r) => n + (mix.get(r)!.openBeds ? inside.get(r)!.filter((e) => BED.test(e.type)).length : 1), 0);

@@ -36,15 +36,20 @@ export function wizardPart(part: number) {
         expect(r.issues).toEqual([]);
         expect(r.ok).toBe(true);
         const furn = es.flatMap((e) => (e.kind === 'furniture' ? [e.type] : []));
-        const beds = furn.filter((t) => t === 'bedKing' || t === 'bedQueen' || t === 'bedTwin').length;
+        const beds = furn.filter((t) => t === 'bedKing' || t === 'bedQueen' || t === 'bedTwin' || t === 'bedFull').length;
         const kinds = wizardRoomTypes(o);
         const n = (t: string) => furn.filter((x) => x === t).length;
         // a second home doubles the rooms; a guest house adds a queen bed and a shower room, an office a half bath
         const homes = o.type === 'duplex' ? 2 : 1;
         const tiny = o.type === 'tiny';
         const guest = o.type === 'guest' ? 1 : 0;
-        expect(beds).toBe(homes * (o.bedrooms + kinds.bedrooms.filter((t) => t === 'twoTwins').length) + guest);
-        expect(n('bedKing')).toBe(homes * kinds.bedrooms.filter((t) => t === 'king').length);
+        // one room in a 20′ container: a single bed, a full one or a twin, whatever was wished for (and with a fridge)
+        const one = tiny && o.length === 20;
+        const small = one ? kinds.bedrooms[0]! : null;
+        expect(beds).toBe(one ? 1 : homes * (o.bedrooms + kinds.bedrooms.filter((t) => t === 'twoTwins').length) + guest);
+        expect(n('bedKing')).toBe(one ? 0 : homes * kinds.bedrooms.filter((t) => t === 'king').length);
+        expect(n('bedFull')).toBe(small ? Number(small !== 'twin' && small !== 'twoTwins') : guest && o.length === 20 ? 1 : 0);
+        if (one) expect(n('fridge')).toBe(1);
         expect(n('toilet')).toBe(homes * o.bathrooms + guest + (o.type === 'office' ? 1 : 0));
         // the plan with its water in the middle has a walk-in shower in the main bathroom, and a tub that was asked for in the next one
         const drawn = (x: typeof d) => Object.values(x.entities).map((e) => (e.kind === 'furniture' ? `${e.type}${e.cx},${e.cy}` : '')).join();

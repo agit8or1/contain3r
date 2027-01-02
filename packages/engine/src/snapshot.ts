@@ -34,6 +34,7 @@ import { inText,
   type WallEntity,
 } from '@contain3r/model/v4';
 import {
+  buildingsOf,
   ASSUMED_BUILD,
   containerRect,
   detectRooms,
@@ -606,7 +607,7 @@ function measure(d: Design): Snapshot {
       conditioned: !members.some((id) => uncon.has(id)),
     };
   });
-  nameRooms(rooms, levelName, d.levels.length > 1);
+  nameRooms(rooms, levelName, d.levels.length > 1, buildingsOf(d));
 
   /* openings */
   const wallById = new Map(walls.map((w) => [w.id, w]));
@@ -825,7 +826,7 @@ export function floorClasses(r: Pick<SnapRoom, 'use' | 'usableMm2' | 'floor'>): 
 /** Names for rooms nobody named: “Primary bedroom”, “Bathroom 2”. A person's own names are kept as they are. */
 const worksIn = (fs: readonly { type: string }[]): boolean => fs.some((x) => /^desk/.test(x.type)) && !fs.some((x) => /^(sofa|sectional|tv|theater)/.test(x.type));
 
-function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, floors: boolean) {
+function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, floors: boolean, building: ReadonlyMap<string, number>) {
   // what a person chose from the list comes before what the furniture says
   for (const sort of Object.keys(ROOM_SORTS) as RoomSort[]) {
     const mine = rooms.filter((r) => !r.name && r.room.tag.sort === sort);
@@ -837,9 +838,10 @@ function nameRooms(rooms: SnapRoom[], levelName: ReadonlyMap<string, string>, fl
   // a room with desks and no television or sofa is where people work, when they have another room to live in
   const study = rooms.filter((r) => !r.name && r.use === 'living' && worksIn(r.furniture) && rooms.some((o) => o !== r && (o.use === 'great' || o.use === 'living') && !worksIn(o.furniture)));
   study.forEach((r, i) => (r.name = study.length > 1 ? `${ROOM_SORTS.study.label} ${i + 1}` : ROOM_SORTS.study.label));
-  // the only room people live in, with their bed in it: a studio
+  // the only room people live in in its building, with their bed in it: a studio
   const lived = rooms.filter((r) => HABITABLE.has(r.use) || r.use === 'unassigned');
-  if (lived.length === 1 && !lived[0]!.name && lived[0]!.use === 'great' && roomMix(lived[0]!.furniture, lived[0]!.rawMm2).openBeds) lived[0]!.name = 'Studio';
+  const on = (r: SnapRoom) => building.get(r.room.containerIds[0]!);
+  for (const r of lived) if (!r.name && r.use === 'great' && !lived.some((o) => o !== r && on(o) === on(r)) && roomMix(r.furniture, r.rawMm2).openBeds) r.name = 'Studio';
   // a toilet and no place to wash oneself: a half bathroom (a room with neither says too little)
   const half = rooms.filter((r) => !r.name && r.use === 'bathroom' && r.furniture.some((f) => /^toilet/i.test(f.type)) && !r.furniture.some((f) => /^(bathtub|shower|tubFreestanding)/i.test(f.type)));
   half.forEach((r, i) => (r.name = half.length > 1 ? `Half bathroom ${i + 1}` : 'Half bathroom'));

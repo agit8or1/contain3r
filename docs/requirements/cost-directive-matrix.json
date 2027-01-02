@@ -1452,12 +1452,21 @@
    "title": "Additional sample projects",
    "line": 3710,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 2 of the R3 checklist: see section 36 of the directive of 2026-12-31 (regression fixtures)",
-   "missing": "of the R3 list still to go through: water-heater fuel, HVAC coverage, kitchen triangle and theater rows; named end-to-end fixtures for no-drill, conventional attachment, hot-humid, cold, accessible, restricted budget, missing site data and impossible requirements (only separate feature tests); one matrix running every listed function on every fixture",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "all nineteen projects are made, go through the fifteen steps of the template gate and through thirty-one other functions (reports, estimate, schedule, energy, steel, value ideas, comparison) without a stop or a value left out; the narrow, sloped, flood, low-budget and Florida projects show what makes them so; what stays open is named project by project",
+   "missing": "the hybrid home is a container home compared with a framed shell: framed parts are not drawn as rooms of their own; the garage is a room called so, without a garage door or a slab; the wizard draws the accessible home with the usual plan and says what does not fit; not offered as samples in the program",
+   "files": [
+    "packages/reports/test/nineteen-projects.ts",
+    "packages/reports/test/nineteen-functions.ts",
+    "packages/model/src/v4/wizard-buildings.ts",
+    "packages/geometry/src/buildings.ts"
+   ],
+   "tests": [
+    "packages/reports/test/nineteen-projects-1.test.ts",
+    "packages/reports/test/nineteen-projects-2.test.ts",
+    "packages/reports/test/nineteen-projects-3.test.ts"
+   ]
   },
   {
    "section": 83,
