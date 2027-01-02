@@ -455,6 +455,9 @@ export const sideOf = (axis: 'x' | 'y', low: boolean): PlanSide => (axis === 'y'
 /** the corner on the left of someone outside looking at that side */
 const LEFT: Readonly<Record<PlanSide, string>> = { north: 'north-east', south: 'south-west', east: 'south-east', west: 'north-west' };
 
+/** C2 before C10; one for all, because localeCompare with options makes a new one for every two names */
+const byNumber = new Intl.Collator('en', { numeric: true });
+
 const snaps = new WeakMap<Design, Snapshot>();
 export function designSnapshot(d: Design): Snapshot {
   const hit = snaps.get(d);
@@ -663,7 +666,7 @@ function measure(d: Design): Snapshot {
   const rank = (id: string) => [order.get(d.entities[id]!.levelId) ?? 0, d.entities[id]!.kind === 'join' ? 0 : 1, oMark.get(id) ?? ''] as const;
   const physical = cuts.filter((c) => d.entities[c.ownerId] && c.pieces.some((p) => p.rect.to - p.rect.from > 1 && p.rect.h1 - p.rect.h0 > 1)).sort((a, b) => {
     const [p, q] = [rank(a.ownerId), rank(b.ownerId)];
-    return p[0] - q[0] || p[1] - q[1] || p[2].localeCompare(q[2], 'en', { numeric: true });
+    return p[0] - q[0] || p[1] - q[1] || byNumber.compare(p[2], q[2]);
   });
   const sMark = numbered(physical.map((c) => c.ownerId), 'S');
   const wallOf = (key: string) => {
@@ -719,7 +722,7 @@ function measure(d: Design): Snapshot {
     }
     if (w.lo + w.len > at + 1) remaining.push({ from: at - w.lo, to: w.len });
     return { containerId: w.c.id, containerMark: w.c.mark, side: w.side, lengthMm: w.len, cutMm: cut, removedPct: (cut / w.len) * 100, remaining };
-  }).sort((a, b) => a.containerMark.localeCompare(b.containerMark, 'en', { numeric: true }) || a.side.localeCompare(b.side));
+  }).sort((a, b) => byNumber.compare(a.containerMark, b.containerMark) || a.side.localeCompare(b.side));
 
   /* areas */
   const courtyards: Snapshot['courtyards'] = [];

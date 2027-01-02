@@ -1200,12 +1200,17 @@ function formulaVars(src: string): string[] {
   return v;
 }
 
-function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subject, facts: Facts, params: Record<string, EffectiveParam>, revision: number): QuantityRecord | null {
+/** What the formulas of an assembly can use for one subject: what is measured, then the parameters. */
+function variablesOf(facts: Facts, params: Record<string, EffectiveParam>): Record<string, number> {
   const vars: Record<string, number> = {};
+  for (const k in facts.values) vars[k] = facts.values[k]!.value;
+  for (const k in params) if (params[k]!.value !== null) vars[k] = params[k]!.value!;
+  return vars;
+}
+
+function evaluateLine(a: Assembly, slot: string, line: AssemblyLine, sub: Subject, facts: Facts, params: Record<string, EffectiveParam>, vars: Readonly<Record<string, number>>, revision: number): QuantityRecord | null {
   const missing: string[] = [];
   const entered: string[] = [];
-  for (const [k, v] of Object.entries(facts.values)) vars[k] = v.value;
-  for (const [k, v] of Object.entries(params)) if (v.value !== null) vars[k] = v.value;
   const need = (src: string | undefined) => {
     if (!src) return true;
     let ok = true;
@@ -1356,8 +1361,9 @@ export class TakeoffV2Engine {
           }
           let params = paramCache.get(r.assembly);
           if (!params) paramCache.set(r.assembly, (params = effectiveParams(r.assembly, overrides)));
+          const vars = variablesOf(facts, params);
           for (const line of r.assembly.lines) {
-            const x = evaluateLine(r.assembly, r.slot, line, s, facts, params, revision);
+            const x = evaluateLine(r.assembly, r.slot, line, s, facts, params, vars, revision);
             if (!x) continue;
             const old = prior.get(x.id);
             recs.push(old && sameRecord(old, x) ? old : x);
