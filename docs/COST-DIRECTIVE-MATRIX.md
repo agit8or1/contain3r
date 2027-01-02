@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 25 | 59 |
-| verification | 26 | 5 | 54 |
+| testing | 1 | 24 | 60 |
+| verification | 25 | 5 | 55 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 64 | Interactive cost explorer | partial | done | done |
 | 65 | Bid and quote management | partial | done | done |
 | 66 | Actual versus estimated costs | done | done | done |
-| 67 | Professional 2D drawings | partial | partial | open |
+| 67 | Professional 2D drawings | partial | done | done |
 | 68 | 3D visualization | partial | done | done |
 | 69 | PDF report redesign | partial | done | done |
 | 70 | Report consistency and terminology | partial | done | done |
@@ -563,10 +563,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 67 Professional 2D drawings
 
-- There: see section 66 of the R3 checklist: see section 20 of the directive of 2026-12-31 (architectural drawing quality)
-- Missing, and remaining limits: revision table; cross-referenced detail callouts not confirmed; own details for kitchens, bathrooms, laundry, utility, thresholds, roof edge, door and window heads/sills
-- Files: none yet
-- Tests: none yet
+- There: site plan of the lot, floor plans with furniture, dimensioned plans, containers with their marks, steel as it came and what is taken out, container elevations with every cut, foundation, roof, elevations, sections, wall and edge details, kitchens, bathrooms and laundries enlarged with each wall from inside, electrical, ceilings with lights, plumbing with risers, heating and cooling, services through steel, cutting diagrams, schedules; standard scales, ANSI, ARCH and ISO sheets, whole floors drawn again in parts when too small; lettering is tested not to overlap, and the finished PDF is read back for scale, overlap, size of lettering and sheet numbers
+- Missing, and remaining limits: plans of insulation and waterproofing (both are tables, details and 3D layers); a revision table on the sheets
+- Files: `packages/reports/src/roomsheets.ts`, `packages/reports/src/buildplans.ts`, `packages/render2d/src/drawing.ts`
+- Tests: `packages/reports/test/roomsheets.test.ts`, `tests/e2e/extra-plans.spec.ts`, `tests/e2e/pictures.spec.ts`
 
 ## 68 3D visualization
 

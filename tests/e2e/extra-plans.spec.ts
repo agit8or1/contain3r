@@ -20,7 +20,7 @@ test('ceiling plans and dimensioned plans are in the PDF when ticked, and the lo
   await expect(page.locator('#build-plans-profile')).toHaveValue('full');
   // the plans, and what is asked for besides them
   await page.selectOption('#build-plans-profile', 'owner');
-  for (const id of ['ceilings', 'dimensions']) await page.check(`#build-plans-${id}`);
+  for (const id of ['ceilings', 'dimensions', 'wetrooms']) await page.check(`#build-plans-${id}`);
   await expect(page.locator('#build-plans-profile')).toHaveValue('custom');
   await page.locator('#build-plans-parts').scrollIntoViewIfNeeded();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/extra-plans.png` });
@@ -30,7 +30,7 @@ test('ceiling plans and dimensioned plans are in the PDF when ticked, and the lo
   const bytes = readFileSync((await (await got).path())!);
   if (process.env.SHOTS) writeFileSync(`${process.env.SHOTS}/extra-plans.pdf`, bytes);
   const words = (await readPdf(new Uint8Array(bytes))).pages.flatMap((p) => p.words.map((w) => w.text));
-  for (const no of ['A-101', 'AD-101', 'RC-101']) expect(words, no).toContain(no);
+  for (const no of ['A-101', 'AD-101', 'RC-101', 'A-701']) expect(words, no).toContain(no);
   await expect(page.locator('#pdf-look')).toHaveAttribute('data-wrong', '0', { timeout: 60_000 });
 });
 

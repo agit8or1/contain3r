@@ -1173,12 +1173,20 @@
    "title": "Professional 2D drawings",
    "line": 3054,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 66 of the R3 checklist: see section 20 of the directive of 2026-12-31 (architectural drawing quality)",
-   "missing": "revision table; cross-referenced detail callouts not confirmed; own details for kitchens, bathrooms, laundry, utility, thresholds, roof edge, door and window heads/sills",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "site plan of the lot, floor plans with furniture, dimensioned plans, containers with their marks, steel as it came and what is taken out, container elevations with every cut, foundation, roof, elevations, sections, wall and edge details, kitchens, bathrooms and laundries enlarged with each wall from inside, electrical, ceilings with lights, plumbing with risers, heating and cooling, services through steel, cutting diagrams, schedules; standard scales, ANSI, ARCH and ISO sheets, whole floors drawn again in parts when too small; lettering is tested not to overlap, and the finished PDF is read back for scale, overlap, size of lettering and sheet numbers",
+   "missing": "plans of insulation and waterproofing (both are tables, details and 3D layers); a revision table on the sheets",
+   "files": [
+    "packages/reports/src/roomsheets.ts",
+    "packages/reports/src/buildplans.ts",
+    "packages/render2d/src/drawing.ts"
+   ],
+   "tests": [
+    "packages/reports/test/roomsheets.test.ts",
+    "tests/e2e/extra-plans.spec.ts",
+    "tests/e2e/pictures.spec.ts"
+   ]
   },
   {
    "section": 68,

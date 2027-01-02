@@ -124,6 +124,7 @@ import { laborOf } from './costing/labor.js';
 import { jobMoney } from './costing/job.js';
 import { roomCosts } from './costing/rooms.js';
 import { briefSections } from './brief.js';
+import { ROOM_SHEET_NOTE, insideWalls, wallPart, wallWords, wetRooms } from './roomsheets.js';
 import { standingFaults, standingSection, standings } from './checks/standing.js';
 import { bathroomsText } from './checks/counts.js';
 import { roofAreaSection, shapeSection } from './shape.js';
@@ -155,6 +156,7 @@ export const EXTRA_PLAN_PARTS = {
   dimensions: 'Dimensioned plans: the clear sizes of the rooms',
   ceilings: 'Ceiling plans with lights and switches',
   details: 'Wall, floor edge and ceiling details',
+  wetrooms: 'Kitchens, bathrooms and laundries, enlarged',
 } as const;
 export type BuildPlanPart = keyof typeof BUILD_PLAN_PARTS | keyof typeof EXTRA_PLAN_PARTS;
 /** Sets for one reader each. The summary, what is still open and the corrections made are in every one of them. */
@@ -162,12 +164,12 @@ export const BUILD_PLAN_PROFILES: Readonly<Record<string, { label: string; parts
   full: { label: 'Full technical package', parts: Object.keys(BUILD_PLAN_PARTS) as BuildPlanPart[] },
   owner: { label: 'Homeowner summary', parts: ['views', 'plans', 'brief'] },
   money: { label: 'Budget and cost estimate', parts: ['costs'] },
-  concept: { label: 'Architectural package', parts: ['views', 'plans', 'roof', 'elevations', 'schedules'] },
+  concept: { label: 'Architectural package', parts: ['views', 'plans', 'roof', 'elevations', 'schedules', 'wetrooms'] },
   budget: { label: 'Contractor bidding', parts: ['costs', 'plans', 'elevations', 'electrical', 'plumbing', 'hvac', 'schedules', 'cuts', 'materials'] },
   engineering: { label: 'Engineering coordination', parts: ['plans', 'foundation', 'roof', 'elevations', 'containers', 'framing', 'electrical', 'plumbing', 'hvac', 'systems', 'steps'] },
   structure: { label: 'Structural review', parts: ['plans', 'foundation', 'roof', 'elevations', 'containers', 'framing', 'systems', 'steps'] },
   power: { label: 'Electrical package', parts: ['plans', 'electrical', 'ceilings'] },
-  water: { label: 'Plumbing package', parts: ['plans', 'foundation', 'plumbing'] },
+  water: { label: 'Plumbing package', parts: ['plans', 'foundation', 'plumbing', 'wetrooms'] },
   air: { label: 'Heating, cooling and ventilation package', parts: ['plans', 'hvac', 'ceilings'] },
   purchasing: { label: 'Material purchasing', parts: ['schedules', 'cuts', 'materials'] },
 };
@@ -1150,6 +1152,7 @@ function plansOf(i: BuildPlansInput): BuildPlans {
   if (parts.has('dimensions')) dimensions();
   if (parts.has('electrical')) electrical();
   if (parts.has('ceilings')) ceilings();
+  if (parts.has('wetrooms')) enlargedRooms();
   if (parts.has('details') && containers.length) {
     const defs = wallDetails(d, len);
     const [head, ...rest] = detailSections(d, defs, EXTRA_PLAN_PARTS.details, (id) => levelName.get(id) ?? '', (id) => cNo.get(id) ?? wNo.get(id) ?? '');
@@ -1579,6 +1582,29 @@ function plansOf(i: BuildPlansInput): BuildPlans {
       pageBreak: true,
       paragraphs: ['The lines inside the rooms are clear sizes between finished walls. The insulation, linings and finishes of this design decide them: measure again on site before anything is ordered or cut. A room that is not a rectangle has a line for each of its widths and depths. The places of inside walls are in the table of wall framing, those of doors and windows in their schedules.'],
       figures: floors('dimensions', 'AD', levels.filter((l) => rooms.some((r) => r.levelId === l.id)), 'Dimensioned plan', (l) => ({ clear: 4, furniture: 'none', labels: names, overlay: (P: (x: number, y: number) => Pt) => rooms.flatMap((r, n) => (r.levelId === l.id ? spanLines(roomSpans(r.finished!.rects), P, len, LETTERS, names[n]!, stairs) : [])) }), { enlarged: 'Enlarged dimensioned plan' }),
+    });
+  }
+  function enlargedRooms() {
+    const rooms = wetRooms(snap, d);
+    if (!rooms.length) return;
+    const all = rooms.map((w) => ({ w, walls: insideWalls(d, w) }));
+    const floorsOf = (id: string): Part => {
+      const { w } = all.find((x) => x.w.room.key === id)!;
+      const r = { minX: w.rect.minX - 250, minY: w.rect.minY - 250, maxX: w.rect.maxX + 250, maxY: w.rect.maxY + 250 };
+      return { id, draw: (k, L) => planSheet(d, w.room.levelId, { ...plan, letters: L, ratio: whole(k), bare: true, openingDims: false, extents: r, part: { rect: r, matches: [] }, labels: [], outside: (_P: unknown, b: Rect): Prim[] => [text((b.minX + b.maxX) / 2, b.maxY + 4 * L, `${w.label}, plan`, 2.4, 'middle', true)] }).prims };
+    };
+    const title = new Map(all.flatMap(({ w, walls }) => [[w.room.key, `${w.label}, plan`] as const, ...walls.map((x) => [x.id, x.title] as const)]));
+    const drawn = all.flatMap(({ w, walls }) => [floorsOf(w.room.key), ...walls.map((x) => wallPart(d, x))]);
+    const sheet = compose({ parts: drawn, scales: SCALES.filter((s) => s.ratio >= 16), readable: d.units === 'metric' ? 25 : 24, number: (n) => `A-${701 + n}`, title: (ids) => { const names = [...new Set(ids.map((id) => title.get(id)!.split(/, (?:plan|looking)/)[0]!))]; return names.length > 2 ? 'Enlarged rooms and their walls' : `Enlarged: ${listed(names)}`; } });
+    sections.push({
+      heading: EXTRA_PLAN_PARTS.wetrooms,
+      pageBreak: true,
+      paragraphs: [ROOM_SHEET_NOTE],
+      figures: figuresOf('wetroom', sheet),
+      table: {
+        columns: [col('r', 'Room', 34), col('v', 'Seen', 16), col('p', 'At this wall, from left to right', 60), col('h', 'Ceiling', 16), col('s', 'Sheet', 12)],
+        rows: all.flatMap(({ w, walls }) => walls.map((x) => [w.label, x.title.split(', ').at(-1)!, wallWords(x), len(x.ceilingMm), `A-${701 + (sheet.on.get(x.id) ?? 0)}`])),
+      },
     });
   }
   function ceilings() {
