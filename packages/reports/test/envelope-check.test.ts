@@ -1,7 +1,7 @@
 /** Causes, warm shell, wet places and layer prices (cost directive, sections 46 to 48). */
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_DESIGNS, sampleDesign, type Design } from '@contain3r/model/v4';
+import { SAMPLE_DESIGNS, parseDesignFile, sampleDesign, serializeDesignV4, type Design } from '@contain3r/model/v4';
 import { assemblySchedule, boundaryText, computeTakeoffV2, envelopeCauses, insulationSurvey, thermalBoundary, wetPlaces } from '@contain3r/engine';
 import { constructionReport, layerCosts, planCost, withConstruction } from '../src/index.js';
 
@@ -66,6 +66,8 @@ describe('a home that is made new', () => {
     for (const k of ['A', 'B'] as const) {
       const d = make('piers', k);
       expect(thermalBoundary(d)!.closed, k).toBe(true);
+      const back = parseDesignFile(serializeDesignV4(d)) as { ok: true; design: Design };
+      expect(back.design.insulation, 'saved and opened again').toEqual(d.insulation);
       const bare = { ...d, insulation: { ...d.insulation!, surfaces: { ...d.insulation!.surfaces, floor: null } } };
       expect(insulationSurvey(d).finishedMm2).toBe(insulationSurvey(bare).finishedMm2);
       expect(insulationSurvey(d).containers.map((c) => c.finished)).toEqual(insulationSurvey(bare).containers.map((c) => c.finished));
@@ -110,7 +112,7 @@ describe('what a layer costs', () => {
 it('all of it is in the construction report, every row as wide as its table', () => {
   const d = home();
   const r = constructionReport({ project: { name: 'P', revision: 1 } as never, at: new Date(0), doc: d, takeoff: computeTakeoffV2(d), prices: null }, { prices: false, sections: ['insulation', 'waterproofing'] });
-  for (const h of ['Why a layer is not settled, cause by cause', 'Does the insulation go round the whole home?', 'Places where water and rust start']) {
+  for (const h of ['Why a layer is not settled, cause by cause', 'Insulation all round the home', 'Places where water and rust start']) {
     const s = r.sections.find((x) => x.heading.endsWith(h))!;
     expect(s, h).toBeTruthy();
     for (const row of s.table!.rows) expect(row.length).toBe(s.table!.columns.length);

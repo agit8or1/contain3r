@@ -26,7 +26,7 @@ export interface PlaceProfile {
   text: string;
   rows: ProfileRow[];
 }
-const plain = (d: Design) => String(d.conditions?.location?.value ?? '').replace(/,?\s*(USA?|United States)\.?\s*$/i, '').replace(/\s+\d{5}(-\d{4})?\s*$/, '').trim();
+const plain = (d: Design) => String(d.conditions?.location?.value ?? '').replace(/\([^)]*\)/g, '').trim().replace(/,?\s*(USA?|United States)\.?\s*$/i, '').replace(/\s+\d{5}(-\d{4})?\s*$/, '').trim();
 /** Florida only when it is entered: “…, FL” or “…, Florida” */
 export const inFlorida = (d: Design): boolean => /(^|[\s,])(FL|Florida)$/i.test(plain(d));
 

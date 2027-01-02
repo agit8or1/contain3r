@@ -397,7 +397,7 @@ export function constructionReport(input: ConstructionInput, opts: ConstructionO
       });
     const shellAll = thermalBoundary(doc);
     if (shellAll)
-      sub('Does the insulation go round the whole home?', {
+      sub('Insulation all round the home', {
         paragraphs: [boundaryText(shellAll)],
         table: {
           columns: [col('s', 'Outside surface', 30), col('a', 'Area', 14), col('i', 'Insulated', 14), col('r', 'Nominal', 14), col('o', 'Open', 50)],

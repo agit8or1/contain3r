@@ -308,10 +308,10 @@ export function presetDesign(main: 'A' | 'B'): InsulationDesign {
   };
 }
 
-/** The same design with the exposed floor insulated from below, which takes nothing from the height of the rooms. Only where no floor is chosen yet. */
+/** The same design with the exposed floor insulated from below, which takes nothing from the height of the rooms. Only where no floor is chosen yet. Without a preset name: a file with one that an older version does not know loses its insulation there. */
 export function withFloorInsulated(d: InsulationDesign): InsulationDesign {
   if (d.surfaces.floor || d.systems.floor) return d;
-  return { ...d, systems: { ...d.systems, floor: { id: 'floor', name: PRESET_LABELS['under-floor'], preset: 'under-floor', layers: presetLayers('under-floor') } }, surfaces: { ...d.surfaces, floor: 'floor' } };
+  return { ...d, systems: { ...d.systems, floor: { id: 'floor', name: PRESET_LABELS['under-floor'], layers: presetLayers('under-floor') } }, surfaces: { ...d.surfaces, floor: 'floor' } };
 }
 
 /** the system a container uses for a surface class (its own choice, else the project's) */

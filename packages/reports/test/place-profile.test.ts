@@ -17,7 +17,7 @@ describe('who decides at this place', () => {
     expect(placeProfile(at('Austin, Texas'), '2027-06-01').text).toContain('Texas');
   });
   it('keeps Jacksonville apart from the rest of Florida', () => {
-    for (const x of ['Jacksonville, FL', 'Jacksonville, Duval County, Florida 32202, USA']) expect(placeProfile(at(x), '2027-06-01').duval, x).toBe(true);
+    for (const x of ['Jacksonville, FL', 'Jacksonville, Duval County, Florida (example)', 'Jacksonville, Duval County, Florida 32202, USA']) expect(placeProfile(at(x), '2027-06-01').duval, x).toBe(true);
     for (const x of ['Tampa, FL', 'Miami, Florida', 'Jacksonville Beach, FL']) {
       const p = placeProfile(at(x), '2027-06-01');
       expect(p).toMatchObject({ place: 'florida', duval: false });
