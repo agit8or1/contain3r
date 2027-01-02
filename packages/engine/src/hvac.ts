@@ -9,7 +9,7 @@
  */
 import { SERVICE_MM, heaterZone, zoneTest } from './service.js';
 import { DEVICE_DEFS, FURNITURE_DEFS, withinReach, OPENING_DEFS, OUTDOOR_DEFS, deviceDef, levelHeightsMm, type ContainerEntity, type Design, type DeviceEntity, type DeviceType, type FurnitureEntity, type OutdoorEntity, type Rotation } from '@contain3r/model/v4';
-import { containerRect, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
+import { containerRect, cornerPosts, detectRooms, detectSpaces, entityRect, facing, furnitureRect, nearestRun, openingHost, openingPlacement, runPoint, runsClearOfPockets, type Pt, type Rect, type Room, type WallRunPiece } from '@contain3r/geometry';
 import { placeName, roomKind, roomOf } from './electrical.js';
 import { atService, outdoorsMm, pipeRoute } from './pipe-route.js';
 import { plumbingPlan } from './plumbing.js';
@@ -234,6 +234,7 @@ export function hvacLayout(d: Design): DeviceEntity[] {
       .flatMap(({ L, here, furniture, rects, runs, kinds }, n) => {
         const near = [...there, ...out].filter((e) => e.levelId === L && deviceDef(e.type).mount === 'wall');
         const free = zoneTest(d, L);
+        const posts = Object.values(d.entities).flatMap((c) => (c.kind === 'container' && c.levelId === L ? cornerPosts(containerRect(c)) : []));
         return runs.flatMap((run) => {
           const f = facing(run.rot);
           const spots: { p: Pt; rot: Rotation; levelId: string; score: number }[] = [];
@@ -247,9 +248,9 @@ export function hvacLayout(d: Design): DeviceEntity[] {
             const under = furniture.filter((x) => meets(rects.get(x.id)!, box));
             // its underside is at waist height: nothing taller below it, and not in a shower or over a stove
             if (under.some((x) => FURNITURE_DEFS[x.type].heightMm > 1000 || /^(shower|bathtub|tub|sauna|stove|bed)/.test(x.type))) continue;
-            // someone has to stand in front of it to service it
+            // someone has to stand in front of it to service it; over a corner post it hangs only where nothing else is left
             const far = roomOf(here, L, { x: p.x + f.x * SERVICE_MM, y: p.y + f.y * SERVICE_MM }) === room && free(heaterZone(p, run.rot));
-            spots.push({ p, rot: run.rot, levelId: L, score: (room.tag.use === 'utility' || room.tag.use === 'storage' ? 0 : RANK[kind]) * 1000 + n * 500 + (under.length ? 200 : 0) + (far ? 0 : 2500) });
+            spots.push({ p, rot: run.rot, levelId: L, score: (room.tag.use === 'utility' || room.tag.use === 'storage' ? 0 : RANK[kind]) * 1000 + n * 500 + (under.length ? 200 : 0) + (far ? 0 : 2500) + (posts.some((q) => meets(q, box)) ? 5000 : 0) });
           }
           return spots;
         });

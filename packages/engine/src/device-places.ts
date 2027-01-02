@@ -64,7 +64,9 @@ export function placeTest(d: Pick<Design, 'entities'>, levelId: string): PlaceTe
     }
     // on the outside of a container: a light, an outlet, or the panel of a home without a clear wall inside
     const on = (r: Rect) => [r.minX, r.maxX].some((x) => face.x && Math.abs(x - e.cx) < 150 && e.cy - half >= r.minY && e.cy + half <= r.maxY) || [r.minY, r.maxY].some((y) => face.y && Math.abs(y - e.cy) < 150 && e.cx - half >= r.minX && e.cx + half <= r.maxX);
-    return !boxes.some((r) => containsPt(r, front)) && boxes.some(on) ? null : { fault: 'surface', by: null };
+    // all of its width: another container beside it may begin within it
+    const fronts = [-half, 0, half].map((t) => ({ x: front.x + face.y * t, y: front.y + face.x * t }));
+    return !boxes.some((r) => fronts.some((p) => containsPt(r, p))) && boxes.some(on) ? null : { fault: 'surface', by: null };
   };
 }
 

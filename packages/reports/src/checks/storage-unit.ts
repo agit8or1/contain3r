@@ -3,6 +3,8 @@
  * door through both walls or set apart from it. Only places are drawn: the opening, the foundation and the floor under
  * a heavy safe are for an engineer. The secure room is no storm shelter and has no rating against burglary or fire.
  */
+import { hvacLayout } from '@contain3r/engine';
+import { volumeClashes } from './volumes.js';
 import { inText, CONTAINER_SPECS, FURNITURE_DEFS, OPENING_DEFS, deviceDef, furnitureFront, type ContainerEntity, type Design, type DeviceEntity, type FurnitureEntity, type FurnitureType, type OpeningEntity, type Rotation, type SpecId } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, facing, furnitureRect, intersectionArea, type Rect } from '@contain3r/geometry';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
@@ -119,7 +121,7 @@ function clearMm(e: DeviceEntity): number {
 const stays = (e: DeviceEntity, units: boolean) => !!e.locked || !(['outlet', 'switch'].includes(deviceDef(e.type).group) || (units && e.type === 'miniSplit'));
 
 /** What may move on the wall of the home where the door comes slides along it, just clear of the door. Says what moved. */
-function plateAside(d: Design, s: Site, levelId: string, units: boolean): { next: Design; moved: string } {
+function plateAside(d: Design, f: Facts, s: Site, levelId: string, units: boolean, withDoor: (d: Design) => Design): { next: Design; moved: string } {
   const flat = s.side === 'N' || s.side === 'S';
   const edge = { N: s.r.minY, S: s.r.maxY, W: s.r.minX, E: s.r.maxX }[s.side];
   const entities = { ...d.entities };
@@ -131,7 +133,22 @@ function plateAside(d: Design, s: Site, levelId: string, units: boolean): { next
     const along = flat ? e.cx : e.cy;
     // the nearer side of the door, unless something stands before the wall there
     const near = along < s.at ? -1 : 1;
-    const [to = Math.round(s.at + near * half)] = [near, -near]
+    const room = f.rooms.find((r) => r.devices.includes(e));
+    const stillIn = (q: DeviceEntity) => !room || room.room.rects.some((r) => containsPt(r, { x: q.cx + facing(q.rot).x * 150, y: q.cy + facing(q.rot).y * 150 }));
+    // a unit is wide and hangs high: along the wall to where it meets no cabinet, post or window
+    const at = (t: number): Design => ({ ...d, entities: { ...d.entities, [e.id]: flat ? { ...e, cx: t } : { ...e, cy: t } } });
+    const wide = e.type === 'miniSplit' ? [0, 150, 300, 450, 600, 900, 1200, 1500].flatMap((m) => [near, -near].map((k) => Math.round(s.at + k * (half + m)))).find((t) => stillIn(at(t).entities[e.id] as DeviceEntity) && !volumeClashes(at(t)).some((c) => c.a.id === e.id || c.b.id === e.id)) : undefined;
+    // no such place on this wall: where the layout of heating and cooling puts a unit for this room, with the new door there
+    if (e.type === 'miniSplit' && wide === undefined) {
+      const bare = Object.fromEntries(Object.entries(entities).filter(([k]) => k !== e.id));
+      const other = hvacLayout(withDoor({ ...d, entities: bare })).find((q) => q.type === 'miniSplit' && q.levelId === levelId && stillIn(q) && !volumeClashes({ ...d, entities: { ...d.entities, [e.id]: { ...e, cx: q.cx, cy: q.cy, rot: q.rot } } }).some((c) => c.a.id === e.id || c.b.id === e.id));
+      if (other) {
+        entities[e.id] = { ...e, cx: other.cx, cy: other.cy, rot: other.rot };
+        unitsMoved++;
+        continue;
+      }
+    }
+    const [to = Math.round(s.at + near * half)] = wide !== undefined ? [wide] : [near, -near]
       .map((k) => Math.round(s.at + k * half))
       .filter((t) => !stands.some((q) => intersectionArea(q, flat ? { minX: t - 150, maxX: t + 150, minY: edge - 400, maxY: edge + 400 } : { minX: edge - 400, maxX: edge + 400, minY: t - 150, maxY: t + 150 }) > HIT_MM2));
     entities[e.id] = flat ? { ...e, cx: to } : { ...e, cy: to };
@@ -337,7 +354,7 @@ export function* placingStorage(d: Design, wish: StorageWish, first = false): Ge
       for (const s of joinedSites(f, wish, held, units).slice(0, TRIES)) {
         if (done.has(s.room.room.key)) continue;
         yield `a place beside ${s.room.name}`;
-        const aside = plateAside(d, s.site, s.like.levelId, units);
+        const aside = plateAside(d, f, s.site, s.like.levelId, units, (x) => built(x, wish, s.spec, s.like, s.site, id));
         if (!look(built(aside.next, wish, s.spec, s.like, s.site, id), `${what}, joined on the ${NAMES[BACK[s.site.side]]} side, reached from ${s.room.name}${aside.moved}`)) continue;
         done.add(s.room.room.key);
         if (first) break;

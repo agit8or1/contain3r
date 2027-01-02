@@ -8,17 +8,19 @@ A, B and E are in the list of samples. C is B with the cheaper parts that the pr
 
 ## In order, by the figures
 
-The place of each plan among the others in every goal, and the mean of those, each goal counted the same. Measured are: steel (walls cut away, longest opening, allowance for beams); cost (all that has a price); services (conflicts between trades, pipe, cable); living in it (rooms to live in, halls, advice about living in it, what will not work). A difference under 2 % counts as none. What matters more to you may turn the order round: look at the goals, not only at the place.
+The place of each plan among the others in every goal, and the mean of those, each goal counted the same. Measured are: steel (walls cut away, longest opening, allowance for beams); cost (all that has a price); upkeep and energy (upkeep, operating); services (conflicts between trades, pipe, cable); living in it (rooms to live in, halls, advice about living in it, what will not work). A difference under 2 % counts as none. What matters more to you may turn the order round: look at the goals, not only at the place.
 
 The ranges of the estimates overlap: which of these plans costs least is not certain.
 
-| Place | Plan | Steel | Cost | Services | Living in it | Ahead of all others in | Behind all others in |
-|---|---|---|---|---|---|---|---|
-| 1 | A: corrected original | 2.3 | 1.0 | 1.0 | 1.5 | advice about living in it: 0 | nothing |
-| 2 | B: less steel removed | 1.0 | 1.0 | 1.7 | 2.3 | nothing | nothing |
-| 3 | E: most for living in | 2.3 | 1.0 | 1.0 | 2.0 | nothing | nothing |
-| 4 | C: lowest estimate | 1.0 | 1.0 | 1.7 | 2.8 | nothing | nothing |
-| 5 | R3, first drawing | 2.3 | 1.0 | 2.3 | 2.0 | rooms to live in: 1,816.5 sq ft; halls and ways through rooms: 243.3 sq ft | conflicts found between trades: 3; advice about living in it: 6 |
+A plan whose sum leaves out work that another plan has a price for is not placed before it for its cost.
+
+| Place | Plan | Steel | Cost | Upkeep and energy | Services | Living in it | Ahead of all others in | Behind all others in |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A: corrected original | 2.3 | 1.0 | 1.0 | 1.0 | 1.5 | advice about living in it: 0 | nothing |
+| 2 | B: less steel removed | 1.0 | 1.0 | 1.0 | 1.7 | 2.3 | nothing | nothing |
+| 3 | E: most for living in | 2.3 | 1.0 | 1.0 | 1.0 | 2.0 | nothing | nothing |
+| 4 | C: lowest estimate | 1.0 | 1.0 | 1.0 | 1.7 | 2.8 | nothing | nothing |
+| 5 | R3, first drawing | 2.3 | 1.0 | 1.0 | 2.3 | 2.0 | rooms to live in: 1,816.5 sq ft; halls and ways through rooms: 243.3 sq ft | conflicts found between trades: 3; advice about living in it: 6 |
 
 ## Size
 
@@ -35,6 +37,8 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Inside the insulated shell | 2,377.3 sq ft | 2,377.1 sq ft (−0.3 sq ft) | 2,371 sq ft (−6.4 sq ft) | 2,371 sq ft (−6.4 sq ft) | 2,377.1 sq ft (−0.3 sq ft) |
 | With heating and cooling in the room | 2,084.3 sq ft | 2,077.8 sq ft (−6.4 sq ft) | 2,101.8 sq ft (+17.6 sq ft) | 2,101.8 sq ft (+17.6 sq ft) | 2,077.8 sq ft (−6.4 sq ft) |
 | Halls and ways through rooms | 243.3 sq ft | 350.1 sq ft (+106.8 sq ft) | 383.8 sq ft (+140.5 sq ft) | 383.8 sq ft (+140.5 sq ft) | 357.8 sq ft (+114.5 sq ft) |
+| Of the finished floor | 10 % | 15 % (+4 %) | 16 % (+6 %) | 16 % (+6 %) | 15 % (+5 %) |
+| Outer walls, all around every floor | 223'-11 7/8" | 223'-11 7/8" | 223'-11 7/8" | 223'-11 7/8" | 223'-11 7/8" |
 | Decks, patios and courtyards | 1,151.6 sq ft | 1,151.6 sq ft | 1,151.6 sq ft | 1,151.6 sq ft | 1,151.6 sq ft |
 
 ## Rooms
@@ -69,7 +73,7 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Conflicts found between trades | 3 | 2 (−1) | 2 (−1) | 2 (−1) | 2 (−1) |
 | Heating and cooling units indoors | 7 | 7 | 7 | 7 | 7 |
 | Pipe, as drawn | 436 ft | 435 ft (−0 ft) | 435 ft (−0 ft) | 435 ft (−0 ft) | 435 ft (−0 ft) |
-| Cable, as drawn | 3,700 ft | 3,757 ft (+57 ft) | 3,788 ft (+89 ft) | 3,788 ft (+89 ft) | 3,683 ft (−17 ft) |
+| Cable, as drawn | 3,702 ft | 3,759 ft (+57 ft) | 3,790 ft (+89 ft) | 3,790 ft (+89 ft) | 3,685 ft (−17 ft) |
 
 ## Estimated cost
 
@@ -85,8 +89,11 @@ Measured against “R3, first drawing”: the difference stands behind each figu
 | Complete budget | not known while work has no price | not known while work has no price | not known while work has no price | not known while work has no price | not known while work has no price |
 | Materials and labor apart | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them | not known: the published prices do not part them |
 | Heating and cooling in a year | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy | not known: 5 figures not entered under Energy |
-| Time to build | not known: no working hours are on record for all of it | not known: no working hours are on record for all of it | not known: no working hours are on record for all of it | not known: no working hours are on record for all of it | not known: no working hours are on record for all of it |
-| Upkeep in a year | not known: it depends on the products chosen | not known: it depends on the products chosen | not known: it depends on the products chosen | not known: it depends on the products chosen | not known: it depends on the products chosen |
+| Time to build | at least 12 weeks; 30 of 34 tasks have no time | at least 12 weeks; 30 of 34 tasks have no time | at least 12 weeks; 30 of 34 tasks have no time | at least 12 weeks; 30 of 34 tasks have no time | at least 12 weeks; 30 of 34 tasks have no time |
+| Hours of work that are known | 583, and none for 47 kinds of work | 583, and none for 47 kinds of work | 589, and none for 47 kinds of work | 604, and none for 46 kinds of work | 580, and none for 47 kinds of work |
+| To lay aside for upkeep and wear in a year | $4,723 | $4,725 (+$2) | $4,773 (+$50) | $4,775 (+$52) | $4,724 (+$0) |
+| What it costs over 30 years | at least $608,242, without energy: its use is not entered | at least $607,715, without energy: its use is not entered | at least $611,430, without energy: its use is not entered | at least $603,181, without energy: its use is not entered | at least $609,359, without energy: its use is not entered |
+| Within the budget | no budget is entered | no budget is entered | no budget is entered | no budget is entered | no budget is entered |
 
 ## What is open
 

@@ -34,6 +34,12 @@ describe('parts in each other', () => {
   it('a unit in the corner meets the post, two units in one place meet, a plate behind a cabinet does not', () => {
     expect(kinds(make(device('miniSplit', 5900, 1200)))).toEqual(['device|post']);
     expect(kinds(make(device('miniSplit', 0, 1100), { ...device('miniSplit', 300, 1100), id: 'two' }))).toEqual(['device|device']);
+    expect(kinds(make(device('connection240', 0, 1100), { id: 'f', kind: 'furniture', type: 'waterHeater', cx: 0, cy: 800 }))).toEqual([]);
     expect(kinds(make(device('outlet', 0, 1100), { id: 'f', kind: 'furniture', type: 'sofa', cx: 0, cy: 800 }))).toEqual([]);
+  });
+  it('the blades of a fan turn in a circle: beside them counts, the corner of their square does not', () => {
+    const fan = device('ceilingFan', 0, 0);
+    expect(kinds(make(fan, device('smokeAlarm', 500, 0)))).toEqual(['blades|device']);
+    expect(kinds(make(fan, device('smokeAlarm', 560, 560)))).toEqual([]);
   });
 });

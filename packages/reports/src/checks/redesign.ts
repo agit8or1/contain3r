@@ -385,12 +385,13 @@ export function* redesigning(d: Design, keys: readonly string[], o: CorrectionOp
   function* larger(room: RoomFacts): Generator<string, void> {
     const affects = ['One more container: its foundation, steel work, insulation, transport and crane. An engineer designs the opening between the two.', 'It has no window or door of its own yet: add them where you want light and a way out.'];
     for (const m of containersBeside(d, f, room)) {
+      const said = m.moved ? [m.moved, ...affects] : affects;
       yield `${names} with another container`;
       const g = designFacts(m.next);
       const r = g.rooms.find((q) => room.furniture.some((e) => q.furniture.some((w) => w.id === e.id)));
       if (!r) continue;
       made++;
-      work([...(m.clear ? [{ next: m.next, label: m.label, score: 0, asks: true, once: m.id, affects: [...affects, ...space(g, [])] }] : []), ...together(m.next, g, [r], `${m.label}, then ${names}: `, { asks: true, affects, once: m.id })], 7);
+      work([...(m.clear ? [{ next: m.next, label: m.label, score: 0, asks: true, once: m.id, affects: [...said, ...space(g, [])] }] : []), ...together(m.next, g, [r], `${m.label}, then ${names}: `, { asks: true, affects: said, once: m.id })], 7);
     }
   }
   if (o.grow) {

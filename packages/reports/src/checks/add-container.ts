@@ -4,8 +4,9 @@
  * side of one of its containers, with an opening through both walls. Only places are made here: whether one works is
  * for the checks of the whole home to say, and an engineer designs the opening and the foundation.
  */
-import { CONTAINER_SPECS, type ContainerEntity, type Design, type JoinEntity, type SpecId } from '@contain3r/model/v4';
+import { CONTAINER_SPECS, deviceDef, inText, type ContainerEntity, type Design, type JoinEntity, type SpecId } from '@contain3r/model/v4';
 import { containerRect, containsPt, entityRect, furnitureRect, intersectionArea, openingHost, openingPlacement, sharedFace, type Rect } from '@contain3r/geometry';
+import { placeTest } from '@contain3r/engine';
 import { designFacts, type Facts, type RoomFacts } from './facts.js';
 
 export interface AddedContainer {
@@ -14,6 +15,8 @@ export interface AddedContainer {
   label: string;
   /** nothing stands before the opening: the room works as it is */
   clear: boolean;
+  /** what had to move out of its way, in words */
+  moved?: string;
 }
 /** width of the opening, the widest first: planning values for walking and sight, not structural ones */
 const OPEN_MM = [2438, 1829] as const;
@@ -41,6 +44,27 @@ export function keepTags(d: Design, f: Facts, next: Design): Design {
     spaces[now.room.key] = tag;
   }
   return { ...next, spaces };
+}
+
+/** Lights and outlets on the outside wall that the new container would be built over go along the wall to the nearest place beside it. */
+function lightsAside(d: Design, id: string): { next: Design; moved?: string } {
+  const box = d.entities[id];
+  if (box?.kind !== 'container') return { next: d };
+  const r = containerRect(box);
+  const test = placeTest(d, box.levelId);
+  const entities = { ...d.entities };
+  const moved: string[] = [];
+  for (const e of Object.values(d.entities)) {
+    if (e.kind !== 'device' || e.locked || e.levelId !== box.levelId || (e.type !== 'lightOutdoor' && e.type !== 'outletOutdoor')) continue;
+    const [half, flat] = [deviceDef(e.type).size[0] / 2 + 50, e.rot === 0 || e.rot === 180];
+    const over = (x: number, y: number) => x + (flat ? half : 60) > r.minX && x - (flat ? half : 60) < r.maxX && y + (flat ? 60 : half) > r.minY && y - (flat ? 60 : half) < r.maxY;
+    if (!over(e.cx, e.cy)) continue;
+    const at = Array.from({ length: 80 }, (_, n) => (n % 2 ? -1 : 1) * 50 * (Math.floor(n / 2) + 1)).map((t) => ({ ...e, cx: e.cx + (flat ? t : 0), cy: e.cy + (flat ? 0 : t) })).find((q) => !over(q.cx, q.cy) && !test(q));
+    if (!at) continue;
+    entities[e.id] = at;
+    moved.push(inText(deviceDef(e.type).label));
+  }
+  return moved.length ? { next: { ...d, entities }, moved: `Moved along the outside wall, beside the new container: ${moved.join(', ')}.` } : { next: d };
 }
 
 /** Places for one more container beside a room on the lowest floor, one for each long side, and a shorter one there that leaves everything in its place when the longer one does not. */
@@ -109,7 +133,7 @@ export function containersBeside(d: Design, f: Facts, room: RoomFacts): AddedCon
       // where the longer one needs the room arranged anew, a shorter one may leave everything where it is
       const other = first.clear ? null : find(true);
       const side = lying ? (low ? 'north' : 'south') : low ? 'west' : 'east';
-      for (const got of [first, ...(other ? [other] : [])]) out.push({ id: got.id, clear: got.clear, next: keepTags(d, f, got.next), label: `Another container, ${got.ft} ft, on ${SIDES[side]} of ${room.name}` });
+      for (const got of [first, ...(other ? [other] : [])]) { const beside = lightsAside(got.next, got.id); out.push({ id: got.id, clear: got.clear, ...(beside.moved ? { moved: beside.moved } : {}), next: keepTags(d, f, beside.next), label: `Another container, ${got.ft} ft, on ${SIDES[side]} of ${room.name}` }); }
     }
   }
   return out;

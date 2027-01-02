@@ -102,7 +102,9 @@ describe('section 80', () => {
     const plan = (name: string, design: Design): PlanToCompare => ({ name, design, findings: [] });
     const dear = withC({ scopes: { roofing: { say: 'sum', cents: 90_000_000 } } });
     const costPlace = (xs: PlanToCompare[]) => { const t = rankingSection(xs)!.table!; const at = t.columns.findIndex((c) => c.label === 'Cost'); return Object.fromEntries(t.rows.map((r) => [r[1], r[at]])); };
-    const before = costPlace([plan('A', d), plan('B', dear)]);
+    // without any price for its roof, A would not count as the cheaper one
+    expect(costPlace([plan('A', d), plan('B', dear)])).toEqual({ A: '1.0', B: '1.0' });
+    const before = costPlace([plan('A', withC({ scopes: { roofing: { say: 'sum', cents: 1_000_000 } } })), plan('B', dear)]);
     const after = costPlace([plan('A', withC({ scopes: { roofing: { say: 'sum', cents: 190_000_000 } } })), plan('B', dear)]);
     expect(Number(before.A)).toBeLessThan(Number(before.B));
     expect(Number(after.A)).toBeGreaterThan(Number(after.B));

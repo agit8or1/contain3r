@@ -7,6 +7,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ### Added
 - Files for other programs: the plans at true size as DXF for CAD, and the 3D model as GLB or OBJ. Each says what it does not carry.
 - Devices and equipment are compared in all three directions with doors, windows, corner posts, furniture and each other. An alarm is no longer placed over a light or under the blades of a fan.
+- A wall-hung water heater is placed clear of the corner posts. When a container is added to a home, outdoor lights and indoor units that are in its way move to a clear place, not into a post or a cabinet.
 - Plans found by Optimize Design can be put in order again by what matters, at once and with the reasons. Plans side by side also show time, hours, upkeep, cost over the years, budget, outer walls and the share of halls. A plan is no longer placed first for a sum that leaves work out.
 - Where the money goes, in the file menu: a plan colored by cost for each square foot, the cost of any room, container, wall, door or fixture line by line, the estimate by room, container, trade, part and stage, and choices counted at once (containers, finish, who does the work, floor, upgrades, price of electricity).
 - Where services pass the steel: one drawing for all trades, and for each place the hole, sleeve, water, air, rust and fire protection, state, and who said so. Holes smaller than their pipe, services that do not share a hole, and places that moved since are named.

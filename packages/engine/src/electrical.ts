@@ -144,7 +144,13 @@ export function electricalLayout(d: Design): DeviceEntity[] {
       const on = (p: Pt) => roomOf(here, L, p) === room && !test({ type: 'smokeAlarm', cx: Math.round(p.x), cy: Math.round(p.y), rot: 0, heightMm: DEVICE_DEFS.smokeAlarm.heightMm });
       const clear = (p: Pt) => overhead().every((e) => { const [w, , deep] = deviceDef(e.type).size; return Math.hypot(e.cx - p.x, e.cy - p.y) > Math.max(w, deep) / 2 + 170; });
       const spots = [1, 0.5, 1.4, 1.8].flatMap((k) => [[aside, 300], [-aside, 300], [aside, -300], [-aside, -300]].map(([x, y]) => ({ x: c.x + k * x!, y: c.y + k * y! })));
-      return spots.find((p) => on(p) && clear(p)) ?? spots.find(on) ?? { x: c.x, y: c.y };
+      const good = spots.find((p) => on(p) && clear(p));
+      if (good) return good;
+      // a small room under a wide fan: anywhere on its ceiling, off the walls, as near as it gets
+      const b = room.bounds;
+      const all300: Pt[] = [];
+      for (let x = b.minX + 300; x <= b.maxX - 300; x += 100) for (let y = b.minY + 300; y <= b.maxY - 300; y += 100) all300.push({ x, y });
+      return all300.sort((p, q) => dist(p, c) - dist(q, c)).find((p) => on(p) && clear(p)) ?? spots.find(on) ?? { x: c.x, y: c.y };
     };
     /** the nearest place to `t` on a wall where a device can be built, seen and reached */
     const placeOn = (type: DeviceType, w: WallRunPiece, t: number, heightMm: number = DEVICE_DEFS[type].heightMm): number | null => {
