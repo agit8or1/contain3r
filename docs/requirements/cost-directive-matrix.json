@@ -937,12 +937,20 @@
    "title": "Fire and life safety screening",
    "line": 2549,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 60 of the R3 checklist: see section 60 of the directive of 2026-12-31 (fire and life safety)",
-   "missing": "measured exit travel and discharge to the street; closed-door scenarios; garage separation; batteries; fuel-equipment clearances; emergency-vehicle access; fire-rated separation",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "seventeen subjects with look first, information missing, nothing stands out or not in the design: escape openings, exit doors, ways out with length and rooms passed, way to the bedrooms, smoke and CO alarms, safety glass, stairs, handrails, guards, garage, machines, fuel, cover of foam, hidden spaces, lot line, what is built on; a drawn size is never taken for a clear opening; limits with sources in the code check; places selected on the plan",
+   "missing": "ways out with a door locked or a room on fire; distances of fuel equipment (they are in the data of the maker); fire rating of walls near a lot line",
+   "files": [
+    "packages/reports/src/checks/fire-screen.ts",
+    "packages/reports/src/checks/code.ts",
+    "apps/web/src/ui/DesignCheckContent.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/fire-screen.test.ts",
+    "packages/reports/test/checks.test.ts",
+    "tests/e2e/design-check.spec.ts"
+   ]
   },
   {
    "section": 56,

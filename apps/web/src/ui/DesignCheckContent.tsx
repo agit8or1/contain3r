@@ -41,7 +41,7 @@ import {
   type HealthAreaId,
   type Finding,
   type FindingCategory,
-  type WalkingRoutes, type WiringSketch,
+  type WalkingRoutes, type FireItem, WiringSketch,
   DELIVERY_STATES,
   type DeliveryRow,
   type FindingSeverity,
@@ -85,6 +85,8 @@ export interface DesignCheckActions {
   routes(): Promise<Omit<WalkingRoutes, 'overlay'>>;
   /** draw the circuits as they could run over the ceiling, and list them */
   wiring(): Promise<Omit<WiringSketch, 'overlay'>>;
+  /** fire and life safety, subject by subject */
+  fire(): Promise<FireItem[]>;
   deliveries(step: (what: string) => void, stopped: () => boolean): Promise<DeliveryRow[] | null>;
   /** try a corrected design; what stands in the way, or null */
   preview(base: Design, next: Design, label: string, records: readonly CorrectionRecord[]): Promise<string | null>;
@@ -136,12 +138,15 @@ interface Session {
   /** the ways that are drawn, and the design they were worked out for */
   routes: ({ doc: Design } & Omit<WalkingRoutes, 'overlay'>) | null;
   wiring: ({ doc: Design } & Omit<WiringSketch, 'overlay'>) | null;
+  fire: { doc: Design; items: FireItem[] } | null;
   deliveries: { doc: Design; rows: DeliveryRow[] } | null;
   building?: { doc: Design; rows: FeasibilityRow[] } | null;
   /** asked for from another dialog */
   request: 'check' | 'all' | null;
 }
-let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, wiring: null, deliveries: null, request: null };
+const FIRE_ORDER: readonly FireItem['state'][] = ['look', 'open', 'seen', 'none'];
+const FIRE_LABELS: Readonly<Record<FireItem['state'], string>> = { look: 'Look at this first', open: 'Information missing', seen: 'Nothing stands out', none: 'Not in the design' };
+let session: Session = { check: null, busy: null, said: null, trying: null, all: {}, selected: new Set(), reasons: {}, open: new Set(), filter: 'all', place: '', resolved: { of: '', list: [] }, part: null, group: 'system', prefer: 'balanced', margin: null, area: null, routes: null, wiring: null, fire: null, deliveries: null, request: null };
 const listeners = new Set<() => void>();
 /** kept while the page is open: the panel closes and opens without losing its list */
 const set = (p: Partial<Session>) => {
@@ -434,6 +439,9 @@ export function DesignCheckContent(a: DesignCheckActions) {
         </button>
         <button className="btn small" id="btn-wiring" disabled={busy || !!trying} title="Each circuit from the panel to its devices, as it could run over the ceiling" onClick={() => void run('Sketching the wiring…', async () => { const doc = ed.store.doc; const found = await a.wiring(); set({ wiring: { doc, ...found }, routes: null }); reveal('check-wiring'); })}>
           Show wiring
+        </button>
+        <button className="btn small" id="btn-fire" disabled={busy || !!trying} title="Ways out, alarms, glass, stairs, guards and what else matters in a fire" onClick={() => void run('Looking at fire safety…', async () => { const doc = ed.store.doc; const items = await a.fire(); set({ fire: { doc, items } }); reveal('check-fire'); })}>
+          Look at fire safety
         </button>
         <button className="btn small" id="btn-deliveries" disabled={busy || !!trying} title="Whether large furniture and equipment can be carried to where it stands, and out again" onClick={deliver}>
           Check deliveries
@@ -788,6 +796,22 @@ export function DesignCheckContent(a: DesignCheckActions) {
               </details>
             );
           })}
+        </details>
+      )}
+      {v.fire && v.fire.doc === doc && !trying && (
+        <details className="find-group" id="check-fire" open>
+          <summary>
+            <b>Fire and life safety</b> <span className="fine">{v.fire.items.filter((x) => x.state === 'look').length} to look at first</span>
+          </summary>
+          <ul className="checks">
+            {[...v.fire.items].sort((x, y) => FIRE_ORDER.indexOf(x.state) - FIRE_ORDER.indexOf(y.state)).map((x) => (
+              <li key={x.id} data-fire={x.id} data-state={x.state}>
+                <b>{x.subject}:</b> {FIRE_LABELS[x.state]}. {x.found.join(' ')} {x.missing.length > 0 && <span className="fine">Not known: {x.missing.join('; ')}.</span>}
+                {x.ids.length > 0 && <button className="btn small" onClick={() => ed.store.setSelection(x.ids)}>Select</button>}
+              </li>
+            ))}
+          </ul>
+          <p className="fine">“Nothing stands out” is no pass: this is no code check and no approval.</p>
         </details>
       )}
       {v.wiring && v.wiring.doc === doc && !trying && (

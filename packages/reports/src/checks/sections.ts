@@ -4,6 +4,7 @@ import type { Design } from '@contain3r/model/v4';
 import type { Section } from '../doc.js';
 import { CODE_RESULTS, SCREENING, CONTAINER_PACK, READ_LABELS, RESIDENTIAL_STORIES, codeCheck, editionFor, otherState, packApplies, storiesOf, type CodeRow, type RulePack, type RuleReviews } from './code.js';
 import { planCheck } from './plan.js';
+import { FIRE_WORDS, fireScreen } from './fire-screen.js';
 import { PROFILE_READ, PROFILE_WORDS, placeProfile } from './place-profile.js';
 import { structureCheck } from './structure.js';
 import { CHECK_STATUS, CODE_CHECK_NOTICE, PLAN_CHECK_NOTICE, STRUCTURE_CHECK_NOTICE, type CheckItem } from './types.js';
@@ -57,7 +58,15 @@ export function localCode(d: Design): string {
 
 export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c: PlanChecks): Section[] {
   const out: Section[] = [];
-  if (c.plan) out.push(items('Plan check: will it work as drawn?', PLAN_CHECK_NOTICE, planCheck(d)));
+  if (c.plan) {
+    out.push(items('Plan check: will it work as drawn?', PLAN_CHECK_NOTICE, planCheck(d)));
+    out.push({
+      heading: 'Fire and life safety, subject by subject',
+      level: 2,
+      paragraphs: ['What is drawn or entered for each subject and what is not known. “Nothing stands out” is no pass: this is no code check and no approval. The building department and the designer decide.'],
+      table: { columns: [{ key: 's', label: 'Subject', kind: 'text', width: 26 }, { key: 'r', label: 'State', kind: 'text', width: 20 }, { key: 'f', label: 'Found', kind: 'text', width: 50 }, { key: 'm', label: 'Missing', kind: 'text', width: 50 }], rows: fireScreen(d).map((x) => [x.subject, FIRE_WORDS[x.state], x.found.join(' ') || '—', x.missing.join('; ') || '—']) },
+    });
+  }
   if (c.structure) {
     out.push(items('Structural check', STRUCTURE_CHECK_NOTICE, structureCheck(d, takeoff)));
     out.push(codeSection('Compared with the model code’s limits for containers', 2, CONTAINER_PACK, codeCheck(d, CONTAINER_PACK, c.code?.reviews), []));

@@ -239,6 +239,9 @@ test('wiring: every circuit is listed with its cable and drawn in its colour; wa
   await open(page, JSON.parse(readFileSync('packages/reports/test/fixtures/courtyard-r2.json', 'utf8')));
   await page.getByRole('tab', { name: 'Electrical' }).click();
   await page.click('#btn-electrical-layout');
+  await page.locator('#btn-fire').click();
+  await expect(page.locator('#check-fire li')).toHaveCount(17);
+  await expect(page.locator('#check-fire')).toContainText('no code check and no approval');
   await page.locator('#btn-wiring').click();
   await expect(page.locator('#check-wiring')).toContainText('The electrician chooses the real routes', { timeout: 20_000 });
   const n = await page.locator('#check-wiring li').count();

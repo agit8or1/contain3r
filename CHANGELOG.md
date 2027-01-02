@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Fire and life safety, subject by subject: escape openings, ways out with their length, alarms, safety glass, stairs, guards, garage, fuel, foam, hidden spaces and distance to the lot line, with what is missing for each.
 - Who decides at the building site and what has to be known there: building department, edition of the code by the day of the application, local changes, wind, flood, salt, termites and approval of products, with links to official pages. Nothing is filled in from the state.
 - Outdoor units, indoor units and drains near bedrooms, and what two ways to a quieter wall cost in money and floor.
 - New homes start with foam under the exposed floor, so that the insulation goes round the whole home. On a slab the floor stays open and is named. Saved designs are not changed.

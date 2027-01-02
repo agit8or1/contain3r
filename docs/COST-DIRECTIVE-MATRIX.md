@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 40 | 44 |
-| verification | 41 | 5 | 39 |
+| testing | 1 | 39 | 45 |
+| verification | 40 | 5 | 40 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 52 | Solar, battery and backup power | partial | done | partial |
 | 53 | Maintenance and lifecycle costs | partial | done | done |
 | 54 | Acoustic design | partial | done | done |
-| 55 | Fire and life safety screening | partial | partial | open |
+| 55 | Fire and life safety screening | partial | done | done |
 | 56 | Building code engine | partial | done | partial |
 | 57 | Florida-specific design profile | partial | done | done |
 | 58 | Professional engineering workflow | partial | partial | open |
@@ -479,10 +479,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 55 Fire and life safety screening
 
-- There: see section 60 of the R3 checklist: see section 60 of the directive of 2026-12-31 (fire and life safety)
-- Missing, and remaining limits: measured exit travel and discharge to the street; closed-door scenarios; garage separation; batteries; fuel-equipment clearances; emergency-vehicle access; fire-rated separation
-- Files: none yet
-- Tests: none yet
+- There: seventeen subjects with look first, information missing, nothing stands out or not in the design: escape openings, exit doors, ways out with length and rooms passed, way to the bedrooms, smoke and CO alarms, safety glass, stairs, handrails, guards, garage, machines, fuel, cover of foam, hidden spaces, lot line, what is built on; a drawn size is never taken for a clear opening; limits with sources in the code check; places selected on the plan
+- Missing, and remaining limits: ways out with a door locked or a room on fire; distances of fuel equipment (they are in the data of the maker); fire rating of walls near a lot line
+- Files: `packages/reports/src/checks/fire-screen.ts`, `packages/reports/src/checks/code.ts`, `apps/web/src/ui/DesignCheckContent.tsx`
+- Tests: `packages/reports/test/fire-screen.test.ts`, `packages/reports/test/checks.test.ts`, `tests/e2e/design-check.spec.ts`
 
 ## 56 Building code engine
 
