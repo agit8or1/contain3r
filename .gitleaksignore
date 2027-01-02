@@ -2,3 +2,7 @@
 # 2026-12-14: synthetic credential in the encryption test ("sk-test-SECRET-123"); the test proves
 # credentials are encrypted and never returned. Not a real key. Current file: inline gitleaks:allow.
 c98d561b049680133250e64ccdf9ae92e5db1f95:apps/api/test/suppliers.test.ts:generic-api-key:44
+# 2027-01-02: the name of a material (two-by-four studs) in a stored estimate. Not a key. Once as found in the
+# history, once as found in the files.
+0f8407abe9b2905bc41fabaeb200794df9bace7a:packages/reports/test/fixtures/pinwheel-c-build107.json:generic-api-key:562
+packages/reports/test/fixtures/pinwheel-c-build107.json:generic-api-key:562
