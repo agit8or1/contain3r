@@ -156,8 +156,10 @@ function facingAny(d: Design, parts: readonly Entity[]): PlumbingPlan {
   const one = facing(d, parts, own);
   // drains of an upper floor that are led another way round corners may hang less far under the rooms below
   if (!hangs(one)) return one;
-  return [1, 2, 3].map((n) => facing(d, parts, (own + n) % 4)).reduce((best, other) => (hangs(other) < hangs(best) - 1 ? other : best), one);
+  return [1, 2, 3].map((n) => facing(d, parts, (own + n) % 4)).reduce((best, other) => (hangs(other) < hangs(best) - TURN_MM ? other : best), one);
 }
+/** an inch and a half: a smaller gain does not lead every pipe another way while somebody edits */
+const TURN_MM = 38;
 /** the plan as if the home were turned back by so many quarters, and turned to its place again */
 function facing(d: Design, parts: readonly Entity[], quarters: number): PlumbingPlan {
   if (!quarters) return planned(d);
