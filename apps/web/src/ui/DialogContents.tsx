@@ -184,6 +184,7 @@ export function HelpContent() {
     ['D', 'Duplicate'],
     ['Delete / Backspace', 'Delete'],
     ['Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z)', 'Undo / redo'],
+    ['Ctrl+K', 'Find a function, a room or a container'],
     ['Ctrl+A', 'Select all on this level'],
     ['Ctrl+G / Ctrl+Shift+G', 'Group / ungroup'],
     ['[ and ]', 'Select previous / next item (keyboard selection)'],

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Find (Ctrl+K, or File → Find): type a word such as roof, budget or bathroom and go straight to the window, section, room or container.
 - Build plans can include kitchens, bathrooms and laundries enlarged at 1/2 inch to the foot (1:25), each with its plan and every wall that something stands at seen from inside, with widths, heights, windows and outlets. They are part of the architectural and the plumbing package.
 - “Compare two versions” also shows the difference in cost by kind of work, in material to buy, and in every size, room and steel figure that is not the same, both worked out at the same prices.
 - The list of findings can be narrowed to one subject (architecture, structure, foundation, electrical, plumbing, heating and cooling, energy, roof and waterproofing, cost, code, documents), and what no drawing shows stands in it too: work without a price, a budget that is not enough, sizes that look short of a code limit, papers that are missing or out of date.

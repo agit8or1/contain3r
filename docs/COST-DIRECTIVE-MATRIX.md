@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 24 | 60 |
-| verification | 25 | 5 | 55 |
+| testing | 1 | 23 | 61 |
+| verification | 24 | 5 | 56 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -87,7 +87,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 72 | Issue management and auto-fix center | partial | done | done |
 | 73 | Versioning and alternative designs | partial | done | done |
 | 74 | Export and interoperability | partial | done | done |
-| 75 | User experience and guided workflows | partial | partial | open |
+| 75 | User experience and guided workflows | partial | done | done |
 | 76 | Single source of truth | partial | partial | open |
 | 77 | Performance and reliability | partial | partial | open |
 | 78 | Security and data protection | partial | partial | open |
@@ -619,10 +619,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 75 User experience and guided workflows
 
-- There: see section 90 of the R3 checklist: see section 97 of the directive of 2026-12-31 (complete user experience redesign)
-- Missing, and remaining limits: the 11-stage navigation, beginner/advanced/professional modes that change what is shown, command search, breadcrumbs
-- Files: none yet
-- Tests: none yet
+- There: project at a glance, guided steps with what is done and what comes next, wizard, find by typing for every window, section, room and container, undo and redo, automatic saving, keyboard shortcuts with a list, layout for phones and tablets, panels that fold away, explanations for three kinds of reader, long work in the background with the step it is at and a way to stop it, no invented percentages
+- Missing, and remaining limits: the recommended order of navigation as one bar (functions stand in the File menu, the tabs and Find); making the PDF cannot be stopped; runs on tablets are thinly tested
+- Files: `apps/web/src/places.ts`, `apps/web/src/ui/FindContent.tsx`, `apps/web/src/steps.ts`
+- Tests: `packages/editor-core/test/places.test.ts`, `tests/e2e/find.spec.ts`
 
 ## 76 Single source of truth
 

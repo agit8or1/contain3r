@@ -1329,12 +1329,19 @@
    "title": "User experience and guided workflows",
    "line": 3386,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 90 of the R3 checklist: see section 97 of the directive of 2026-12-31 (complete user experience redesign)",
-   "missing": "the 11-stage navigation, beginner/advanced/professional modes that change what is shown, command search, breadcrumbs",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "project at a glance, guided steps with what is done and what comes next, wizard, find by typing for every window, section, room and container, undo and redo, automatic saving, keyboard shortcuts with a list, layout for phones and tablets, panels that fold away, explanations for three kinds of reader, long work in the background with the step it is at and a way to stop it, no invented percentages",
+   "missing": "the recommended order of navigation as one bar (functions stand in the File menu, the tabs and Find); making the PDF cannot be stopped; runs on tablets are thinly tested",
+   "files": [
+    "apps/web/src/places.ts",
+    "apps/web/src/ui/FindContent.tsx",
+    "apps/web/src/steps.ts"
+   ],
+   "tests": [
+    "packages/editor-core/test/places.test.ts",
+    "tests/e2e/find.spec.ts"
+   ]
   },
   {
    "section": 76,

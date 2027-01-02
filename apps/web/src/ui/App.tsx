@@ -96,6 +96,11 @@ function useShortcuts() {
         saveFile(ed);
         return;
       }
+      if (mod && k.toLowerCase() === 'k') {
+        e.preventDefault();
+        ed.setUi({ modal: 'find' });
+        return;
+      }
       if (mod && k.toLowerCase() === 'o') {
         e.preventDefault();
         void ed.refreshProjects();

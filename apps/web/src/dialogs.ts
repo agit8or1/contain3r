@@ -7,6 +7,7 @@ export { DesignCheckContent } from './ui/DesignCheckContent';
 export { OptimizeContent } from './ui/OptimizeContent';
 export { VersionsContent } from './ui/VersionsContent';
 export { StepsContent } from './ui/StepsContent';
+export { FindContent } from './ui/FindContent';
 export { DashboardContent } from './ui/DashboardContent';
 export { ScheduleContent } from './ui/ScheduleContent';
 export { ExportContent } from './ui/ExportContent';
