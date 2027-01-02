@@ -19,8 +19,8 @@ import { planCost, type PlanCost } from './costs.js';
 import type { Cell, Column, ReportDoc, Section } from './doc.js';
 import { spaceReport } from './space/score.js';
 
-const GROUPS = { size: 'Size', rooms: 'Rooms', steel: 'Steel, foundation and roof', services: 'Pipes, cables and air', cost: 'Estimated cost', open: 'What is open' } as const;
-export type ComparisonGroup = keyof typeof GROUPS;
+export const COMPARISON_GROUPS = { size: 'Size', rooms: 'Rooms', steel: 'Steel, foundation and roof', services: 'Pipes, cables and air', cost: 'Estimated cost', open: 'What is open' } as const;
+export type ComparisonGroup = keyof typeof COMPARISON_GROUPS;
 export interface ComparisonFigure {
   id: string;
   group: ComparisonGroup;
@@ -176,8 +176,8 @@ export function comparisonSections(plans: readonly PlanToCompare[]): Section[] {
     return `${x.text} (${by > 0 ? '+' : '−'}${x.diff(Math.abs(by))})`;
   };
   const width = Math.floor(72 / plans.length);
-  return (Object.keys(GROUPS) as ComparisonGroup[]).map((g, n) => ({
-    heading: GROUPS[g],
+  return (Object.keys(COMPARISON_GROUPS) as ComparisonGroup[]).map((g, n) => ({
+    heading: COMPARISON_GROUPS[g],
     ...(n ? {} : { paragraphs: [`Measured against “${plans[0]!.name}”: the difference stands behind each figure. More is not always better, and a plan with fewer kinds of priced work looks cheaper than it is.`] }),
     table: { columns: [col('w', 'What', 30), ...plans.map((p, i) => col(`p${i}`, p.name, width))], rows: base.flatMap((x, k): Cell[][] => (x.group === g ? [[x.label, ...plans.map((_, i) => text(i, k))]] : [])) },
   }));

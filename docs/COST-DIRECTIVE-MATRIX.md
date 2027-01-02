@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 26 | 58 |
-| verification | 27 | 5 | 53 |
+| testing | 1 | 25 | 59 |
+| verification | 26 | 5 | 54 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -85,7 +85,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 70 | Report consistency and terminology | partial | done | done |
 | 71 | Design status and readiness | done | done | done |
 | 72 | Issue management and auto-fix center | partial | done | done |
-| 73 | Versioning and alternative designs | partial | partial | open |
+| 73 | Versioning and alternative designs | partial | done | done |
 | 74 | Export and interoperability | partial | done | done |
 | 75 | User experience and guided workflows | partial | partial | open |
 | 76 | Single source of truth | partial | partial | open |
@@ -605,10 +605,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 73 Versioning and alternative designs
 
-- There: see section 88 of the R3 checklist: see section 32 of the directive of 2026-12-31 (revision management)
-- Missing, and remaining limits: revision clouds and revision table on sheets; named server revisions; cost, material and steel differences inside the version comparison (it points to another table; server revisions have none); long local history without a server
-- Files: none yet
-- Tests: none yet
+- There: named versions kept with the design, opened, renamed, duplicated and removed; a copy is kept before automatic correction and before Optimize Design; revisions on the server after each save, restored and compared; two versions drawn over each other with every change in words; the difference in cost by kind of work, in material, sizes, rooms, steel and systems at the same prices, and the findings only one of them has; estimates kept as they were with the prices of their day; optimized plans by lowest cost, least steel and other goals beside the original
+- Missing, and remaining limits: names for revisions on the server; a revision table on the sheets (section 67); a longer history in a browser without a server
+- Files: `packages/reports/src/version-difference.ts`, `apps/web/src/ui/VersionsContent.tsx`
+- Tests: `packages/reports/test/version-difference.test.ts`, `tests/e2e/versions.spec.ts`
 
 ## 74 Export and interoperability
 

@@ -1283,12 +1283,18 @@
    "title": "Versioning and alternative designs",
    "line": 3320,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 88 of the R3 checklist: see section 32 of the directive of 2026-12-31 (revision management)",
-   "missing": "revision clouds and revision table on sheets; named server revisions; cost, material and steel differences inside the version comparison (it points to another table; server revisions have none); long local history without a server",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "named versions kept with the design, opened, renamed, duplicated and removed; a copy is kept before automatic correction and before Optimize Design; revisions on the server after each save, restored and compared; two versions drawn over each other with every change in words; the difference in cost by kind of work, in material, sizes, rooms, steel and systems at the same prices, and the findings only one of them has; estimates kept as they were with the prices of their day; optimized plans by lowest cost, least steel and other goals beside the original",
+   "missing": "names for revisions on the server; a revision table on the sheets (section 67); a longer history in a browser without a server",
+   "files": [
+    "packages/reports/src/version-difference.ts",
+    "apps/web/src/ui/VersionsContent.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/version-difference.test.ts",
+    "tests/e2e/versions.spec.ts"
+   ]
   },
   {
    "section": 74,

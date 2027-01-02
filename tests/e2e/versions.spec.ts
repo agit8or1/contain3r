@@ -29,6 +29,12 @@ test('two versions over each other: what was, what is, every change, and the fin
   await expect(pic.locator('.item.mark')).toHaveCount(1);
   await expect(page.locator('#versions-changes')).toContainText('Toilet taken away');
   const before = await page.evaluate(() => JSON.stringify((window as any).__contain3r.editor.store.doc));
+  // one toilet less: its price and its pipes, and nothing said about what neither sum has in it
+  await page.click('#versions-figures');
+  await expect(page.locator('#versions-difference')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#versions-by')).toHaveText(/^−\$[\d,]+$/);
+  await expect(page.locator('#versions-sizes')).toContainText('Bathrooms');
+  if (process.env.SHOTS) { await page.locator('#versions-difference').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.SHOTS}/versions-figures.png` }); }
   await page.click('#versions-check');
   await expect(page.locator('#versions-findings')).toBeVisible({ timeout: 120_000 });
   await expect(page.locator('#versions-new')).toContainText(/toilet/i);

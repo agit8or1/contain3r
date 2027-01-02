@@ -4,13 +4,14 @@
  * Nothing is changed by looking.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FINDING_SEVERITY, changeSummary, changedIds, healthChange, type Finding } from '@contain3r/reports';
+import { FINDING_SEVERITY, changeSummary, changedIds, healthChange, type Finding, type VersionDifference } from '@contain3r/reports';
 import { validateDesign, type Design } from '@contain3r/model/v4';
 import { inBackground } from '../background';
 import { getLink, when, type ServerApi } from '../server';
 import { useApi } from './api';
 import { useEditor, useStore } from './hooks';
 import { FloorSketch } from './WizardSketch';
+import { fmtQty } from './Takeoff';
 
 const THIS = '';
 /** findings by design, so that looking at the same pair again costs nothing */
@@ -156,8 +157,51 @@ function Compared({ from, to }: { from: Version; to: Version }) {
       ) : (
         <p id="versions-changes">Containers, walls, openings, furniture and devices are the same.</p>
       )}
-      <p className="fine">Cost and quantities of each version are in the table under Quantities → Try changes and compare alternatives.</p>
+      <Figures from={from} to={to} />
       <Findings from={from} to={to} />
+    </>
+  );
+}
+
+const usd = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
+const signed = (cents: number) => `${cents > 0 ? '+' : cents < 0 ? '−' : ''}${usd(Math.abs(cents))}`;
+const measured = new WeakMap<object, WeakMap<object, VersionDifference>>();
+/** cost, material, steel and rooms of both, on request */
+function Figures({ from, to }: { from: Version; to: Version }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState('');
+  const [, again] = useState(0);
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => void (gone.current = true); }, []);
+  const r = measured.get(from.design)?.get(to.design);
+  const look = async () => {
+    setBusy('');
+    setFailed('');
+    try {
+      const x = await inBackground('versions', from.design, [to.design], (t) => setBusy(t), () => gone.current);
+      if (x) (measured.get(from.design) ?? measured.set(from.design, new WeakMap()).get(from.design)!).set(to.design, x);
+      again((n) => n + 1);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    }
+    setBusy(null);
+  };
+  const lacks = r && [...new Set([...r.total.fromLacks, ...r.total.toLacks])];
+  const head = (what: string, by?: string) => <thead><tr><th scope="col">{what}</th><th scope="col">{from.name}</th><th scope="col">{to.name}</th>{by && <th scope="col">{by}</th>}</tr></thead>;
+  return (
+    <>
+      <h3>Cost, material and sizes</h3>
+      {!r && <button className="btn small" id="versions-figures" disabled={busy !== null} onClick={() => void look()}>{busy === null ? 'Work out the difference' : `Working out ${busy || 'the difference'}…`}</button>}
+      {failed && <p className="note warn">{failed}</p>}
+      {r && (
+        <div id="versions-difference">
+          <p>Estimated cost: {usd(r.total.from)} and {usd(r.total.to)}, <b id="versions-by">{r.total.from === r.total.to ? 'no difference' : signed(r.total.to - r.total.from)}</b>. Both are worked out now at the same published prices and your entries: only the design makes the difference. An estimate you kept stays as it was.</p>
+          {lacks!.length > 0 && <p className="fine">Not in these sums, because they have no price: {r.total.fromLacks.length} kinds of work in the first and {r.total.toLacks.length} in the second. Less money can also mean that more is left out.</p>}
+          {r.cost.length > 0 && <table className="tbl" id="versions-cost">{head('Kind of work', 'Difference')}<tbody>{r.cost.map((x) => <tr key={x.label}><th scope="row">{x.label}</th><td>{usd(x.from)}</td><td>{usd(x.to)}</td><td>{signed(x.to - x.from)}</td></tr>)}</tbody></table>}
+          {r.figures.length > 0 && <table className="tbl" id="versions-sizes">{head('What')}<tbody>{r.figures.map((x) => <tr key={`${x.group} ${x.label}`}><th scope="row">{x.group}: {x.label}</th><td>{x.from}</td><td>{x.to}</td></tr>)}</tbody></table>}
+          {r.materials.length > 0 && <details id="versions-materials"><summary>Material to buy, waste included: {r.materials.length} differ</summary><table className="tbl">{head('Material')}<tbody>{r.materials.map((x) => <tr key={`${x.label} ${x.unit}`}><th scope="row">{x.label}</th><td>{fmtQty(x.before, x.unit)} {x.unit}</td><td>{fmtQty(x.after, x.unit)} {x.unit}</td></tr>)}</tbody></table></details>}
+        </div>
+      )}
     </>
   );
 }

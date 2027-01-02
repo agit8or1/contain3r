@@ -24,6 +24,7 @@ import { storing } from './checks/storage.js';
 import { optimizing, type OptimizeOptions, type PriorityWeights } from './checks/optimize.js';
 import { redesigning } from './checks/redesign.js';
 import { valueIdeas, valueTogether } from './checks/value.js';
+import { versionDifference } from './version-difference.js';
 import { keepingSteel } from './checks/steel.js';
 
 type Without<T> = Omit<T, 'takeoff' | 'facts'>;
@@ -75,6 +76,10 @@ export const JOBS = {
   /** one or a few things of the home changed, each on top of the one before */
   *changeHome(d: Design, wishes: HomeWishes) {
     return yield* changingHome(d, wishes);
+  },
+  /** what another version of it has more or less of, in figures */
+  *versions(d: Design, other: Design) {
+    return yield* versionDifference(d, other);
   },
   *keepSteel(d: Design) {
     return yield* keepingSteel(d);

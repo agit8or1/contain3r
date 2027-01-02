@@ -2704,3 +2704,7 @@ ul.health {
   border-radius: 2px;
   vertical-align: -0.1em;
 }
+
+.tbl { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
+.tbl th, .tbl td { text-align: left; vertical-align: top; padding: 3px 8px 3px 0; }
+.tbl tbody th { font-weight: 400; }

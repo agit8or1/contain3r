@@ -26,6 +26,7 @@ export * from './systems-sheets.js';
 export { planCost, unpricedWork, type PlanCost } from './costs.js';
 export { shellReport, type ShellReport } from './shell-report.js';
 export * from './comparison.js';
+export * from './version-difference.js';
 export * from './checks/types.js';
 export { planCheck } from './checks/plan.js';
 export * from './checks/structure.js';

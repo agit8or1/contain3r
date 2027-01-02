@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- “Compare two versions” also shows the difference in cost by kind of work, in material to buy, and in every size, room and steel figure that is not the same, both worked out at the same prices.
 - The list of findings can be narrowed to one subject (architecture, structure, foundation, electrical, plumbing, heating and cooling, energy, roof and waterproofing, cost, code, documents), and what no drawing shows stands in it too: work without a price, a budget that is not enough, sizes that look short of a code limit, papers that are missing or out of date.
 - “What do I need to finish?” and the build plans show where the project stands in four separate lines: design, price, review by professionals and permit, each with its steps, what a step needs and what is open before it. An application, a permit and issued documents can be recorded from their papers; when the design changes, the record says so.
 - Bathrooms are told apart everywhere (“2 full, 1 half”), and a half bathroom keeps its price under any name; before, renaming it “Powder room” priced it as a full one. Areas of floor, roof and walls are checked to be the same in every table.
