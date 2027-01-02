@@ -60,6 +60,13 @@ export const ENERGY_FIGURES = {
   hotF: { label: 'Summer design temperature outside', unit: '°F', min: 75, max: 130, step: 1, from: 'The 1 % cooling temperature of the nearest station (ASHRAE, ACCA Manual J)' },
   winterRh: { label: 'Humidity indoors in winter', unit: '%', min: 10, max: 80, step: 1, from: 'A hygrometer, or what your designer plans with. Optional: with the winter temperature, whether damp air condenses on the steel is worked out' },
   dampF: { label: 'Dew point outside in summer', unit: '°F', min: 30, max: 85, step: 1, from: 'The 1 % dew point of the nearest station (ASHRAE). Optional: for insulation outside the steel in a humid place' },
+  hotGallons: { label: 'Hot water a day', unit: 'gallons', min: 1, max: 500, step: 1, from: 'The use your plumber or energy rater plans with for your household' },
+  tankF: { label: 'Water leaves the heater at', unit: '°F', min: 90, max: 160, step: 1, from: 'The setting of the heater' },
+  mainsF: { label: 'Water comes from the main at', unit: '°F', min: 33, max: 90, step: 1, from: 'The water utility: the mean of the year' },
+  waterEf: { label: 'Hot water for each unit of electricity (UEF)', unit: 'times', min: 0.3, max: 5, step: 0.01, from: 'The yellow label or the data sheet of the heater' },
+  lightKwh: { label: 'Light in a year', unit: 'kWh', min: 0, max: 20000, step: 1, from: 'Watts of the lamps × hours a day × 365 ÷ 1,000' },
+  applianceKwh: { label: 'Appliances and plugs in a year', unit: 'kWh', min: 0, max: 50000, step: 1, from: 'The sum of the yellow EnergyGuide labels, with what else is plugged in' },
+  fanKwh: { label: 'Fans and dehumidifier in a year', unit: 'kWh', min: 0, max: 20000, step: 1, from: 'Watts × hours a day × 365 ÷ 1,000 from the data sheets' },
   priceKwh: { label: 'Price of electricity', unit: '$ per kWh', min: 0.01, max: 2, step: 0.001, from: 'Your utility’s bill or rate sheet' },
 } as const;
 export type EnergyFigure = keyof typeof ENERGY_FIGURES;

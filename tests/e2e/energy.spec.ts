@@ -28,7 +28,13 @@ test('heating in a year: figures entered, what is missing named, savings shown, 
   await expect(page.locator('#energy-missing')).toHaveCount(0);
   await expect(page.locator('#energy-year')).toContainText(/Heating.*kWh of electricity, about \$/s);
   await expect(page.locator('#energy-ideas [data-idea="floor"]')).toContainText('pays back within 10 years');
+  await expect(page.locator('#energy-all-sum')).toContainText('At least');
+  await expect(page.locator('#energy-all [data-line="water"]')).toContainText('Hot water a day');
   if (process.env.SHOTS) await box.screenshot({ path: `${process.env.SHOTS}/energy.png` });
   await page.evaluate(() => (window as any).__contain3r.editor.store.undo());
   await expect(page.locator('#energy-missing')).toContainText('Price of electricity');
+  await box.locator('summary').first().click();
+  if (!(await page.locator('#energy-example-price').isVisible())) await box.locator('summary').first().click();
+  await page.click('#energy-example-price');
+  await expect.poll(() => page.evaluate(() => (window as any).__contain3r.editor.store.doc.energyFigures.priceKwh)).toBe(0.14);
 });

@@ -1,7 +1,7 @@
 /** Heat through the outside of the home in a year, and what less of it would save (directive R1 2026-12-27, phase 31). */
 import { useMemo, useState } from 'react';
 import { ENERGY_FIGURES, ENERGY_FIGURE_IDS, type EnergyFigure } from '@contain3r/model/v4';
-import { ENERGY_NOTICE, INSIDE_F, energyIdeas, energyOf, type YearOf } from '@contain3r/engine';
+import { ENERGY_NOTICE, EXAMPLE_PRICE_KWH, INSIDE_F, energyIdeas, energyOf, energyYear, type YearOf } from '@contain3r/engine';
 import { setEnergyFigure } from '@contain3r/editor-core';
 import { goToSection } from './goto';
 import { useEditor, useStore } from './hooks';
@@ -15,6 +15,7 @@ export function EnergySection() {
   const doc = useStore().doc;
   const [err, setErr] = useState<string | null>(null);
   const e = useMemo(() => energyOf(doc), [doc]);
+  const all = useMemo(() => energyYear(doc), [doc]);
   const ideas = useMemo(() => energyIdeas(doc), [doc]);
   const save = (id: EnergyFigure, raw: string) => {
     const v = raw.trim() === '' ? null : Number(raw);
@@ -52,7 +53,7 @@ export function EnergySection() {
                 <input type="number" min={f.min} max={f.max} step={f.step} key={String(v)} defaultValue={v ?? ''} onBlur={(ev) => save(id, ev.target.value)} />
                 <i>{f.unit}</i>
               </label>
-              <p className="fine">{f.from}.</p>
+              <p className="fine">{f.from}.{id === 'priceKwh' && v === undefined && <> <button className="linklike" id="energy-example-price" onClick={() => save('priceKwh', String(EXAMPLE_PRICE_KWH))}>Try ${EXAMPLE_PRICE_KWH} as an example</button></>}</p>
             </div>
           );
         })}
@@ -123,6 +124,15 @@ export function EnergySection() {
               {t}
             </p>
           ))}
+        </>
+      )}
+      {all.kwh > 0 && (
+        <>
+          <h3>Electricity of the whole home in a year</h3>
+          <table className="qty" id="energy-all">
+            <tbody>{all.lines.map((l) => <tr key={l.id} data-line={l.id}><th scope="row">{l.label}<div className="fine">{l.kwh === null ? `Not entered: ${l.missing.join(', ')}` : l.how}</div></th><td className="n">{l.kwh === null ? 'not known' : `${n(l.kwh)} kWh`}</td></tr>)}</tbody>
+          </table>
+          <p id="energy-all-sum">{all.open.length ? 'At least ' : 'About '}{n(all.kwh)} kWh{all.dollars !== null && `, ${usd(all.dollars)} at the price entered`}{all.eui !== null && `, ${all.eui.toFixed(1)} kBtu for each square foot`}. {all.open.length > 0 && `Open: ${all.open.join(', ')}. `}A screening by degree days: it proves no energy code and calls no home efficient.</p>
         </>
       )}
       {ideas.length > 0 && (

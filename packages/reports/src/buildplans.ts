@@ -66,6 +66,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   SERVICE_POINT_LABELS,
   servicePoints,
   hotWaits,
+  energyYear,
   steelTemps,
   dampRooms,
   freshAirNeed,
@@ -1269,6 +1270,17 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           columns: [col('w', 'Way', 20), col('o', 'What', 34), col('p', 'Average', 11), col('r', 'Range', 18), col('g', 'For it', 32), col('b', 'Against it', 40)],
           rows: ways.ways.map((w) => [w.label, w.what, w.cents ? usd(w.cents.mid) : 'No price', w.cents ? `${usd(w.cents.low)} to ${usd(w.cents.high)}` : '—', w.good, w.bad]),
         },
+      });
+    const all = energyYear(d);
+    if (all.kwh > 0)
+      sections.push({
+        heading: 'Electricity in a year',
+        level: 2,
+        paragraphs: [
+          `${all.open.length ? 'At least' : 'About'} ${Math.round(all.kwh).toLocaleString('en-US')} kWh${all.dollars !== null ? `, $${Math.round(all.dollars).toLocaleString('en-US')} at $${d.energyFigures!.priceKwh} a kWh` : ''}${all.eui !== null ? `, ${all.eui.toFixed(1)} kBtu for each square foot of finished floor` : ''}. Worked out from the figures entered, by degree days: a screening to compare plans with, no simulation, no proof for an energy code, and no ground to call the home efficient.${all.open.length ? ` Not known: ${all.open.join(', ')}.` : ''}`,
+          ...(all.freshAirKwh !== null ? [`Fresh air at the rate of ASHRAE 62.2 takes along about ${Math.round(all.freshAirKwh).toLocaleString('en-US')} kWh of heat in a heating season; a unit with heat recovery keeps part of it. It is in none of the lines.`] : []),
+        ],
+        table: { columns: [col('w', 'What', 34), col('k', 'kWh a year', 18), col('h', 'How, or what is missing', 88)], rows: all.lines.map((l): string[] => [l.label, l.kwh === null ? 'Not known' : Math.round(l.kwh).toLocaleString('en-US'), l.kwh === null ? `Not entered: ${l.missing.join(', ')}` : l.how]) },
       });
     const fresh = freshAirNeed(d);
     const damp = dampRooms(d);

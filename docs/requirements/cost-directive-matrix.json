@@ -796,12 +796,20 @@
    "title": "Energy performance engine",
    "line": 2307,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)",
-   "missing": "monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "basic screening by degree days: shell by surface, windows, leaks and sun, design-day heat, electricity in a year for heating, cooling, hot water, light, appliances and fans, energy for each square foot, cost at the price entered with $0.14 as an example to choose, what fresh air takes along, what would lower it; method and limits named, no claim of efficiency or compliance",
+   "missing": "hours and seasons (a detailed simulation); orientation and shading of each window; damp air; people and equipment schedules; export to recognized software; electrical peak over the day",
+   "files": [
+    "packages/engine/src/energy-use.ts",
+    "packages/engine/src/energy-year.ts",
+    "apps/web/src/ui/EnergyUse.tsx"
+   ],
+   "tests": [
+    "packages/engine/test/energy-year.test.ts",
+    "packages/engine/test/energy-use.test.ts",
+    "tests/e2e/energy.spec.ts"
+   ]
   },
   {
    "section": 50,

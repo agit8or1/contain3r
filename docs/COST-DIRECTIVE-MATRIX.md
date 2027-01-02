@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 49 | 35 |
-| verification | 50 | 4 | 31 |
+| testing | 1 | 48 | 36 |
+| verification | 49 | 4 | 32 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -61,7 +61,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 46 | Building envelope and insulation | partial | partial | open |
 | 47 | Fastening and assembly validation | partial | partial | open |
 | 48 | Waterproofing and corrosion | partial | partial | open |
-| 49 | Energy performance engine | partial | partial | open |
+| 49 | Energy performance engine | partial | done | done |
 | 50 | Building shape and compactness | partial | done | done |
 | 51 | Solar orientation and passive design | partial | partial | open |
 | 52 | Solar, battery and backup power | partial | done | partial |
@@ -437,10 +437,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 49 Energy performance engine
 
-- There: see section 58 of the R3 checklist: see section 58 of the directive of 2026-12-31 (energy and operating costs)
-- Missing, and remaining limits: monthly figures; dehumidification, ventilation, water heating, lighting, appliances, standby, solar; fuel prices, occupancy, thermostat, escalation; equipment comparison
-- Files: none yet
-- Tests: none yet
+- There: basic screening by degree days: shell by surface, windows, leaks and sun, design-day heat, electricity in a year for heating, cooling, hot water, light, appliances and fans, energy for each square foot, cost at the price entered with $0.14 as an example to choose, what fresh air takes along, what would lower it; method and limits named, no claim of efficiency or compliance
+- Missing, and remaining limits: hours and seasons (a detailed simulation); orientation and shading of each window; damp air; people and equipment schedules; export to recognized software; electrical peak over the day
+- Files: `packages/engine/src/energy-use.ts`, `packages/engine/src/energy-year.ts`, `apps/web/src/ui/EnergyUse.tsx`
+- Tests: `packages/engine/test/energy-year.test.ts`, `packages/engine/test/energy-use.test.ts`, `tests/e2e/energy.spec.ts`
 
 ## 50 Building shape and compactness
 
