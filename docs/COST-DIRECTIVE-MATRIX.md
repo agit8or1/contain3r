@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 34 | 50 |
-| verification | 35 | 5 | 45 |
+| testing | 1 | 33 | 51 |
+| verification | 34 | 5 | 46 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 60 | Penetration schedule | partial | done | done |
 | 61 | Construction sequencing | partial | done | done |
 | 62 | Project dashboard | partial | done | done |
-| 63 | Design comparison dashboard | partial | partial | open |
+| 63 | Design comparison dashboard | partial | done | done |
 | 64 | Interactive cost explorer | partial | done | done |
 | 65 | Bid and quote management | partial | done | done |
 | 66 | Actual versus estimated costs | done | done | done |
@@ -535,10 +535,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 63 Design comparison dashboard
 
-- There: see section 89 of the R3 checklist: see section 37 of the directive of 2026-12-31 (before and after report)
-- Missing, and remaining limits: largest opening, wall percentages, structural and foundation issue counts, HVAC coverage, penetrations, no-drill violations, backing, fixture access, missing-cost count, PDF pages, readability, professional items; report against the 81-page reference export
-- Files: none yet
-- Tests: none yet
+- There: the plans found and the own design side by side: plan, 3D, rooms, containers, gross, finished, served and free floor, halls and their share, outer walls, steel cut away and its share, longest opening, foundation, roof, services, conflicts, costs by part with range, hours known, unpriced work, time to build, electricity, upkeep, cost over the years, budget, points for professionals; order by five goals with reasons for each plan, and again with other weights from the same figures; a sum that leaves work out is not ranked as the lower one; printed as a report
+- Missing, and remaining limits: labor and material apart (the published prices do not part them)
+- Files: `packages/reports/src/comparison.ts`, `apps/web/src/ui/OptimizeContent.tsx`, `apps/web/src/ui/RankAgain.tsx`
+- Tests: `packages/reports/test/comparison.test.ts`, `tests/e2e/optimize.spec.ts`
 
 ## 64 Interactive cost explorer
 

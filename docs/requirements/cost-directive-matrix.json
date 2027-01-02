@@ -1090,12 +1090,19 @@
    "title": "Design comparison dashboard",
    "line": 2901,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 89 of the R3 checklist: see section 37 of the directive of 2026-12-31 (before and after report)",
-   "missing": "largest opening, wall percentages, structural and foundation issue counts, HVAC coverage, penetrations, no-drill violations, backing, fixture access, missing-cost count, PDF pages, readability, professional items; report against the 81-page reference export",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "the plans found and the own design side by side: plan, 3D, rooms, containers, gross, finished, served and free floor, halls and their share, outer walls, steel cut away and its share, longest opening, foundation, roof, services, conflicts, costs by part with range, hours known, unpriced work, time to build, electricity, upkeep, cost over the years, budget, points for professionals; order by five goals with reasons for each plan, and again with other weights from the same figures; a sum that leaves work out is not ranked as the lower one; printed as a report",
+   "missing": "labor and material apart (the published prices do not part them)",
+   "files": [
+    "packages/reports/src/comparison.ts",
+    "apps/web/src/ui/OptimizeContent.tsx",
+    "apps/web/src/ui/RankAgain.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/comparison.test.ts",
+    "tests/e2e/optimize.spec.ts"
+   ]
   },
   {
    "section": 64,

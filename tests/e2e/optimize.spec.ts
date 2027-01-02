@@ -144,7 +144,11 @@ test('up to five designs for chosen goals: different plans, why there are fewer,
   if (plans < 5) await expect(page.locator('#optimize-fewer')).toContainText(`${plans} of 5 plans`);
   await page.locator('#optimize-figures summary').click();
   await expect(page.locator('#optimize-figures')).toContainText('Gross floor, outside faces');
-  await expect(page.locator('#optimize-figures')).toContainText('no working hours are on record');
+  await expect(page.locator('#optimize-figures')).toContainText('tasks have no time');
+  await page.locator('#rank-again summary').click();
+  await expect(page.locator('#rank-order li').first()).toBeVisible({ timeout: 60_000 });
+  await page.locator('[data-weight=Cost]').selectOption('4');
+  await expect(page.locator('#rank-order li').first()).toContainText('Cost: place 1, matters most');
   if (process.env.SHOTS) await page.locator('#optimize-modal').screenshot({ path: `${process.env.SHOTS}/five.png` });
   expect(await doc(page)).toBe(before);
 });

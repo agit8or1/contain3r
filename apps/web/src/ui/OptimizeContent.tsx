@@ -3,6 +3,7 @@
  * side with the design. The design stays as it is: a plan is kept as an alternative, or tried and then applied
  * or cancelled in the bar under the drawing.
  */
+import { RankAgain } from './RankAgain';
 import { useRef, useState } from 'react';
 import { FIVE_GOALS, GOALS, GOALS_NOT_MEASURED, GOAL_IDS, MEASURES, MEASURE_IDS, MOST_GOALS, MOST_WEIGHT, OPTIMIZE_NOTICE, OPTIMIZE_PRIORITIES, budgetText, costInputsChanged, measureText, type GoalId, type MeasuredPlan, type OptimizePriority, type OptimizeResult, type OptimizedPlan, type PriorityWeights } from '@contain3r/reports';
 import { alternativesFull, applyAlternative, saveAlternative, saveSnapshot, setBudget, setNeed } from '@contain3r/editor-core';
@@ -309,6 +310,7 @@ export function OptimizeContent() {
               {result.fewer}
             </p>
           )}
+          {result.plans.length > 0 && <RankAgain plans={columns} />}
           {!!result.figures?.length && (
             <details id="optimize-figures">
               <summary>Every figure side by side</summary>
