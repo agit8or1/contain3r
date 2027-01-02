@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 38 | 46 |
-| verification | 39 | 5 | 41 |
+| testing | 1 | 37 | 47 |
+| verification | 38 | 5 | 42 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 59 | Unified 3D coordination and clash detection | partial | partial | open |
 | 60 | Penetration schedule | partial | partial | open |
 | 61 | Construction sequencing | partial | partial | open |
-| 62 | Project dashboard | partial | partial | open |
+| 62 | Project dashboard | partial | done | done |
 | 63 | Design comparison dashboard | partial | partial | open |
 | 64 | Interactive cost explorer | partial | partial | open |
 | 65 | Bid and quote management | partial | done | done |
@@ -528,10 +528,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 62 Project dashboard
 
-- There: see section 5 of the R3 checklist: see section 28 of the directive of 2026-12-31 (design readiness dashboard)
-- Missing, and remaining limits: fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); "automatically correctable", "user decision" and "dependencies" as states per category
-- Files: none yet
-- Tests: none yet
+- There: one page with the state of the design, the five things that matter most, priced total with range, added percentages, work without a price, budget and what is left, containers, finished and conditioned floor, rooms, steel kept and openings, electricity and its cost in a year, what to lay aside, hours of work, faults, missing entries, documents by discipline and place; bars where there is a whole to compare with; every figure leads to its source; unknown is never zero
+- Missing, and remaining limits: time to build (comes with the sequence of work, section 61); list of the latest changes on the page itself
+- Files: `packages/reports/src/checks/dashboard.ts`, `apps/web/src/ui/DashboardContent.tsx`
+- Tests: `packages/reports/test/dashboard.test.ts`, `tests/e2e/dashboard.spec.ts`
 
 ## 63 Design comparison dashboard
 

@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Project at a glance, in the file menu: money, the home, running costs and the way to building on one page. Each figure leads to where it is worked out; what is not known says so.
 - Engineers, trades and makers: open questions in ten disciplines, with documents by kind, responsible person, date, revision and file. A change to what a document covers makes it out of date; none approves the whole project.
 - Fire and life safety, subject by subject: escape openings, ways out with their length, alarms, safety glass, stairs, guards, garage, fuel, foam, hidden spaces and distance to the lot line, with what is missing for each.
 - Who decides at the building site and what has to be known there: building department, edition of the code by the day of the application, local changes, wind, flood, salt, termites and approval of products, with links to official pages. Nothing is filled in from the state.

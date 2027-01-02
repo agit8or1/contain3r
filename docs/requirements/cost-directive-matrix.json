@@ -1053,12 +1053,18 @@
    "title": "Project dashboard",
    "line": 2861,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 5 of the R3 checklist: see section 28 of the directive of 2026-12-31 (design readiness dashboard)",
-   "missing": "fire safety, accessibility and materials as own categories; one dashboard (readiness and health use different categories and counts); \"automatically correctable\", \"user decision\" and \"dependencies\" as states per category",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "one page with the state of the design, the five things that matter most, priced total with range, added percentages, work without a price, budget and what is left, containers, finished and conditioned floor, rooms, steel kept and openings, electricity and its cost in a year, what to lay aside, hours of work, faults, missing entries, documents by discipline and place; bars where there is a whole to compare with; every figure leads to its source; unknown is never zero",
+   "missing": "time to build (comes with the sequence of work, section 61); list of the latest changes on the page itself",
+   "files": [
+    "packages/reports/src/checks/dashboard.ts",
+    "apps/web/src/ui/DashboardContent.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/dashboard.test.ts",
+    "tests/e2e/dashboard.spec.ts"
+   ]
   },
   {
    "section": 63,
