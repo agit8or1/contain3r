@@ -161,6 +161,7 @@ export function TopBar({ onToggleLeft, onToggleRight, canvas3d }: { onToggleLeft
             {item('Export image (PNG)', 'image', () => void exportPng(ed, plan.current, canvas3d()), undefined, 'menu-export-png')}
             {item('Export plan sheet (SVG, to scale)', 'image', () => exportSvgAction(ed), undefined, 'menu-export-svg')}
             {item('Export drawing set (PDF, to scale)', 'file', () => void exportPdfAction(ed), undefined, 'menu-export-pdf')}
+            {item('Files for other programs (CAD, 3D)…', 'file', () => ed.setUi({ modal: 'export' }), undefined, 'menu-export-other')}
             <hr />
             {item(dark ? 'Light theme' : 'Dark theme', dark ? 'sun' : 'moon', () => ed.setSettings({ theme: dark ? 'light' : 'dark' }), undefined, 'menu-theme')}
             {item('Keyboard shortcuts and help', 'help', () => ed.setUi({ modal: 'help' }), '?', 'menu-help')}

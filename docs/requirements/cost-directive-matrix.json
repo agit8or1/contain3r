@@ -1257,12 +1257,20 @@
    "title": "Export and interoperability",
    "line": 3355,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 93 of the R3 checklist: see section 70 of the directive of 2026-12-31 (import and export)",
-   "missing": "DXF, IFC, glTF/GLB and OBJ export; survey, DXF, IFC, image, floor-plan and supplier-schedule import; conversion-loss report",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "PDF plans and reports, CSV, Excel, Word, JSON design files, SVG sheets, material lists and quote requests; plans as DXF at true size with a layer for each kind of part on each storey, and the 3D model as GLB and OBJ, each with the id of every part, an export version and a list of what it does not carry. DXF of all 56 samples read without a fault by ezdxf 1.4.5, GLB of all without error or warning by the Khronos glTF validator (2027-01-02)",
+   "missing": "IFC (not offered: nothing here could be validated as a building model yet); input files for energy programs; import of surveys, DXF, IFC and supplier schedules. Not opened in AutoCAD or another commercial program",
+   "files": [
+    "packages/render2d/src/dxf.ts",
+    "packages/render3d/src/modelfile.ts",
+    "apps/web/src/ui/ExportContent.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/dxf.test.ts",
+    "packages/render3d/test/modelfile.test.ts",
+    "tests/e2e/export-files.spec.ts"
+   ]
   },
   {
    "section": 75,

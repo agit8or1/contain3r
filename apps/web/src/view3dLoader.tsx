@@ -16,6 +16,8 @@ type Mod = {
   RenderWorkspace: ComponentType;
   render3DImage: typeof import('./view3d/pictures').render3DImage;
   render3DViews: typeof import('./view3d/pictures').render3DViews;
+  modelGlb: typeof import('@contain3r/render3d').modelGlb;
+  modelObj: typeof import('@contain3r/render3d').modelObj;
 };
 type Global = { __contain3rView3D?: Mod; __contain3rShared?: Record<string, unknown> };
 

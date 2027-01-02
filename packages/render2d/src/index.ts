@@ -8,3 +8,4 @@ export * from './compose.js';
 export * from './doorsymbol.js';
 export * from './devices.js';
 export * from './layers.js';
+export * from './dxf.js';

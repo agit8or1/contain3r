@@ -74,6 +74,7 @@ class BucketMesh {
     m.userData.key = meshKey(this.bucket, this.shape, this.finish);
     m.userData.shape = this.shape;
     m.userData.finish = this.finish;
+    m.userData.owners = this.owners;
     // detail shapes (corrugation, castings, bars) stay out of the shadow pass: the boxes and posts
     // behind them already cast the container's shadow, and thin sheets would only add acne
     m.castShadow = this.bucket !== 'window' && this.bucket !== 'ceiling' && (this.shape === 'box' || this.shape === 'post' || (this.shape.startsWith('model:') && !this.mat.transparent));

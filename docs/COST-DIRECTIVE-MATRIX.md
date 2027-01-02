@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 32 | 52 |
-| verification | 33 | 5 | 47 |
+| testing | 1 | 31 | 53 |
+| verification | 32 | 5 | 48 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -86,7 +86,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 71 | Design status and readiness | partial | partial | open |
 | 72 | Issue management and auto-fix center | partial | partial | open |
 | 73 | Versioning and alternative designs | partial | partial | open |
-| 74 | Export and interoperability | partial | partial | open |
+| 74 | Export and interoperability | partial | done | done |
 | 75 | User experience and guided workflows | partial | partial | open |
 | 76 | Single source of truth | partial | partial | open |
 | 77 | Performance and reliability | partial | partial | open |
@@ -612,10 +612,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 74 Export and interoperability
 
-- There: see section 93 of the R3 checklist: see section 70 of the directive of 2026-12-31 (import and export)
-- Missing, and remaining limits: DXF, IFC, glTF/GLB and OBJ export; survey, DXF, IFC, image, floor-plan and supplier-schedule import; conversion-loss report
-- Files: none yet
-- Tests: none yet
+- There: PDF plans and reports, CSV, Excel, Word, JSON design files, SVG sheets, material lists and quote requests; plans as DXF at true size with a layer for each kind of part on each storey, and the 3D model as GLB and OBJ, each with the id of every part, an export version and a list of what it does not carry. DXF of all 56 samples read without a fault by ezdxf 1.4.5, GLB of all without error or warning by the Khronos glTF validator (2027-01-02)
+- Missing, and remaining limits: IFC (not offered: nothing here could be validated as a building model yet); input files for energy programs; import of surveys, DXF, IFC and supplier schedules. Not opened in AutoCAD or another commercial program
+- Files: `packages/render2d/src/dxf.ts`, `packages/render3d/src/modelfile.ts`, `apps/web/src/ui/ExportContent.tsx`
+- Tests: `packages/reports/test/dxf.test.ts`, `packages/render3d/test/modelfile.test.ts`, `tests/e2e/export-files.spec.ts`
 
 ## 75 User experience and guided workflows
 

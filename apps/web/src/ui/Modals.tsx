@@ -281,6 +281,11 @@ export function Modals() {
           <DialogPanel name="ExplorerContent" />
         </Dialog>
       )}
+      {ui.modal === 'export' && (
+        <Dialog title="Files for other programs" onClose={() => ed.setUi({ modal: null })} id="export-modal">
+          <DialogPanel name="ExportContent" />
+        </Dialog>
+      )}
       {ui.modal === 'schedule' && (
         <Dialog title="Order of the work and time" onClose={() => ed.setUi({ modal: null })} wide id="schedule-modal">
           <DialogPanel name="ScheduleContent" />
