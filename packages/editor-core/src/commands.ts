@@ -48,6 +48,10 @@ import { inText,
   foundationProblem,
   parseCondition,
   parseProperty,
+  MAX_REVIEWS,
+  reviewBasis,
+  reviewSchema,
+  type ReviewRecord,
   type Property,
   MAX_NEED, NEEDS, isNumberNeed, type Need, type NeedKey,
   CONDITIONS, ENERGIES, ENERGY_FIGURES, ENERGY_USES, energyFigureOk, type Energy, type EnergyFigure, type EnergyUse,
@@ -2723,6 +2727,42 @@ export function setProperty(p: Property | null): Mutation {
       const r = parseProperty(p);
       if (!r.ok) throw new CommandError(`The lot: ${r.error}`);
       d.property = r.value;
+    },
+  };
+}
+/** Record a document of a professional for the design as it is now. */
+export function saveReview(r: Omit<ReviewRecord, 'id' | 'fingerprint'>): Mutation {
+  return {
+    label: 'Document recorded',
+    recipe: (d) => {
+      const all = d.reviews ?? [];
+      if (all.length >= MAX_REVIEWS) throw new CommandError(`no more than ${MAX_REVIEWS} documents`);
+      let n = all.length + 1;
+      while (all.some((x) => x.id === `review-${n}`)) n++;
+      const p = reviewSchema.safeParse({ ...r, id: `review-${n}`, fingerprint: reviewBasis(d, r.group) });
+      if (!p.success) throw new CommandError(`The document: ${p.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+      d.reviews = [...all, p.data as ReviewRecord];
+    },
+  };
+}
+/** Somebody has asked, and the document still applies to the design as it is now. */
+export function confirmReview(id: string): Mutation {
+  return {
+    label: 'Document confirmed',
+    recipe: (d) => {
+      const r = d.reviews?.find((x) => x.id === id);
+      if (!r) throw new CommandError('no such document');
+      r.fingerprint = reviewBasis(d, r.group);
+    },
+  };
+}
+export function removeReview(id: string): Mutation {
+  return {
+    label: 'Document removed',
+    recipe: (d) => {
+      const rest = (d.reviews ?? []).filter((x) => x.id !== id);
+      if (rest.length) d.reviews = rest;
+      else delete d.reviews;
     },
   };
 }

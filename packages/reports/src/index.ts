@@ -85,3 +85,4 @@ export { layerCosts, type LayerCost } from './costing/layers.js';
 export { quietWays, type QuietBoundary } from './costing/quiet-ways.js';
 export { PROFILE_LINKS, PROFILE_WORDS, inFlorida, placeProfile, type PlaceProfile } from './checks/place-profile.js';
 export { FIRE_WORDS, fireScreen, type FireItem } from './checks/fire-screen.js';
+export { REVIEW_WORDS, reviewDesks, type ReviewDesk, type ReviewState } from './checks/review-workspace.js';

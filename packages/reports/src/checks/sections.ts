@@ -1,9 +1,10 @@
 /** The checks as pages of the build plans. */
 import type { TakeoffV2 } from '@contain3r/engine';
-import type { Design } from '@contain3r/model/v4';
+import { REVIEW_KINDS, REVIEW_SAYS, type Design } from '@contain3r/model/v4';
 import type { Section } from '../doc.js';
 import { CODE_RESULTS, SCREENING, CONTAINER_PACK, READ_LABELS, RESIDENTIAL_STORIES, codeCheck, editionFor, otherState, packApplies, storiesOf, type CodeRow, type RulePack, type RuleReviews } from './code.js';
 import { planCheck } from './plan.js';
+import { REVIEW_NOTICE, REVIEW_WORDS, reviewDesks } from './review-workspace.js';
 import { FIRE_WORDS, fireScreen } from './fire-screen.js';
 import { PROFILE_READ, PROFILE_WORDS, placeProfile } from './place-profile.js';
 import { structureCheck } from './structure.js';
@@ -68,6 +69,15 @@ export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c:
     });
   }
   if (c.structure) {
+    out.push({
+      heading: 'For engineers, trades and makers, by discipline',
+      pageBreak: true,
+      paragraphs: [REVIEW_NOTICE],
+      table: {
+        columns: [{ key: 'g', label: 'Discipline', kind: 'text', width: 24 }, { key: 's', label: 'State', kind: 'text', width: 24 }, { key: 'q', label: 'Open questions', kind: 'text', width: 12 }, { key: 'd', label: 'Documents: who, date, revision, what it says', kind: 'text', width: 84 }],
+        rows: reviewDesks(d).map((k) => [k.label, REVIEW_WORDS[k.state], String(k.questions.length), k.records.map(({ r, current }) => `${r.title}, ${REVIEW_KINDS[r.kind].toLowerCase()}: ${r.by}, ${r.date}${r.revision ? `, revision ${r.revision}` : ''}. ${REVIEW_SAYS[r.says]}${current ? '' : '; the design has changed since'}.`).join(' ') || '—']),
+      },
+    });
     out.push(items('Structural check', STRUCTURE_CHECK_NOTICE, structureCheck(d, takeoff)));
     out.push(codeSection('Compared with the model code’s limits for containers', 2, CONTAINER_PACK, codeCheck(d, CONTAINER_PACK, c.code?.reviews), []));
   }

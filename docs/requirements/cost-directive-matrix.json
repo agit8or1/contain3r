@@ -997,12 +997,20 @@
    "title": "Professional engineering workflow",
    "line": 2687,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 27 of the R3 checklist: see section 29 of the directive of 2026-12-31 (professional review workflow)",
-   "missing": "documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision and scope fields; superseded status; document history; stacked or neighbouring containers do not invalidate",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "open questions in ten disciplines beside their documents; ten kinds of document with title, responsible person, date, revision, what it says and the file by fingerprint; a change to what a document covers makes it out of date, in its own discipline only, and a confirmation brings it back; no document changes a finding, a cost or the state of another discipline; structural design with members, connections, documents and approvals of its own takes the place of provisional steel; questions saved as text",
+   "missing": "provisional quantities of foundation, drains and circuits replaced from a document by entries of their own",
+   "files": [
+    "packages/model/src/v4/reviews.ts",
+    "packages/reports/src/checks/review-workspace.ts",
+    "apps/web/src/ui/ReviewsPanel.tsx",
+    "packages/model/src/v4/structure.ts"
+   ],
+   "tests": [
+    "packages/editor-core/test/reviews.test.ts",
+    "tests/e2e/reviews.spec.ts"
+   ]
   },
   {
    "section": 59,

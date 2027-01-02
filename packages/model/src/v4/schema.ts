@@ -46,6 +46,7 @@ import { parseSteelLimits } from './steel-limits.js';
 import { parseSpaceBrief } from './space-brief.js';
 import { parseCondition, type SiteConditions } from './conditions.js';
 import { parseProperty } from './property.js';
+import { parseReviews } from './reviews.js';
 import { MAX_CORRECTIONS, parseCorrection } from './corrections.js';
 import { foundationDesignSchema, foundationProblem, type FoundationDesign } from './foundation.js';
 import { ROOM_SORTS, SCHEMA_ID, SCHEMA_VERSION, SPACE_USES, isRoomSort, type Design, type Entity, type Level } from './types.js';
@@ -749,6 +750,11 @@ export function validateDesign(input: unknown): ValidateResult {
   if (roofing) design.roofing = roofing;
   if (foundation) design.foundation = foundation;
   if (Object.keys(conditions).length) design.conditions = conditions;
+  if (root.reviews !== undefined) {
+    const r = parseReviews(root.reviews);
+    if (r.reviews.length) design.reviews = r.reviews;
+    if (r.bad) warn('reviews', `${r.bad} could not be read and ${r.bad === 1 ? 'was' : 'were'} left out`);
+  }
   if (root.property !== undefined) {
     const p = parseProperty(root.property);
     if (p.ok) design.property = p.value;

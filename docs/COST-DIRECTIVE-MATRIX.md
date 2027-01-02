@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 39 | 45 |
-| verification | 40 | 5 | 40 |
+| testing | 1 | 38 | 46 |
+| verification | 39 | 5 | 41 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 55 | Fire and life safety screening | partial | done | done |
 | 56 | Building code engine | partial | done | partial |
 | 57 | Florida-specific design profile | partial | done | done |
-| 58 | Professional engineering workflow | partial | partial | open |
+| 58 | Professional engineering workflow | partial | done | done |
 | 59 | Unified 3D coordination and clash detection | partial | partial | open |
 | 60 | Penetration schedule | partial | partial | open |
 | 61 | Construction sequencing | partial | partial | open |
@@ -500,10 +500,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 58 Professional engineering workflow
 
-- There: see section 27 of the R3 checklist: see section 29 of the directive of 2026-12-31 (professional review workflow)
-- Missing, and remaining limits: documents for containers, foundations, roofs, equipment, utilities, drainage (foundation and roof have only a tick and reference text); revision and scope fields; superseded status; document history; stacked or neighbouring containers do not invalidate
-- Files: none yet
-- Tests: none yet
+- There: open questions in ten disciplines beside their documents; ten kinds of document with title, responsible person, date, revision, what it says and the file by fingerprint; a change to what a document covers makes it out of date, in its own discipline only, and a confirmation brings it back; no document changes a finding, a cost or the state of another discipline; structural design with members, connections, documents and approvals of its own takes the place of provisional steel; questions saved as text
+- Missing, and remaining limits: provisional quantities of foundation, drains and circuits replaced from a document by entries of their own
+- Files: `packages/model/src/v4/reviews.ts`, `packages/reports/src/checks/review-workspace.ts`, `apps/web/src/ui/ReviewsPanel.tsx`, `packages/model/src/v4/structure.ts`
+- Tests: `packages/editor-core/test/reviews.test.ts`, `tests/e2e/reviews.spec.ts`
 
 ## 59 Unified 3D coordination and clash detection
 

@@ -3,6 +3,7 @@
  * problem with its own buttons; a correction is tried on the design first (red where things were, green
  * where they would be, the cost beside it) and kept only when it is applied. In the on-demand dialogs script.
  */
+import { ReviewsPanel } from './ReviewsPanel';
 import { AskedFor } from './AskedFor';
 import { GettingAbout } from './GettingAbout';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -13,6 +14,7 @@ import {
   CORRECTION_PREFERENCES,
   EXTRA_ROOM_MM,
   engineerQuestions,
+  reviewDesks,
   forProfessionals,
   feasibility,
   FEASIBILITY_NOTICE,
@@ -41,7 +43,7 @@ import {
   type HealthAreaId,
   type Finding,
   type FindingCategory,
-  type WalkingRoutes, type FireItem, WiringSketch,
+  type WalkingRoutes, type FireItem, type WiringSketch,
   DELIVERY_STATES,
   type DeliveryRow,
   type FindingSeverity,
@@ -532,6 +534,12 @@ export function DesignCheckContent(a: DesignCheckActions) {
               <b>What is known and what is not</b>
             </summary>
             <AreaStates states={v.check.states} findings={v.check.findings} show={toFinding} />
+          </details>
+          <details className="find-group" id="design-reviews">
+            <summary>
+              <b>Engineers, trades and makers</b> <span className="fine">{doc.reviews?.length ?? 0} documents</span>
+            </summary>
+            <ReviewsPanel desks={reviewDesks(doc, v.check.findings)} />
           </details>
           {forProfessionals(v.check.findings).length > 0 && (
             <p>

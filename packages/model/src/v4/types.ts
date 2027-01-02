@@ -370,6 +370,8 @@ export interface Design {
   conditions?: import('./conditions.js').SiteConditions;
   /** The lot, its limits and what stands there (property.ts); never changes quantities. */
   property?: import('./property.js').Property;
+  /** Documents of engineers, trades and makers (reviews.ts); never changes geometry, quantities or costs. */
+  reviews?: import('./reviews.js').ReviewRecord[];
   /** Corrections applied to the design, oldest first (corrections.ts); never change quantities. */
   corrections?: import('./corrections.js').CorrectionRecord[];
   /** The frozen estimate of approved products (pricing update controls). */
