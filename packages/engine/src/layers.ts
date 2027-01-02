@@ -25,6 +25,7 @@ import {
 import type { ProjectEstimate } from './estimate.js';
 import { layerName } from './insulation.js';
 import { drainageArrows } from './roofing.js';
+import { serviceLayers } from './service-layers.js';
 import { designSteelCuts, structureReport } from './structure-plan.js';
 import { interiorSize, type QuantityRecord, type TakeoffV2 } from './takeoff2/engine.js';
 
@@ -43,6 +44,10 @@ export const CONSTRUCTION_LAYERS = {
   framing: { label: 'Interior framing', color: '#d97706' },
   finishes: { label: 'Finished surfaces', color: '#84cc16' },
   drainage: { label: 'Roof drainage', color: '#2563eb' },
+  water: { label: 'Water pipes', color: '#0ea5e9' },
+  drains: { label: 'Drain pipes', color: '#15803d' },
+  air: { label: 'Ducts, line sets and exhaust', color: '#8b5cf6' },
+  cables: { label: 'Cables', color: '#eab308' },
   bridges: { label: 'Thermal bridges', color: '#e11d48' },
   warnings: { label: 'Engineering warnings', color: '#dc2626' },
 } as const;
@@ -55,6 +60,7 @@ export const LAYER_PRESETS: Readonly<Record<string, { label: string; layers: rea
   envelope: { label: 'Weather envelope', layers: ['flashing', 'waterproofing', 'drainage'] },
   thermal: { label: 'Insulation', layers: ['insulation', 'bridges'] },
   interior: { label: 'Interior', layers: ['framing', 'finishes'] },
+  services: { label: 'Water, air and power', layers: ['water', 'drains', 'air', 'cables'] },
   compare: { label: 'Original and removed', layers: ['original', 'removed'] },
 };
 
@@ -304,6 +310,13 @@ export function constructionLayers(doc: Design, takeoff: Pick<TakeoffV2, 'record
     const [z0, z1] = host ? inner(host) : [base(w.levelId), base(w.levelId) + 2400];
     add({ id: `framing:${w.id}`, layer: 'framing', label: `Interior wall, ${Math.round((wallLength(w) / 304.8) * 10) / 10} ft`, details: [`${Math.round(w.thicknessMm)} mm thick.`], levelId: w.levelId, entityIds: [w.id], boxes: [{ cx: mid.x, cy: mid.y, hx: wallLength(w) / 2, hy: w.thicknessMm / 2, rot: Math.atan2(w.y2 - w.y1, w.x2 - w.x1), z0, z1 }] }, (r) => of(r, w.id));
   }
+  /* ---------------------------------------------------------------- water, drains, air, cables */
+  const heights = new Map(doc.levels.map((l) => {
+    const c = containersOnLevel(doc, l.id)[0];
+    const [floor, ceiling] = c ? inner(c) : [base(l.id), base(l.id) + 2400];
+    return [l.id, { frame: base(l.id), floor, ceiling }] as const;
+  }));
+  if (containers.length) for (const p of serviceLayers(doc, (id) => heights.get(id)!)) out.push({ ...p, recordIds: [] });
   const stale = Object.values(st?.documents ?? {}).filter((d) => documentStatus(doc, d).state === 'invalidated');
   if (stale.length) add({ id: 'warning:documents', layer: 'warnings', label: 'Engineering documents', details: stale.map((d) => `“${d.title}” was approved for an earlier design.`), levelId: doc.levels[0]!.id, entityIds: [], boxes: [] }, () => false);
   return out;

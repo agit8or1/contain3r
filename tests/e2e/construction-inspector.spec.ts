@@ -81,3 +81,22 @@ test('3D: a click chooses the part under the pointer, and the layers follow the 
   await expect.poll(async () => (await overlay(page)).selected.length, { timeout: 30_000 }).toBe(1);
   await expect(page.locator('#construction-inspector .layer-part')).toBeVisible();
 });
+
+test('water, air and power as layers, and the rooms in colors by cost, one at a time', async ({ page }) => {
+  await open(page);
+  const sec = page.locator('#construction-inspector');
+  await sec.locator('#inspect-on').check();
+  await sec.locator('[data-preset="services"]').click();
+  await expect.poll(async () => [...new Set((await overlay(page)).parts.map((p: any) => p.id.split(':')[0]))].sort()).toEqual(['air', 'cable', 'cold', 'drain', 'hot']);
+  await page.click('#view-3d');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/services-3d.png' });
+  await sec.locator('#cost-colors-on').check();
+  await expect(sec.locator('#inspect-on')).not.toBeChecked();
+  await expect.poll(async () => (await overlay(page))?.parts.every((p: any) => p.id.startsWith('cost:'))).toBe(true);
+  await expect(sec.locator('[data-cost-room]').first()).toContainText('$');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'test-results/cost-3d.png' });
+  await sec.locator('#cost-colors-on').uncheck();
+  await expect.poll(() => overlay(page)).toBeNull();
+});

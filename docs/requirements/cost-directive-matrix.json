@@ -1185,12 +1185,21 @@
    "title": "3D visualization",
    "line": 3104,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 73 of the R3 checklist: see section 21 of the directive of 2026-12-31 (3d presentation)",
-   "missing": "courtyard camera; plumbing and HVAC layers in 3D; construction stages; interior and courtyard pictures in the plan set (`planViews`)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "outside, inside, walking, flying and tours; floors pulled apart; roofs, ceilings and every kind of part on and off; sections in three directions; original, removed and added steel, supports, foundation, insulation, waterproofing, flashing and warnings as layers; now water, drains at their slope, ducts, line sets and cables as layers, and rooms in colors by cost; room to stand and use; sun and shadow by place and hour; materials, wall thickness, door swings; saved viewpoints; pictures in high resolution. What has no place in the design is listed as without a place, not drawn",
+   "missing": "a view of the courtyard of its own; stages of the building work; sizes and heights of ducts, water pipes and cables are symbols because nothing designs them",
+   "files": [
+    "packages/engine/src/service-layers.ts",
+    "packages/engine/src/layers.ts",
+    "apps/web/src/ui/ConstructionInspector.tsx",
+    "apps/web/src/ui/CostColors.tsx"
+   ],
+   "tests": [
+    "packages/engine/test/layers.test.ts",
+    "packages/reports/test/cost-colors.test.ts",
+    "tests/e2e/construction-inspector.spec.ts"
+   ]
   },
   {
    "section": 69,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyDesign, emptyStructure, starterWeatherproofing, wizardDesign, type Design } from '@contain3r/model/v4';
-import { CONSTRUCTION_LAYER_IDS, LAYER_PRESETS, computeTakeoffV2, constructionLayers, partCost, projectEstimate, type ConstructionLayer } from '../src/index.js';
+import { emptyDesign, emptyStructure, sampleDesign, starterWeatherproofing, wizardDesign, type Design } from '@contain3r/model/v4';
+import { CONSTRUCTION_LAYER_IDS, LAYER_PRESETS, computeTakeoffV2, constructionLayers, partCost, plumbingPlan, projectEstimate, withElectrical, withHvac, type ConstructionLayer } from '../src/index.js';
 
 const FT = 304.8;
 const NOW = new Date('2026-12-22T12:00:00Z');
@@ -84,5 +84,19 @@ describe('construction layers', () => {
     const c = partCost({ recordIds: [rec.id] }, t, { lines: [{ itemKey: rec.itemKey, status: 'priced', totalCents: 10_000 } as never] });
     expect(c.cents).toBe(Math.round((10_000 * rec.required!) / item.required!));
     expect(partCost({ recordIds: [rec.id] }, t, { lines: [{ itemKey: rec.itemKey, status: 'unpriced', totalCents: 0 } as never] })).toMatchObject({ cents: 0, unpriced: 1 });
+  });
+
+  it('water, drains, air and cables of a finished home are where the sheets draw them, drains falling under the frame', () => {
+    const d = sampleDesign('townhouse', NOW)!;
+    const full = withHvac(withElectrical(d));
+    const all = parts(full);
+    const plan = plumbingPlan(full);
+    for (const l of ['water', 'drains', 'air', 'cables'] as const) expect(all.filter((p) => p.layer === l).length, l).toBeGreaterThan(0);
+    expect(all.filter((p) => p.layer === 'drains')).toHaveLength(plan.runs.filter((r) => r.system === 'drain' && r.pts.length > 1).length);
+    const low = all.filter((p) => p.layer === 'drains' && p.levelId === full.levels[0]!.id).flatMap((p) => p.boxes);
+    const deepest = Math.max(...plan.runs.flatMap((r) => (r.levelId === full.levels[0]!.id && r.belowMm ? [r.belowMm.from, r.belowMm.to] : [])));
+    expect(Math.min(...low.map((b) => b.z0))).toBeLessThan(0);
+    expect(Math.min(...low.map((b) => b.z0))).toBeGreaterThanOrEqual(-deepest - 1);
+    for (const p of all.filter((q) => q.layer === 'cables')) for (const b of p.boxes) expect([b.cx, b.cy, b.hx, b.z0].every(Number.isFinite)).toBe(true);
   });
 });

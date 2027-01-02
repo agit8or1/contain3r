@@ -163,7 +163,7 @@ export function AlternativesSection() {
       )}
       <label>
         Compare with a ready-made home{' '}
-        <select id="alternative-ready" value="" disabled={full} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
+        <select id="alternative-ready" style={{ maxWidth: '100%' }} value="" disabled={full} onFocus={preloadSamples} onChange={(e) => void ready(e.target.value)}>
           <option value="">Choose…</option>
           {SAMPLES.map((x) => (
             <option key={x.id} value={x.id}>

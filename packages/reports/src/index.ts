@@ -14,7 +14,7 @@ export { PRICE_LINES, priceTemplate, readPriceJson, readPriceRows, readXlsxRows,
 export { choosingBid, compareBids, costInputsChanged, jobMoney, keepEstimate, paidPrices, type BidGroup, type JobMoney } from './costing/job.js';
 export { buildingShape, roofAreaSteps, shapeCents, shapeSection } from './shape.js';
 export { FRAMED_SOURCES, OTHER_SYSTEMS, compareSystems, type SystemComparison } from './costing/systems.js';
-export { roomCosts, type RoomCost } from './costing/rooms.js';
+export { COST_BANDS, costColors, roomCosts, type CostColors, type RoomCost } from './costing/rooms.js';
 export { costBySort, costByWork } from './costs.js';
 export { BURDEN, PACE, WAGES, laborOf } from './costing/labor.js';
 export { budgetChoices, budgetState, valueIdeas, valueTogether, type BudgetState, type ValueIdea, type ValuePlan } from './checks/value.js';

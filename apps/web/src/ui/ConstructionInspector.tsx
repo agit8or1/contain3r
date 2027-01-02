@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CONSTRUCTION_LAYERS, CONSTRUCTION_LAYER_IDS, LAYER_PRESETS, constructionLayers, partCost, type ConstructionLayer, type LayerPart } from '@contain3r/engine';
 import { useEstimate } from '../estimates';
 import { usd } from './CostParts';
+import { CostColors } from './CostColors';
 import { useEditor, useUi } from './hooks';
 
 const NONE: LayerPart[] = [];
@@ -16,6 +17,7 @@ export function InspectorSection() {
   const ed = useEditor();
   const { ui, derived } = useUi();
   const [on, setOn] = useState(false);
+  const [cost, setCost] = useState(false);
   const [layers, setLayers] = useState<ReadonlySet<ConstructionLayer>>(new Set(LAYER_PRESETS.structure!.layers));
   const [opacity, setOpacity] = useState(0.5);
   const active = on || ui.inspectItem !== null;
@@ -54,6 +56,7 @@ export function InspectorSection() {
       return;
     }
     setLayers(new Set(mine.map((p) => p.layer)));
+    setCost(false);
     setOn(true);
     ed.setUi({ overlay: { parts: [], opacity, ...ed.ui.overlay, selected: mine.map((p) => p.id) } });
     document.getElementById('construction-inspector')?.scrollIntoView({ block: 'start' });
@@ -70,8 +73,12 @@ export function InspectorSection() {
     <div className="section" id="construction-inspector">
       <h2>Construction inspector</h2>
       <label className="check">
-        <input type="checkbox" id="inspect-on" checked={on} onChange={(e) => setOn(e.target.checked)} /> Show construction layers on the plan and in 3D
+        <input type="checkbox" id="inspect-on" checked={on} onChange={(e) => { setCost(false); setOn(e.target.checked); }} /> Show construction layers on the plan and in 3D
       </label>
+      <label className="check">
+        <input type="checkbox" id="cost-colors-on" checked={cost} onChange={(e) => { setOn(false); setCost(e.target.checked); }} /> Color the rooms by what they cost
+      </label>
+      {cost && !on && <CostColors />}
       {on && (
         <>
           <div className="layer-presets" role="group" aria-label="Presets">

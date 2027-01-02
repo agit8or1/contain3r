@@ -48,3 +48,31 @@ export function roomCosts(d: Design, c: PlanCost, f: Facts = designFacts(d)): Ro
   const rooms = f.rooms.map((r, i) => ({ key: r.room.key, name: r.name, areaMm2: r.areaMm2, ownCents: own[i]!, sharedCents: shared[i]!, cents: own[i]! + shared[i]!, lines: lines[i]!.sort((a, b) => b.cents - a.cents) })).sort((a, b) => b.cents - a.cents);
   return { rooms, restCents: rest, totalCents: rest + rooms.reduce((t, r) => t + r.cents, 0) };
 }
+
+/** light to dark, one hue: more money for each piece of floor */
+export const COST_BANDS = ['#fef3c7', '#fcd34d', '#f59e0b', '#c2570c', '#7c2d12'] as const;
+export interface CostColors {
+  bands: { color: string; /** cents per mm² */ from: number; to: number }[];
+  parts: { id: string; key: string; name: string; levelId: string; color: string; band: number; perMm2: number; cents: number; boxes: { cx: number; cy: number; hx: number; hy: number; rot: number; z0: number; z1: number }[] }[];
+}
+/** The rooms in colors by what they have in the estimate for each piece of their floor; `floor`: height of a storey's floor, mm. */
+export function costColors(c: RoomCosts, f: Facts, floor: (levelId: string) => number): CostColors {
+  const at = new Map(f.rooms.map((r) => [r.room.key, r]));
+  const rows = c.rooms.filter((r) => r.areaMm2 > 0 && r.cents > 0);
+  if (!rows.length) return { bands: [], parts: [] };
+  const per = rows.map((r) => r.cents / r.areaMm2);
+  const [low, high] = [Math.min(...per), Math.max(...per)];
+  // rooms that all cost the same have one color, not five
+  const n = high - low < low * 0.02 ? 1 : COST_BANDS.length;
+  const step = (high - low) / n;
+  const bands = Array.from({ length: n }, (_, i) => ({ color: COST_BANDS[n === 1 ? 2 : i]!, from: low + i * step, to: i === n - 1 ? high : low + (i + 1) * step }));
+  return {
+    bands,
+    parts: rows.map((r, i) => {
+      const room = at.get(r.key)!.room;
+      const band = n === 1 ? 0 : Math.min(n - 1, Math.floor((per[i]! - low) / step));
+      const z = floor(room.levelId);
+      return { id: `cost:${r.key}`, key: r.key, name: r.name, levelId: room.levelId, color: bands[band]!.color, band, perMm2: per[i]!, cents: r.cents, boxes: room.rects.map((q) => ({ cx: (q.minX + q.maxX) / 2, cy: (q.minY + q.maxY) / 2, hx: (q.maxX - q.minX) / 2, hy: (q.maxY - q.minY) / 2, rot: 0, z0: z + 20, z1: z + 60 })) };
+    }),
+  };
+}

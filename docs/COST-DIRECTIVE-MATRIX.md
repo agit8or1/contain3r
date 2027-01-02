@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 31 | 53 |
-| verification | 32 | 5 | 48 |
+| testing | 1 | 30 | 54 |
+| verification | 31 | 5 | 49 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -80,7 +80,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 65 | Bid and quote management | partial | done | done |
 | 66 | Actual versus estimated costs | done | done | done |
 | 67 | Professional 2D drawings | partial | partial | open |
-| 68 | 3D visualization | partial | partial | open |
+| 68 | 3D visualization | partial | done | done |
 | 69 | PDF report redesign | partial | partial | open |
 | 70 | Report consistency and terminology | partial | partial | open |
 | 71 | Design status and readiness | partial | partial | open |
@@ -570,10 +570,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 68 3D visualization
 
-- There: see section 73 of the R3 checklist: see section 21 of the directive of 2026-12-31 (3d presentation)
-- Missing, and remaining limits: courtyard camera; plumbing and HVAC layers in 3D; construction stages; interior and courtyard pictures in the plan set (`planViews`)
-- Files: none yet
-- Tests: none yet
+- There: outside, inside, walking, flying and tours; floors pulled apart; roofs, ceilings and every kind of part on and off; sections in three directions; original, removed and added steel, supports, foundation, insulation, waterproofing, flashing and warnings as layers; now water, drains at their slope, ducts, line sets and cables as layers, and rooms in colors by cost; room to stand and use; sun and shadow by place and hour; materials, wall thickness, door swings; saved viewpoints; pictures in high resolution. What has no place in the design is listed as without a place, not drawn
+- Missing, and remaining limits: a view of the courtyard of its own; stages of the building work; sizes and heights of ducts, water pipes and cables are symbols because nothing designs them
+- Files: `packages/engine/src/service-layers.ts`, `packages/engine/src/layers.ts`, `apps/web/src/ui/ConstructionInspector.tsx`, `apps/web/src/ui/CostColors.tsx`
+- Tests: `packages/engine/test/layers.test.ts`, `packages/reports/test/cost-colors.test.ts`, `tests/e2e/construction-inspector.spec.ts`
 
 ## 69 PDF report redesign
 
