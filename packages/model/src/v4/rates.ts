@@ -668,7 +668,7 @@ export const RATE_CSV_COLUMNS = [
   'notes',
 ] as const;
 
-const csvCell = (v: string) => (/[",\n\r]/.test(v) || /^[=+\-@\t]/.test(v) ? `"${(/^[=+\-@\t]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"` : v);
+const csvCell = (v: string) => (/[",\n\r]/.test(v) || /^[=+\-@\t\r]/.test(v) ? `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"` : v);
 const dollars = (c: number | undefined) => (c === undefined ? '' : (c / 100).toFixed(2));
 
 /** The library as CSV (one row per line, items separated by ";"). */

@@ -169,11 +169,13 @@ export function toDocx(
 
 /** RFC 4180 CSV of one table: money in dollars, quantities to 2 decimals, formula-leading text
  * prefixed with ' so spreadsheets do not run it. */
+export const csvText = (s: string): string => {
+  // a number below zero is no formula
+  const safe = /^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 export function toCsv(t: Table): string {
-  const q = (s: string) => {
-    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
+  const q = csvText;
   const value = (c: Cell, col: Column, total: boolean): string => {
     if (c === null || c === undefined) return total ? '' : (col.empty ?? '');
     if (typeof c === 'string') return c;

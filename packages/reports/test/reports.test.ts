@@ -6,6 +6,7 @@ import {
   colName,
   sheetName,
   xmlText,
+  csvText,
   toCsv,
   toDocx,
   toXlsx,
@@ -312,6 +313,8 @@ describe('writers', () => {
   });
 
   it('csv rounds quantities to 2 decimals', () => {
+    for (const x of ['=1+1', '+1', '@x', '\t=1', '\r=1', '-cmd']) expect(csvText(x).replace(/^"/, '')[0], JSON.stringify(x)).toBe("'");
+    expect([csvText('-5.25'), csvText('Roof')]).toEqual(['-5.25', 'Roof']);
     expect(toCsv({ columns: [{ key: 'q', label: 'Qty', kind: 'quantity' }], rows: [[287.16280974228613], [5]] })).toBe(
       'Qty\r\n287.16\r\n5\r\n',
     );

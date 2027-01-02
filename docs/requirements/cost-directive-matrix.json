@@ -1372,12 +1372,22 @@
    "title": "Security and data protection",
    "line": 3508,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 94 of the R3 checklist: see section 72 of the directive of 2026-12-31 (security and data integrity)",
-   "missing": "upload content check (the declared type is trusted); removal of files of deleted projects; per-export permissions; archive handling; finished ASVS write-up",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "projects, files, offers and prices only for members of the project with the role it takes; every route states who may use it and a test holds them to it; sign-in limits, secrets encrypted and outside the source, scans before each push; stored documents: size limit, content checked against the type, no Office macros, kept by fingerprint, sent only as attachments, removed with the project; addresses of product pages checked before they are fetched; designs and prices from files validated and limited; formulas neutralised in every CSV, workbooks hold text and numbers only; backups with checksums and a restore test; migrations run in order and are tested on a copy",
+   "missing": "separate permissions for each kind of export; a written review against OWASP ASVS",
+   "files": [
+    "apps/api/src/file-content.ts",
+    "apps/api/src/routes/projects.ts",
+    "apps/api/src/safe-fetch.ts",
+    "packages/reports/src/docx.ts"
+   ],
+   "tests": [
+    "apps/api/test/file-content.test.ts",
+    "apps/api/test/files.test.ts",
+    "apps/api/test/safe-fetch.test.ts",
+    "packages/reports/test/reports.test.ts"
+   ]
   },
   {
    "section": 79,

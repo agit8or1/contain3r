@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 77 | 8 |
-| testing | 1 | 23 | 61 |
-| verification | 24 | 5 | 56 |
+| testing | 1 | 22 | 62 |
+| verification | 23 | 5 | 57 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -90,7 +90,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 75 | User experience and guided workflows | partial | done | done |
 | 76 | Single source of truth | partial | partial | open |
 | 77 | Performance and reliability | partial | partial | open |
-| 78 | Security and data protection | partial | partial | open |
+| 78 | Security and data protection | partial | done | done |
 | 79 | Automated testing | partial | partial | open |
 | 80 | Required cost regression tests | done | done | done |
 | 81 | Reference design acceptance test | partial | done | done |
@@ -640,10 +640,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 78 Security and data protection
 
-- There: see section 94 of the R3 checklist: see section 72 of the directive of 2026-12-31 (security and data integrity)
-- Missing, and remaining limits: upload content check (the declared type is trusted); removal of files of deleted projects; per-export permissions; archive handling; finished ASVS write-up
-- Files: none yet
-- Tests: none yet
+- There: projects, files, offers and prices only for members of the project with the role it takes; every route states who may use it and a test holds them to it; sign-in limits, secrets encrypted and outside the source, scans before each push; stored documents: size limit, content checked against the type, no Office macros, kept by fingerprint, sent only as attachments, removed with the project; addresses of product pages checked before they are fetched; designs and prices from files validated and limited; formulas neutralised in every CSV, workbooks hold text and numbers only; backups with checksums and a restore test; migrations run in order and are tested on a copy
+- Missing, and remaining limits: separate permissions for each kind of export; a written review against OWASP ASVS
+- Files: `apps/api/src/file-content.ts`, `apps/api/src/routes/projects.ts`, `apps/api/src/safe-fetch.ts`, `packages/reports/src/docx.ts`
+- Tests: `apps/api/test/file-content.test.ts`, `apps/api/test/files.test.ts`, `apps/api/test/safe-fetch.test.ts`, `packages/reports/test/reports.test.ts`
 
 ## 79 Automated testing
 

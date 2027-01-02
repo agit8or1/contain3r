@@ -4,6 +4,7 @@
  * equal to an old one, so history is never lost. Browser (IndexedDB) projects and design files
  * are imported through the same validation the editor uses (packages/model).
  */
+import { contentProblem } from '../file-content.js';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -295,6 +296,8 @@ export const projectRoutes: RouteDef<any, any>[] = [ // eslint-disable-line @typ
       const buf = Buffer.from(body.dataBase64, 'base64');
       if (!buf.length) throw new HttpError(400, 'The file is empty.');
       if (buf.length > MAX_FILE_BYTES) throw new HttpError(413, `The file is larger than ${MAX_FILE_BYTES / 1048576} MB.`);
+      const wrong = contentProblem(body.mediaType, buf);
+      if (wrong) throw new HttpError(415, wrong);
       const hash = createHash('sha256').update(buf).digest('hex');
       const dir = join(deps.config.filesDir, hash.slice(0, 2));
       await mkdir(dir, { recursive: true, mode: 0o700 });

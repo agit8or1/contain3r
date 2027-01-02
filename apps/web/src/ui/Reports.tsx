@@ -16,6 +16,7 @@ import {
   PROJECT_SECTION_LABEL,
   quoteTrades,
   shoppingSuppliers,
+  csvText,
   toCsv,
   type BomGroup,
   type BomInput,
@@ -169,7 +170,7 @@ export function ReportsSection() {
         '﻿' +
         (kind === 'bom'
           ? toCsv(doc.sections.find((x) => x.heading === 'Bill of materials')!.table!)
-          : tables.map((x) => `${x.heading}\r\n${toCsv(withoutChecks(x.table!))}`).join('\r\n'));
+          : tables.map((x) => `${csvText(x.heading)}\r\n${toCsv(withoutChecks(x.table!))}`).join('\r\n'));
       const bytes =
         f === 'pdf'
           ? await reportPdf(doc, drawings?.pdf)

@@ -67,6 +67,16 @@ d('project files', () => {
     expect([kept(own), kept(shared)]).toEqual([false, true]);
   });
 
+  it('a page that calls itself a PDF is refused, and nothing of it is kept', async () => {
+    resetLoginLimiter();
+    const u = await addUser(env.db, 'member', 'files-content@example.test');
+    const c = await new Client(env.app).login(u.email, u.password);
+    const p = (await c.req('POST', '/api/projects', { doc: emptyDesign('Content', new Date('2026-12-19T12:00:00Z')) })).json();
+    const r = await c.req('POST', `/api/projects/${p.id}/files`, { name: 'x.pdf', mediaType: 'application/pdf', dataBase64: Buffer.from('<html><script>1</script></html>').toString('base64') });
+    expect(r.statusCode).toBe(415);
+    expect((await c.req('GET', `/api/projects/${p.id}/files`)).json()).toEqual([]);
+  });
+
   it('HTML and SVG are refused; bad base64 and empty files are refused', async () => {
     resetLoginLimiter();
     const u = await addUser(env.db, 'member', 'files-types@example.test');
