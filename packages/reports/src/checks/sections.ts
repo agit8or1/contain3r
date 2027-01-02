@@ -4,6 +4,7 @@ import type { Design } from '@contain3r/model/v4';
 import type { Section } from '../doc.js';
 import { CODE_RESULTS, SCREENING, CONTAINER_PACK, READ_LABELS, RESIDENTIAL_STORIES, codeCheck, editionFor, otherState, packApplies, storiesOf, type CodeRow, type RulePack, type RuleReviews } from './code.js';
 import { planCheck } from './plan.js';
+import { PROFILE_READ, PROFILE_WORDS, placeProfile } from './place-profile.js';
 import { structureCheck } from './structure.js';
 import { CHECK_STATUS, CODE_CHECK_NOTICE, PLAN_CHECK_NOTICE, STRUCTURE_CHECK_NOTICE, type CheckItem } from './types.js';
 
@@ -63,6 +64,16 @@ export function checkSections(d: Design, takeoff: Pick<TakeoffV2, 'records'>, c:
   }
   if (c.code) {
     const pack = editionFor(c.code.permitDate);
+    const at = placeProfile(d, c.code.permitDate);
+    out.push({
+      heading: 'Who decides at this place, and what has to be known',
+      pageBreak: true,
+      paragraphs: [at.text, `Official pages, read on ${PROFILE_READ}: ${[...new Map(at.rows.flatMap((r) => (r.link ? [[r.link.url, r.link] as const] : []))).values()].map((l) => `${l.title}, ${l.url}`).join('; ')}.`],
+      table: {
+        columns: [{ key: 't', label: 'Subject', kind: 'text', width: 26 }, { key: 's', label: 'State', kind: 'text', width: 20 }, { key: 'v', label: 'Entered', kind: 'text', width: 24 }, { key: 'w', label: 'Why', kind: 'text', width: 40 }, { key: 'a', label: 'From whom', kind: 'text', width: 34 }],
+        rows: at.rows.map((r) => [r.topic, PROFILE_WORDS[r.state], r.value || '—', r.why, r.ask]),
+      },
+    });
     out.push(codeSection(`Code check: ${packTitle(pack)}`, 1, pack, codeCheck(d, pack, c.code.reviews), [CODE_CHECK_NOTICE, `For one- and two-family homes in Florida, with a permit application dated ${c.code.permitDate}. ${localCode(d)} Only the sections listed were looked at.`, ...(otherState(d) ? [`This home is to stand in ${otherState(d)}, and these are Florida’s rules: the code there may ask for something else. Take them as a hint and ask the building department.`] : []), ...(packApplies(d, pack) ? [] : [`This home has ${storiesOf(d)} stories with containers. The residential code is for up to ${RESIDENTIAL_STORIES}: a taller home follows the building code, which is not in this program, so no rule below is applied.`]), 'A rule gives a result only after a person has compared its text with the source. The others show what the design measures, for you to compare.']));
   }
   return out;

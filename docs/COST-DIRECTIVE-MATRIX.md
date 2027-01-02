@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 42 | 42 |
-| verification | 43 | 4 | 38 |
+| testing | 1 | 40 | 44 |
+| verification | 41 | 5 | 39 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -68,8 +68,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 53 | Maintenance and lifecycle costs | partial | done | done |
 | 54 | Acoustic design | partial | done | done |
 | 55 | Fire and life safety screening | partial | partial | open |
-| 56 | Building code engine | partial | partial | open |
-| 57 | Florida-specific design profile | partial | partial | open |
+| 56 | Building code engine | partial | done | partial |
+| 57 | Florida-specific design profile | partial | done | done |
 | 58 | Professional engineering workflow | partial | partial | open |
 | 59 | Unified 3D coordination and clash detection | partial | partial | open |
 | 60 | Penetration schedule | partial | partial | open |
@@ -486,17 +486,17 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 56 Building code engine
 
-- There: see section 61 of the R3 checklist: see section 34 of the directive of 2026-12-31 (florida and regional support)
-- Missing, and remaining limits: other states; county/municipal amendments as rules; coastal, termite, rainfall, corrosion and energy-code data; pack chosen by location (Florida is used for every design)
-- Files: none yet
-- Tests: none yet
+- There: each rule with section, edition, source, effective date, how it was read, who compared it, what is measured and on which object; results for pass, fail, missing information, missing product data, not applicable, not verified and professional review; edition by the day of the application; outside Florida a comparison is a hint and never a result; who decides at the place; local changes entered and printed, never applied by themselves
+- Missing, and remaining limits: rules of other states; local changes as rules of their own; history of reviews; a person has to compare each rule with its source before one can pass or fail
+- Files: `packages/reports/src/checks/place-profile.ts`, `packages/reports/src/checks/code.ts`, `apps/web/src/ui/Site.tsx`
+- Tests: `packages/reports/test/place-profile.test.ts`, `packages/reports/test/other-state.test.ts`, `packages/reports/test/checks.test.ts`
 
 ## 57 Florida-specific design profile
 
-- There: see section 61 of the R3 checklist: see section 34 of the directive of 2026-12-31 (florida and regional support)
-- Missing, and remaining limits: other states; county/municipal amendments as rules; coastal, termite, rainfall, corrosion and energy-code data; pack chosen by location (Florida is used for every design)
-- Files: none yet
-- Tests: none yet
+- There: profile of the place: building department, edition, local changes, wind, exposure, flying debris, hurricane zone, flood zone, flood elevation and height above it, salt water, ground, termites, rain water, products, energy rules, utilities; each with why, from whom and who said it; Jacksonville apart from other places in Florida; links to the official pages that could be read
+- Missing, and remaining limits: links for wind by address, termites and the hurricane zone (the official pages could not be read); values are never looked up
+- Files: `packages/reports/src/checks/place-profile.ts`, `packages/reports/src/checks/code.ts`, `apps/web/src/ui/Site.tsx`
+- Tests: `packages/reports/test/place-profile.test.ts`, `packages/reports/test/other-state.test.ts`, `packages/reports/test/checks.test.ts`
 
 ## 58 Professional engineering workflow
 

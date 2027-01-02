@@ -153,6 +153,12 @@ test('what do I need to finish: areas, a way to each open point, approval kept a
   await page.click('#menu-readiness');
   await page.click('[data-area=site] .ready-row');
   await page.locator('[data-area=site] button', { hasText: 'Open' }).first().click();
+  // who decides here: nothing is taken for Florida before the place says so
+  const who = page.locator('#place-profile');
+  await expect(who).toHaveAttribute('data-place', 'unknown');
+  await who.locator('summary').click();
+  await expect(who.locator('[data-row=windMph]')).toHaveAttribute('data-state', 'missing');
+  await expect(who.locator('[data-row=products]')).toHaveCount(0);
   await page.locator('#site-conditions [data-group=ground] summary').click();
   const frost = page.locator('[data-condition=frostIn]');
   await frost.locator('input').first().fill('36');

@@ -243,9 +243,9 @@ describe('checks in the build plans', () => {
     // the state of the design first, then the checks that were asked for
     expect(all.slice(0, 5).map((x) => x.heading)).toEqual(['Summary', 'What is known and what is open', 'Design health', 'What is still open', 'Corrections made']);
     const s = all.slice(all.findIndex((x) => x.heading.startsWith('Plan check')));
-    expect(s.map((x) => x.heading).slice(0, 4)).toEqual(['Plan check: will it work as drawn?', 'Structural check', 'Compared with the model code’s limits for containers', 'Code check: Florida Building Code, Residential, 9th Edition (2026)']);
-    expect(s[3]!.paragraphs![0]).toBe(CODE_CHECK_NOTICE);
-    for (const x of s.slice(0, 4)) for (const r of x.table!.rows) expect(r.length).toBe(x.table!.columns.length);
-    expect(JSON.stringify(s.slice(0, 4))).not.toMatch(/undefined|NaN/);
+    expect(s.map((x) => x.heading).slice(0, 5)).toEqual(['Plan check: will it work as drawn?', 'Structural check', 'Compared with the model code’s limits for containers', 'Who decides at this place, and what has to be known', 'Code check: Florida Building Code, Residential, 9th Edition (2026)']);
+    expect(s[4]!.paragraphs![0]).toBe(CODE_CHECK_NOTICE);
+    for (const x of s.slice(0, 5)) for (const r of x.table!.rows) expect(r.length).toBe(x.table!.columns.length);
+    expect(JSON.stringify(s.slice(0, 5))).not.toMatch(/undefined|NaN/);
   });
 });

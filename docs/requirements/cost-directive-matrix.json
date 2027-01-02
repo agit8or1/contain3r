@@ -949,24 +949,40 @@
    "title": "Building code engine",
    "line": 2582,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 61 of the R3 checklist: see section 34 of the directive of 2026-12-31 (florida and regional support)",
-   "missing": "other states; county/municipal amendments as rules; coastal, termite, rainfall, corrosion and energy-code data; pack chosen by location (Florida is used for every design)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "partial",
+   "existing": "each rule with section, edition, source, effective date, how it was read, who compared it, what is measured and on which object; results for pass, fail, missing information, missing product data, not applicable, not verified and professional review; edition by the day of the application; outside Florida a comparison is a hint and never a result; who decides at the place; local changes entered and printed, never applied by themselves",
+   "missing": "rules of other states; local changes as rules of their own; history of reviews; a person has to compare each rule with its source before one can pass or fail",
+   "files": [
+    "packages/reports/src/checks/place-profile.ts",
+    "packages/reports/src/checks/code.ts",
+    "apps/web/src/ui/Site.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/place-profile.test.ts",
+    "packages/reports/test/other-state.test.ts",
+    "packages/reports/test/checks.test.ts"
+   ]
   },
   {
    "section": 57,
    "title": "Florida-specific design profile",
    "line": 2652,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 61 of the R3 checklist: see section 34 of the directive of 2026-12-31 (florida and regional support)",
-   "missing": "other states; county/municipal amendments as rules; coastal, termite, rainfall, corrosion and energy-code data; pack chosen by location (Florida is used for every design)",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "profile of the place: building department, edition, local changes, wind, exposure, flying debris, hurricane zone, flood zone, flood elevation and height above it, salt water, ground, termites, rain water, products, energy rules, utilities; each with why, from whom and who said it; Jacksonville apart from other places in Florida; links to the official pages that could be read",
+   "missing": "links for wind by address, termites and the hurricane zone (the official pages could not be read); values are never looked up",
+   "files": [
+    "packages/reports/src/checks/place-profile.ts",
+    "packages/reports/src/checks/code.ts",
+    "apps/web/src/ui/Site.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/place-profile.test.ts",
+    "packages/reports/test/other-state.test.ts",
+    "packages/reports/test/checks.test.ts"
+   ]
   },
   {
    "section": 58,

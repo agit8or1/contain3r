@@ -83,3 +83,4 @@ export { climateWays, type ClimateWays, type ClimateWay } from './costing/climat
 export { LIFE_SOURCE, LIVES, lifecycle, type Lifecycle } from './costing/lifecycle.js';
 export { layerCosts, type LayerCost } from './costing/layers.js';
 export { quietWays, type QuietBoundary } from './costing/quiet-ways.js';
+export { PROFILE_LINKS, PROFILE_WORDS, inFlorida, placeProfile, type PlaceProfile } from './checks/place-profile.js';

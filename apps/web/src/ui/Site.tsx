@@ -2,9 +2,10 @@
  * Building site (blueprint directive §6): what is known about the place, and who said it. The
  * program looks nothing up and derives no size from it. Every edit is one undo step.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CONDITIONS, CONDITION_GROUPS, CONDITION_IDS, CONDITION_SOURCES, CONDITION_SOURCE_LABELS, conditionDef, conditionFiles, conditionProblems, ENERGIES, ENERGY_USES, WATER_HEATERS, type WaterHeaterKind, type Energy, type EnergyUse, type Condition, type DocumentFile, type ConditionGroup, type ConditionId } from '@contain3r/model/v4';
 import { setCondition, setEnergy, setWaterHeater } from '@contain3r/editor-core';
+import { PROFILE_WORDS, placeProfile } from '@contain3r/reports';
 import { ATTACH_TYPES, attachFile, openStored } from '../attach';
 import { useApi } from './api';
 import { useEditor, useStore } from './hooks';
@@ -21,6 +22,8 @@ export function SiteSection() {
   const entered = CONDITION_IDS.filter((id) => c[id]).length;
   const problems = conditionProblems(c);
   const files = conditionFiles(c);
+  const today = new Date().toISOString().slice(0, 10);
+  const profile = useMemo(() => placeProfile(doc, today), [doc, today]);
   return (
     <div className="section" id="site-conditions">
       <h2>Electric or gas</h2>
@@ -87,6 +90,17 @@ export function SiteSection() {
           {p}
         </div>
       ))}
+      <details id="place-profile" data-place={profile.place}>
+        <summary>Who decides here, and what has to be known</summary>
+        <p>{profile.text}</p>
+        <ul>
+          {profile.rows.map((r) => (
+            <li key={r.id} data-row={r.id} data-state={r.state}>
+              <b>{r.topic}:</b> {r.value || PROFILE_WORDS[r.state].toLowerCase()}. <span className="fine">It matters: {r.why}. From: {r.ask}.{r.link && <> <a href={r.link.url} target="_blank" rel="noreferrer">{r.link.title}</a></>}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
       {(Object.keys(CONDITION_GROUPS) as ConditionGroup[]).map((g) => (
         <details key={g} data-group={g} open={g === 'place'}>
           <summary>{CONDITION_GROUPS[g]}</summary>
