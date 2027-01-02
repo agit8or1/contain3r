@@ -42,7 +42,8 @@ describe('the register of crossings', () => {
     const { [toilet.id]: gone, ...entities } = d.entities;
     void gone;
     const left = passageRegister({ ...d, entities }).map((x) => x.id);
-    expect(left).toEqual(xs.map((x) => x.id).filter((id) => !id.endsWith(`:${toilet.id}`)));
+    // the list follows the pipes, which may be led another way now: the names are what has to stay
+    expect([...left].sort()).toEqual(xs.map((x) => x.id).filter((id) => !id.endsWith(`:${toilet.id}`)).sort());
   });
   it('is not a list of holes in the design: it changes nothing', () => {
     const d = home('demonstration-home');
