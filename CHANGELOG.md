@@ -5,6 +5,7 @@ All notable changes to Contain3r. Dates are ISO 8601.
 ## [Unreleased]
 
 ### Added
+- Outdoor units, indoor units and drains near bedrooms, and what two ways to a quieter wall cost in money and floor.
 - New homes start with foam under the exposed floor, so that the insulation goes round the whole home. On a slab the floor stays open and is named. Saved designs are not changed.
 - Why a wall, roof or floor layer is not settled, cause by cause: wrong as entered, only presumed, or missing. Whether the insulation goes round the whole home. Every place where water and rust start, with what is entered for it. The price of each layer for a square foot.
 - The home turned and mirrored on its lot: how much glass looks at the low sun of morning and afternoon.

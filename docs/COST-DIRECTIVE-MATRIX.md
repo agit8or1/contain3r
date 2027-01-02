@@ -8,8 +8,8 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | | Open | Partial | Done |
 |---|---|---|---|
 | implementation | 0 | 78 | 7 |
-| testing | 1 | 43 | 41 |
-| verification | 44 | 4 | 37 |
+| testing | 1 | 42 | 42 |
+| verification | 43 | 4 | 38 |
 
 | Section | Title | Implementation | Testing | Verification |
 |---|---|---|---|---|
@@ -66,7 +66,7 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 | 51 | Solar orientation and passive design | partial | done | done |
 | 52 | Solar, battery and backup power | partial | done | partial |
 | 53 | Maintenance and lifecycle costs | partial | done | done |
-| 54 | Acoustic design | partial | partial | open |
+| 54 | Acoustic design | partial | done | done |
 | 55 | Fire and life safety screening | partial | partial | open |
 | 56 | Building code engine | partial | partial | open |
 | 57 | Florida-specific design profile | partial | partial | open |
@@ -472,10 +472,10 @@ Begun on 2027-01-01. Implementation, testing and verification are three separate
 
 ## 54 Acoustic design
 
-- There: see section 39 of the R3 checklist: see section 57 of the directive of 2026-12-31 (acoustic and vibration design)
-- Missing, and remaining limits: outdoor units, HVAC equipment and plumbing noise as sources; quiet rooms other than bedrooms; side-by-side assembly comparison; colour-coded conflict map; echo is explained only
-- Files: none yet
-- Tests: none yet
+- There: ways of noise from theater, laundry, kitchen, living room and bathroom into bedrooms, with doors, outlets, ducts and screws in the steel that lead it past; measures chosen per wall or floor, test reports compared by a person kept apart from ideas; rain; outdoor units near bedrooms, indoor units in them, drains over their ceilings; price and lost floor of mineral wool and one more layer of board; mat for ringing steel with its documents
+- Missing, and remaining limits: prices for clips, a second row of framing, sealed doors and pads (none on record); quiet rooms other than bedrooms; rooms rearranged for quiet by the generator; conflict map in color
+- Files: `packages/engine/src/acoustics.ts`, `packages/engine/src/noise-sources.ts`, `packages/reports/src/costing/quiet-ways.ts`, `apps/web/src/ui/Sound.tsx`
+- Tests: `packages/reports/test/acoustics.test.ts`, `packages/reports/test/noise-sources.test.ts`, `tests/e2e/sound.spec.ts`
 
 ## 55 Fire and life safety screening
 

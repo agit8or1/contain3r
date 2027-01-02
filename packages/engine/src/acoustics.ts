@@ -31,6 +31,8 @@ export interface SoundPath {
   quiet: { key: string; name: string };
   /** boundaries between them; what is chosen is chosen for these */
   hosts: string[];
+  /** how long the boundary is on the plan, mm; 0 for floors */
+  lengthMm: number;
   /** drawn things that lead sound past the boundary */
   bridges: { text: string; ids: string[] }[];
   /** what nobody has entered */
@@ -82,7 +84,7 @@ function survey(d: Design): SoundSurvey {
   const screwed = new Set((shellSurvey(d)?.attachments ?? []).filter(atSteel).flatMap((a) => a.surfaces));
   const paths: SoundPath[] = [];
 
-  const add = (l: (typeof rooms)[number], q: (typeof rooms)[number], topic: SoundTopic, hosts: string[], bridges: SoundPath['bridges'], more: string[]) => {
+  const add = (l: (typeof rooms)[number], q: (typeof rooms)[number], topic: SoundTopic, hosts: string[], bridges: SoundPath['bridges'], more: string[], lengthMm = 0) => {
     const own = hosts.map((h) => choices[h]);
     const chosen = own.some((c) => c?.measures.some((m) => SOUND_MEASURE_DEFS[m].topics.includes(topic)));
     const matched = own.filter((c): c is SoundChoice => !!c?.evidence?.matches);
@@ -92,7 +94,7 @@ function survey(d: Design): SoundSurvey {
       ...more,
     ];
     paths.push({
-      id: `${topic}:${l.room.key}|${q.room.key}`, topic, hosts, bridges, open,
+      id: `${topic}:${l.room.key}|${q.room.key}`, topic, hosts, lengthMm, bridges, open,
       loud: { key: l.room.key, name: l.name, kind: l.kind }, quiet: { key: q.room.key, name: q.name },
       reports: matched.length === hosts.length ? matched.map((c) => `${c.evidence!.report}${c.evidence!.rating ? `: ${c.evidence!.rating}` : ''}`) : [],
       state: bridges.length && chosen ? 'failed' : matched.length === hosts.length && chosen && !bridges.length ? 'documented' : 'unverified',
@@ -129,7 +131,7 @@ function survey(d: Design): SoundSurvey {
         if (steel.length && screwed.has('shared-wall')) bridges.push({ text: 'The lining is fastened into the container steel, which passes vibration on.', ids: steel.flat().map((c) => c.id) });
         add(l, q, 'airborne', hosts, bridges, [
           inner.length ? 'whether the wall is closed up to the steel above the ceiling and down to the floor' : 'what the steel of roof and floor carries past the walls',
-        ]);
+        ], gaps.reduce((t, g) => t + g.length, 0));
         if (l.machines.length) add(l, q, 'vibration', hosts, [], ['the weight and speed of the machines']);
       } else if (Math.abs(level.get(l.room.levelId)! - level.get(q.room.levelId)!) === 1 && l.room.rects.some((a) => q.room.rects.some((b) => meets(a, b, 500)))) {
         const over = level.get(l.room.levelId)! > level.get(q.room.levelId)!;

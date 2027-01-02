@@ -67,6 +67,7 @@ import { UTILITY_LABELS, UTILITY_MARKS, utilityEntries,
   servicePoints,
   hotWaits,
   turnings,
+  noiseSources,
   turnName,
   COMPASS,
   energyYear,
@@ -1305,6 +1306,14 @@ function plansOf(i: BuildPlansInput): BuildPlans {
           ...(all.freshAirKwh !== null ? [`Fresh air at the rate of ASHRAE 62.2 takes along about ${Math.round(all.freshAirKwh).toLocaleString('en-US')} kWh of heat in a heating season; a unit with heat recovery keeps part of it. It is in none of the lines.`] : []),
         ],
         table: { columns: [col('w', 'What', 34), col('k', 'kWh a year', 18), col('h', 'How, or what is missing', 88)], rows: all.lines.map((l): string[] => [l.label, l.kwh === null ? 'Not known' : Math.round(l.kwh).toLocaleString('en-US'), l.kwh === null ? `Not entered: ${l.missing.join(', ')}` : l.how]) },
+      });
+    const near = noiseSources(d);
+    if (near.length)
+      sections.push({
+        heading: 'Machines and pipes near bedrooms',
+        level: 2,
+        paragraphs: ['By place only. How loud a machine is stands on its data sheet; no rating is given here.'],
+        table: { columns: [col('w', 'What', 56), col('d', 'Away', 16), col('h', 'What helps', 76)], rows: near.map((n): string[] => [n.text, n.what === 'outdoor-unit' ? formatLength(n.distanceMm, d.units) : 'in it', n.help]) },
       });
     const sun = turnings(d);
     if (sun)

@@ -33,6 +33,11 @@ test('sound: choose against noise, a bridge defeats it, and compare a mat', asyn
   await way.locator('[data-measure="decoupled-framing"]').check();
   await expect(way).toHaveAttribute('data-state', 'failed');
   await expect(sound).toHaveAttribute('data-state', 'failed');
+  // what a quieter wall costs is an idea with a price, never a rating
+  const costs = page.locator('#sound-costs');
+  await costs.locator('summary').click();
+  await expect(costs).toContainText('not tested assemblies');
+  await expect(costs.locator('tbody tr').first()).toContainText('$');
   // free of the steel it is no longer defeated, and still nothing passes
   await page.click('#btn-shell-preview');
   await page.click('#btn-shell-apply');

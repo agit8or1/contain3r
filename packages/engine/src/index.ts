@@ -27,6 +27,7 @@ export * from './passage-register.js';
 export * from './joint-crossings.js';
 export * from './roof-joints.js';
 export * from './acoustics.js';
+export * from './noise-sources.js';
 export * from './backing.js';
 export * from './closing.js';
 export * from './wall-options.js';

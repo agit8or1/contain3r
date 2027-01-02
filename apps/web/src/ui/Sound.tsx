@@ -4,17 +4,20 @@
  */
 import { useMemo } from 'react';
 import {
-  FACE_SIDES, PANEL_REVIEWS, PANEL_REVIEW_LABELS, SOUND_MEASURES, SOUND_MEASURE_DEFS, SOUND_TOPIC_LABELS, containerLabel, examplePanel,
+  formatArea, formatLength, FACE_SIDES, PANEL_REVIEWS, PANEL_REVIEW_LABELS, SOUND_MEASURES, SOUND_MEASURE_DEFS, SOUND_TOPIC_LABELS, containerLabel, examplePanel,
   type AcousticsDesign, type Design, type PanelTreatment, type SoundChoice, type SoundEvidence,
 } from '@contain3r/model/v4';
 import { editAcoustics, type Mutation } from '@contain3r/editor-core';
 import { money } from '../format';
-import { panelEstimate, soundSurvey, type SoundPath } from '@contain3r/engine';
+import { noiseSources, panelEstimate, soundSurvey, type SoundPath } from '@contain3r/engine';
+import { quietWays } from '@contain3r/reports';
 
 const WORDS = { failed: 'Defeated', unverified: 'Not verified', documented: 'Report named' } as const;
 
 export function SoundPart({ doc, run }: { doc: Design; run: (m: Mutation) => void }) {
   const s = useMemo(() => soundSurvey(doc), [doc]);
+  const near = useMemo(() => noiseSources(doc), [doc]);
+  const ways = useMemo(() => quietWays(doc), [doc]);
   if (s.state === 'not-applicable' && !doc.acoustics) return null;
   return (
     <div id="sound" data-state={s.state}>
@@ -23,6 +26,22 @@ export function SoundPart({ doc, run }: { doc: Design; run: (m: Mutation) => voi
       {s.paths.map((p) => (
         <Way key={p.id} p={p} choices={doc.acoustics?.choices} run={run} />
       ))}
+      {near.length > 0 && (
+        <div id="sound-sources">
+          <h4>Machines and pipes near bedrooms</h4>
+          <ul>{near.map((n) => <li key={`${n.what}|${n.id}|${n.roomKey}`}>{n.text}{n.what === 'outdoor-unit' ? ` It is ${formatLength(n.distanceMm, doc.units)} away.` : ''} <span className="fine">{n.help}</span></li>)}</ul>
+        </div>
+      )}
+      {ways.length > 0 && (
+        <details id="sound-costs">
+          <summary>What quieter walls cost</summary>
+          <p className="fine">Ideas with a published average price, not tested assemblies. Only a test report of the same build-up gives a rating. Without a price on record: {ways[0]!.open.join(', ')}.</p>
+          <table className="qty">
+            <thead><tr><th>Between</th><th>{ways[0]!.ways[0]!.label}</th><th>{ways[0]!.ways[1]!.label}</th><th>Floor lost by the board</th></tr></thead>
+            <tbody>{ways.map((w) => <tr key={w.id}><th scope="row">{w.loud} and {w.quiet}</th>{w.ways.map((x) => <td key={x.id}>{money(x.midCents)}</td>)}<td>{formatArea(w.ways[1]!.lostMm2, doc.units)}</td></tr>)}</tbody>
+          </table>
+        </details>
+      )}
       {s.rain && <p className="fine">Rain on the steel roof can be heard in: {s.rain.rooms.join(', ')}. How loud it gets depends on the whole roof and is not known here.</p>}
       <p className="fine">Sound absorbing panels make a room echo less. They do not keep noise out of the next one. Warmth is a matter of the insulation layers above.</p>
       <Mat doc={doc} run={run} />

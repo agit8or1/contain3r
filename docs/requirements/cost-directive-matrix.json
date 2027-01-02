@@ -916,12 +916,21 @@
    "title": "Acoustic design",
    "line": 2513,
    "implementation": "partial",
-   "testing": "partial",
-   "verification": "open",
-   "existing": "see section 39 of the R3 checklist: see section 57 of the directive of 2026-12-31 (acoustic and vibration design)",
-   "missing": "outdoor units, HVAC equipment and plumbing noise as sources; quiet rooms other than bedrooms; side-by-side assembly comparison; colour-coded conflict map; echo is explained only",
-   "files": [],
-   "tests": []
+   "testing": "done",
+   "verification": "done",
+   "existing": "ways of noise from theater, laundry, kitchen, living room and bathroom into bedrooms, with doors, outlets, ducts and screws in the steel that lead it past; measures chosen per wall or floor, test reports compared by a person kept apart from ideas; rain; outdoor units near bedrooms, indoor units in them, drains over their ceilings; price and lost floor of mineral wool and one more layer of board; mat for ringing steel with its documents",
+   "missing": "prices for clips, a second row of framing, sealed doors and pads (none on record); quiet rooms other than bedrooms; rooms rearranged for quiet by the generator; conflict map in color",
+   "files": [
+    "packages/engine/src/acoustics.ts",
+    "packages/engine/src/noise-sources.ts",
+    "packages/reports/src/costing/quiet-ways.ts",
+    "apps/web/src/ui/Sound.tsx"
+   ],
+   "tests": [
+    "packages/reports/test/acoustics.test.ts",
+    "packages/reports/test/noise-sources.test.ts",
+    "tests/e2e/sound.spec.ts"
+   ]
   },
   {
    "section": 55,
